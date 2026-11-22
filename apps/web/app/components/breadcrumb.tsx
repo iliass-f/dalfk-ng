@@ -10,7 +10,7 @@ import {
  */
 export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
   return (
-    <nav aria-label={breadcrumbStrings.navLabel} className="mb-6 print:hidden">
+    <nav aria-label={breadcrumbStrings.navLabel} className="mb-4 print:hidden">
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 border border-brand-100 bg-brand-50 px-3 py-2 font-sans-ar text-meta text-ink-muted">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;

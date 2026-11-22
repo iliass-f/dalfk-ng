@@ -59,7 +59,7 @@ export default function PublicLayout() {
         </div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-content px-4 py-8">
+      <main id="main" className="mx-auto w-full max-w-content px-4 py-6">
         <Outlet />
       </main>
 

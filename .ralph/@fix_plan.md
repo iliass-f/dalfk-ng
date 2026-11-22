@@ -75,7 +75,7 @@
   > AC: Given desktop breakpoints, When the shelf renders at 640px / 1024px+, Then it follows the grid discipline (3-up / 4-up) within the home layout
   > AC: Given a new edition publish or a stock return to available, When the debounced rebuild completes, Then the shelf reflects it in the same freshness window as the catalog
   > Spec: specs/planning-artifacts/epics.md#story-1-10
-- [ ] Story 1.11: Performance, Accessibility & No-JS Gate Hardening
+- [x] Story 1.11: Performance, Accessibility & No-JS Gate Hardening
   > As a **visitor on a cracked 2016-era Android — including screen-reader users**
   > I want **every public page fast, accessible, and complete without JavaScript — enforced as a blocking gate**
   > So that **dignity holds on my device, whatever it is**.

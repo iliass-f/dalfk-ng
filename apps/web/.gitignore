@@ -6,3 +6,8 @@
 /.react-router/
 /build/
 public/pdfjs/
+
+# Playwright gate artifacts
+/test-results/
+/playwright-report/
+/blob-report/

@@ -51,8 +51,39 @@ jobs:
           pnpm test
           uv run --directory server pytest
 
+      - name: Prepare and start the catalog API
+        env:
+          DALFK_DATABASE_URL: sqlite:///${{ github.workspace }}/data/ci.db
+          DALFK_SECRET_KEY: ci-only-secret
+          DALFK_MEDIA_WORKER_ENABLED: "false"
+          DALFK_MEDIA_AUDIT_ENABLED: "false"
+          DALFK_OTEL_ENABLED: "false"
+        run: |
+          mkdir -p data
+          uv run --directory server alembic upgrade head
+          uv run --directory server python -m app.seed
+          nohup uv run --directory server uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/dalfk-api.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8000/api/health && break
+            sleep 1
+          done
+
       - name: Build frontends
+        env:
+          DALFK_INTERNAL_API_URL: http://127.0.0.1:8000
+          DALFK_PUBLIC_ORIGIN: http://localhost:4173
         run: pnpm build
+
+      - name: Install gate browser
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      - name: Accessibility, fold, reflow and no-JS gates
+        run: pnpm --filter web test:e2e
+
+      - name: Performance budget gate
+        run: |
+          export CHROME_PATH="$(cd apps/web && node -e "console.log(require('@playwright/test').chromium.executablePath())")"
+          pnpm --filter web test:lighthouse
 
   docker:
     name: Multi-stage Docker build

@@ -267,6 +267,34 @@ pnpm --filter web test
 
 
 
+## Release Gates (Story 1.11)
+
+The public release is blocked by mechanical gates, not review notes:
+
+- **CI build** — `.github/workflows/ci.yml` now creates a temp SQLite DB,
+  migrates + seeds, starts FastAPI on `127.0.0.1:8000`, and builds with
+  `DALFK_INTERNAL_API_URL` set. Without the API the prerender cannot run.
+- **Playwright** — `apps/web/playwright.config.ts` serves `build/client` with
+  `scripts/serve-build.mjs` (no API needed at runtime). `test:e2e` runs:
+  `a11y.spec.ts` (axe-core, every sitemap route, critical = fail),
+  `fold.spec.ts` (all seeded book URLs × 360/400/640/1024/1280, same DOM
+  order, no covered field), `no-js.spec.ts` (all seeded book URLs with
+  JavaScript disabled),
+  `reflow.spec.ts` (320 px + forced colors), `hydration.spec.ts` (route modules
+  and the search client loader).
+- **Lighthouse** — `scripts/lighthouse-gate.mjs` audits home, catalog and ten
+  book pages on mobile simulation: score ≥ 90, LCP ≤ 2.5 s, ≤ 1 MB transfer.
+  CI points `CHROME_PATH` at Playwright's Chromium; locally any Chromium-family
+  binary works (`CHROME_PATH="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"`).
+- **Manual NFR-15 evidence** — `docs/accessibility-release-checklist.md` holds
+  the three-device matrix, VoiceOver/TalkBack script, reflow/zoom/forced-colors
+  checks, and the sign-off table. It is the recorded release artifact; the
+  automated half lives in CI.
+- **Unit split** — `pnpm --filter web test` excludes `tests/e2e/**` (Vitest);
+  the Playwright suites are `test:e2e`.
+
+
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
