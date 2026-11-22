@@ -10,6 +10,7 @@ payload reaches the builder. The browser never sees unfiltered author HTML.
 from __future__ import annotations
 
 import re
+from html import unescape
 
 import nh3
 
@@ -28,6 +29,28 @@ ALLOWED_ATTRIBUTES: dict[str, set[str]] = {"a": {"href"}}
 ALLOWED_URL_SCHEMES: set[str] = {"http", "https", "mailto", "tel"}
 
 _BLOCK_MARKUP = re.compile(r"<(?:p|ul|ol|li)\b", re.IGNORECASE)
+_TAG_MARKUP = re.compile(r"<[^>]+>")
+_WHITESPACE = re.compile(r"\s+")
+EXCERPT_LIMIT = 160
+
+
+def plain_text_excerpt(value: str | None, limit: int = EXCERPT_LIMIT) -> str | None:
+    """A clean, word-boundary excerpt for `<meta name="description">` and OG.
+
+    The story forbids raw WYSIWYG in the head, so the same sanitized HTML is
+    flattened here: tags removed, entities decoded, whitespace collapsed, and
+    the cut made at a space so no Arabic or French word is sliced in half.
+    """
+    if value is None:
+        return None
+    text = _WHITESPACE.sub(" ", unescape(_TAG_MARKUP.sub(" ", value))).strip()
+    if not text:
+        return None
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    cut = head.rsplit(" ", 1)[0] if " " in head else head
+    return f"{cut.rstrip()}…"
 
 
 def sanitize_description(raw: str | None) -> str | None:

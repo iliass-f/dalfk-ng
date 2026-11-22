@@ -25,6 +25,7 @@ export const bookPageStrings = {
   dimensionsLabel: "القياس",
   dimensions: (width: number, height: number) => `${width}×${height} مم`,
   authorsLabel: "المؤلفون",
+  publisherName: "دار الأفق للنشر والتوزيع",
   noAuthor: "دار الأفق",
   breadcrumbBooks: "الكتب",
   // Story 1.7 — the inspectable book.

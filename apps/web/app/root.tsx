@@ -14,8 +14,11 @@ import { FONT_PRELOADS } from "./fonts";
 import { DocumentShell } from "./shell";
 import { rootStrings } from "./strings";
 
-export const links: Route.LinksFunction = () =>
-  FONT_PRELOADS.map((link) => ({ ...link }));
+export const links: Route.LinksFunction = () => [
+  ...FONT_PRELOADS,
+  // The seal favicon, one inline SVG reused from the visual language.
+  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+];
 
 export function Layout({ children }: { children: ReactNode }) {
   return (

@@ -205,7 +205,27 @@ uv run --directory server pytest tests/test_internal_api.py
 pnpm --filter web test
 ```
 
+## Author Pages & Share Surfaces (Story 1.8)
+
+- **Author pages** — every author in the catalog has a canonical page, even
+  before a first work (FR-5); the sitemap no longer skips zero-work authors.
+  `BookCardPayload.editions` carries each work's published edition history and
+  `BookGrid` renders the strip only with `showEditions` (author pages), so the
+  catalog grid stays quiet.
+- **Head** — `apps/web/app/lib/seo.ts` emits canonical + OG + Twitter meta and
+  schema.org JSON-LD (`Book` with `bookEdition`/`datePublished`/`isbn`/`offers`;
+  `Person` for authors). Descriptions come from the server's plain-text
+  `descriptionExcerpt`, never raw WYSIWYG.
+- **Share image** — `_og_image_url` derives the pipeline's 1200px JPEG sibling
+  (`cover-front.{hash}.jpg`) — WhatsApp-safe; `/share-fallback.jpg` (the seal
+  on paper) covers works/authors without media.
+- **Favicon** — `public/favicon.svg` is the seal mark, linked from the root.
+- **Checks** — `server/tests/test_internal_api.py` covers edition strips,
+  author share images, zero-work authors and excerpts;
+  `apps/web/tests/author-page.test.tsx` covers the no-JS page and share head.
+
 ## Key Learnings
+
 - `pnpm -r` includes the workspace root; the root scripts pass
   `--filter '!dalfk-ng'` to avoid recursing into themselves.
 - pnpm 10 blocks lifecycle scripts by default; `onlyBuiltDependencies: [esbuild]`

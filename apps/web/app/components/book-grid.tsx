@@ -7,6 +7,8 @@ export interface BookGridProps {
   items: BookCardPayload[];
   /** Above-the-fold cards eager-load their cover. */
   priorityCount?: number;
+  /** Author pages list each work's published editions beneath its card. */
+  showEditions?: boolean;
 }
 
 const nextStepClass = "font-sans-ar text-label text-ink-faint";
@@ -42,7 +44,11 @@ function editionBadge(editionNumber: number): string | undefined {
  * chip and fixed price; an out-of-print card links to its successor when one
  * exists (never a dead chip).
  */
-export function BookGrid({ items, priorityCount = 0 }: BookGridProps) {
+export function BookGrid({
+  items,
+  priorityCount = 0,
+  showEditions = false,
+}: BookGridProps) {
   return (
     <ul className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
       {items.map((item, index) => (
@@ -57,6 +63,32 @@ export function BookGrid({ items, priorityCount = 0 }: BookGridProps) {
             editionBadge={editionBadge(item.editionNumber)}
             priority={index < priorityCount}
           />
+          {showEditions && item.editions.length > 0 && (
+            <ul
+              aria-label={bookGridStrings.editionsLabel}
+              className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-sans-ar text-micro text-ink-faint"
+            >
+              {item.editions.map((edition) => (
+                <li key={edition.slug}>
+                  <a
+                    href={edition.url}
+                    aria-current={edition.isCurrent ? "page" : undefined}
+                    aria-label={bookGridStrings.editionLinkAria(
+                      edition.editionNumber,
+                      edition.isCurrent,
+                    )}
+                    className={
+                      edition.isCurrent
+                        ? "font-semibold text-brand-700 underline underline-offset-2"
+                        : "underline underline-offset-2 hover:text-brand-700"
+                    }
+                  >
+                    {bookGridStrings.edition(edition.editionNumber)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       ))}
     </ul>

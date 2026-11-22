@@ -44,7 +44,7 @@
   > AC: Given the panel's typography, When read, Then it carries its own RTL type scale, a 60–70 character measure, correct-side list markers, and no mid-word-truncated French strings; absent description → no panel; plain text → a single styled paragraph
   > AC: Given both full-screen overlays (JacketPairViewer and SummaryReader), When keyboard-tested, Then `role="dialog"`, `aria-modal`, focus trap, inert background, and focus/scroll restoration all pass — the WCAG 2.1 dialog pattern (the CartSheet in Story 5.4 will reuse this exact pattern)
   > Spec: specs/planning-artifacts/epics.md#story-1-7
-- [ ] Story 1.8: Author Pages & the Share/SEO Surfaces
+- [x] Story 1.8: Author Pages & the Share/SEO Surfaces
   > As a **law professor who shares links (and every visitor who forwards one)**
   > I want **dignified author pages and links that unfurl beautifully in chat**
   > So that **sharing becomes distribution and authors promote their own pages**.

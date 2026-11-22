@@ -36,7 +36,10 @@ describe("RTL root layout", () => {
   });
 
   it("preloads exactly the decided above-fold set", () => {
-    const preloads = (links as unknown as () => Array<Record<string, unknown>>)();
+    const links_ = (
+      links as unknown as () => Array<Record<string, unknown>>
+    )();
+    const preloads = links_.filter((link) => link.rel === "preload");
     expect(preloads.map((link) => link.href)).toEqual([
       "/fonts/noto-naskh-arabic-700.woff2",
       "/fonts/noto-sans-arabic-600.woff2",
@@ -47,5 +50,16 @@ describe("RTL root layout", () => {
       expect(preload.crossOrigin).toBe("anonymous");
     }
     expect(FONT_PRELOADS).toHaveLength(2);
+  });
+
+  it("renders the seal favicon", () => {
+    const links_ = (
+      links as unknown as () => Array<Record<string, unknown>>
+    )();
+    expect(links_).toContainEqual({
+      rel: "icon",
+      href: "/favicon.svg",
+      type: "image/svg+xml",
+    });
   });
 });

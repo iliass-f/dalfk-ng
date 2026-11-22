@@ -25,6 +25,7 @@ function book(overrides: Partial<BookDetailPayload> = {}): BookDetailPayload {
     titleAr: "القانون المدني المغربي",
     titleFr: "Le Code civil marocain",
     descriptionHtml: "<p>شرح تحليلي لأحكام القانون المدني.</p>",
+    descriptionExcerpt: "شرح تحليلي لأحكام القانون المدني.",
     authorLine: "عبد الله المرابط",
     authors: [
       { slug: "abdellah-mrabet", nameAr: "عبد الله المرابط", nameFr: null },
@@ -32,6 +33,7 @@ function book(overrides: Partial<BookDetailPayload> = {}): BookDetailPayload {
     category: { slug: "civil-law", nameAr: "القانون المدني" },
     coverUrl: "/media/books/1/cover-front.abcdef0123456789.w640.webp",
     coverBackUrl: null,
+    ogImageUrl: "/media/books/1/cover-front.abcdef0123456789.jpg",
     jacketShots: [],
     summaryUrl: null,
     priceCentimes: 12000,
@@ -219,7 +221,7 @@ describe("book page facts", () => {
     expect(html).toContain("اتصل بالمكتبة للتأكد");
   });
 
-  it("carries a self-canonical link and an Arabic meta description", () => {
+  it("carries a unique share head with canonical, OG image and structured data", () => {
     const tags = meta({
       data: { book: book(), origin: "https://dalfk.example" },
     } as never) as Array<Record<string, unknown>>;
@@ -229,13 +231,41 @@ describe("book page facts", () => {
       rel: "canonical",
       href: "https://dalfk.example/books/code-civil-marocain-2024",
     });
-    expect(
-      tags.some(
-        (tag) =>
-          tag.name === "description" &&
-          String(tag.content).includes("القانون المدني المغربي"),
-      ),
-    ).toBe(true);
+    expect(tags).toContainEqual({
+      name: "description",
+      content: "شرح تحليلي لأحكام القانون المدني.",
+    });
+    expect(tags).toContainEqual({
+      property: "og:image",
+      content:
+        "https://dalfk.example/media/books/1/cover-front.abcdef0123456789.jpg",
+    });
+    expect(tags).toContainEqual({
+      name: "twitter:card",
+      content: "summary_large_image",
+    });
+
+    const schema = tags.find((tag) => "script:ld+json" in tag)?.[
+      "script:ld+json"
+    ] as Record<string, unknown>;
+    expect(schema["@type"]).toBe("Book");
+    expect(schema.bookEdition).toBe("3");
+    expect(schema.datePublished).toBe("2024-06-15");
+    expect(schema.isbn).toBe("9789954120193");
+    expect((schema.offers as Record<string, unknown>).availability).toBe(
+      "https://schema.org/InStock",
+    );
+  });
+
+  it("falls back to the seal share image when a work has no cover", () => {
+    const tags = meta({
+      data: { book: book({ ogImageUrl: null }), origin: "https://dalfk.example" },
+    } as never) as Array<Record<string, unknown>>;
+
+    expect(tags).toContainEqual({
+      property: "og:image",
+      content: "https://dalfk.example/share-fallback.jpg",
+    });
   });
 });
 

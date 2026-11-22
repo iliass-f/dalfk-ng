@@ -7,6 +7,7 @@
  */
 
 import type {
+  AuthorDetailPayload,
   AuthorPayload,
   BookDetailPayload,
   CategoryPayload,
@@ -91,8 +92,8 @@ export async function fetchAuthors(): Promise<AuthorPayload[]> {
   return payload.items;
 }
 
-export function fetchAuthor(slug: string): Promise<AuthorPayload> {
-  return internalGet<AuthorPayload>(
+export function fetchAuthor(slug: string): Promise<AuthorDetailPayload> {
+  return internalGet<AuthorDetailPayload>(
     `/api/internal/authors/${encodeURIComponent(slug)}`,
   );
 }

@@ -4,9 +4,9 @@ import { fetchSitemap, publicOrigin } from "~/lib/internal-api.server";
  * XML sitemap, generated at build time from the internal listing API.
  *
  * Only canonical URLs appear: pagination pages are individual files, stock
- * filters canonicalise elsewhere and author pages without works are omitted.
- * The builder reruns this with every catalog event, so the map tracks the
- * catalog (Story 1.5's crawl contract).
+ * filters canonicalise elsewhere, and every author (even one without a work
+ * yet) has a page. The builder reruns this with every catalog event, so the
+ * map tracks the catalog (Story 1.5's crawl contract).
  */
 export async function loader() {
   const { paths } = await fetchSitemap();

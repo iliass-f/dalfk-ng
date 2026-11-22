@@ -135,6 +135,24 @@ def _media_url(path: str | None, *, width: int | None = None) -> str | None:
         return path
 
 
+def _og_image_url(edition: Edition) -> str | None:
+    """The 1200px JPEG sibling WhatsApp unfurls (Story 1.8).
+
+    The pipeline stores it beside the primary WebP under the same hash, so the
+    URL is derived from the stored cover path — never a hand-built filename.
+    """
+    if not edition.cover_front_path:
+        return None
+    try:
+        relative = media_storage.url_to_relative(edition.cover_front_path)
+    except ValueError:
+        return None
+    stem, dot, extension = relative.rpartition(".")
+    if not dot or extension.lower() not in {"webp", "jpg", "jpeg", "png"}:
+        return None
+    return media_storage.public_url(f"{stem}.jpg")
+
+
 def _jacket_shots(edition: Edition) -> list[dict[str, str]]:
     """The inspectable jacket images, front first.
 
@@ -175,6 +193,24 @@ def _book_card(edition: Edition) -> dict[str, Any]:
     authors = book.authors
     author_line = "، ".join(author.name_ar for author in authors) if authors else ""
 
+    # Every published edition of the work, newest first. Author pages render
+    # this strip beneath each card so a work's edition history is one tap away
+    # (Story 1.8); catalog grids ignore it.
+    editions = [
+        {
+            "slug": candidate.slug,
+            "url": f"/books/{candidate.slug}",
+            "editionNumber": candidate.edition_number,
+            "isCurrent": bool(candidate.is_current),
+            "printYear": candidate.print_date.year if candidate.print_date else None,
+        }
+        for candidate in sorted(
+            (e for e in book.editions if e.is_published),
+            key=lambda e: e.edition_number,
+            reverse=True,
+        )
+    ]
+
     return {
         "slug": edition.slug,
         "url": f"/books/{edition.slug}",
@@ -195,6 +231,7 @@ def _book_card(edition: Edition) -> dict[str, Any]:
         "stockState": STOCK_SLUGS[StockState(edition.stock_state)],
         "editionNumber": edition.edition_number,
         "successorUrl": _successor_url(edition),
+        "editions": editions,
     }
 
 
@@ -244,6 +281,7 @@ def _book_detail(edition: Edition) -> dict[str, Any]:
     authors = book.authors
     successor = _successor_edition(edition)
     stock_state = StockState(edition.stock_state)
+    safe_description = description_service.sanitize_description(book.description)
 
     return {
         "slug": edition.slug,
@@ -251,7 +289,8 @@ def _book_detail(edition: Edition) -> dict[str, Any]:
         "canonicalPath": f"/books/{edition.slug}",
         "titleAr": book.title_ar,
         "titleFr": book.title_fr,
-        "descriptionHtml": description_service.sanitize_description(book.description),
+        "descriptionHtml": safe_description,
+        "descriptionExcerpt": description_service.plain_text_excerpt(safe_description),
         "authorLine": "، ".join(author.name_ar for author in authors) if authors else "",
         "authors": [
             {"slug": author.slug, "nameAr": author.name_ar, "nameFr": author.name_fr}
@@ -265,6 +304,7 @@ def _book_detail(edition: Edition) -> dict[str, Any]:
         # 640px covers the 2× rendering of the book page's largest cover.
         "coverUrl": _cover_url(edition, width=640),
         "coverBackUrl": _media_url(edition.cover_back_path, width=640),
+        "ogImageUrl": _og_image_url(edition),
         "jacketShots": _jacket_shots(edition),
         "summaryUrl": _media_url(edition.summary_path),
         "priceCentimes": edition.price_centimes,
@@ -360,6 +400,7 @@ def listing_page(
         stmt.options(
             joinedload(Edition.book).joinedload(Book.category),
             joinedload(Edition.book).selectinload(Book.authors),
+            joinedload(Edition.book).selectinload(Book.editions),
             selectinload(Edition.superseded_by),
         )
         .order_by(Category.sort_order, Book.title_ar, Edition.id)
@@ -454,8 +495,30 @@ def author_index(session: Session) -> list[dict[str, Any]]:
     ]
 
 
+def _author_og_image(author: Author) -> str | None:
+    """The first published work's cover JPEG, for the author share card."""
+    candidates = sorted(
+        (
+            edition
+            for book in author.books
+            for edition in book.editions
+            if edition.is_published and edition.cover_front_path
+        ),
+        key=lambda edition: edition.id or 0,
+    )
+    for edition in candidates:
+        image = _og_image_url(edition)
+        if image is not None:
+            return image
+    return None
+
+
 def author_detail(session: Session, slug: str) -> dict[str, Any] | None:
-    author = session.scalar(select(Author).where(Author.slug == slug))
+    author = session.scalar(
+        select(Author)
+        .where(Author.slug == slug)
+        .options(selectinload(Author.books).selectinload(Book.editions))
+    )
     if author is None:
         return None
     counts = _public_edition_counts_by_author(session)
@@ -464,7 +527,9 @@ def author_detail(session: Session, slug: str) -> dict[str, Any] | None:
         "nameAr": author.name_ar,
         "nameFr": author.name_fr,
         "bio": author.bio,
+        "bioExcerpt": description_service.plain_text_excerpt(author.bio),
         "photoUrl": author.photo_path,
+        "ogImageUrl": _author_og_image(author),
         "bookCount": counts.get(author.id, 0),
     }
 
@@ -495,9 +560,9 @@ def sitemap_paths(session: Session) -> dict[str, Any]:
         )
 
     paths.append("/authors")
+    # Every author in the catalog has a canonical page, even before their
+    # first work is published (FR-5); the page's honest empty state serves it.
     for author in author_index(session):
-        if author["bookCount"] <= 0:
-            continue
         author_total = _count(session, author_slug=author["slug"])
         paths.extend(
             _page_paths(

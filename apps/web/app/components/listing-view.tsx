@@ -14,6 +14,10 @@ export interface ListingViewProps {
   browseHref: string;
   /** Author pages are works lists without a stock view. */
   showFilters?: boolean;
+  /** Show each work's published edition strip (author pages). */
+  showEditions?: boolean;
+  /** Use h2 when another h1 already leads the page (author header). */
+  headingLevel?: 1 | 2;
 }
 
 const FILTER_LABELS: Array<[StockFilter | null, string]> = [
@@ -37,19 +41,22 @@ export function ListingView({
   hrefForFilter,
   browseHref,
   showFilters = true,
+  showEditions = false,
+  headingLevel = 1,
 }: ListingViewProps) {
   const generated = formatArabicDate(listing.generatedAt);
   const isEmpty = listing.items.length === 0;
   const from = (listing.page - 1) * listing.perPage + 1;
   const to = Math.min(listing.page * listing.perPage, listing.totalItems);
+  const Heading = headingLevel === 2 ? "h2" : "h1";
 
   return (
     <section aria-labelledby={headingId}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 id={headingId} className="text-h1 font-bold text-brand-900">
+          <Heading id={headingId} className="text-h1 font-bold text-brand-900">
             {heading}
-          </h1>
+          </Heading>
           {intro && <p className="mt-1 text-body text-ink-muted">{intro}</p>}
         </div>
         <p className="font-sans-ar text-micro text-ink-faint">
@@ -117,7 +124,11 @@ export function ListingView({
             {listingStrings.showing(from, to, listing.totalItems)}
           </p>
           <div className="mt-4">
-            <BookGrid items={listing.items} priorityCount={4} />
+            <BookGrid
+              items={listing.items}
+              priorityCount={4}
+              showEditions={showEditions}
+            />
           </div>
           <Pagination
             page={listing.page}

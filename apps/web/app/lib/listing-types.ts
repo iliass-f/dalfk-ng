@@ -10,6 +10,14 @@
 
 export type StockFilter = "available" | "on-order" | "out-of-print";
 
+export interface EditionReference {
+  slug: string;
+  url: string;
+  editionNumber: number;
+  isCurrent: boolean;
+  printYear: number | null;
+}
+
 export interface BookCardPayload {
   slug: string;
   url: string;
@@ -23,6 +31,8 @@ export interface BookCardPayload {
   stockState: StockFilter;
   editionNumber: number;
   successorUrl: string | null;
+  /** Every published edition of the work, newest first (Story 1.8). */
+  editions: EditionReference[];
 }
 
 export interface AuthorRef {
@@ -73,11 +83,15 @@ export interface BookDetailPayload {
   titleFr: string | null;
   /** Already sanitized server-side against the story's allow-list. */
   descriptionHtml: string | null;
+  /** Plain-text, word-bounded excerpt for meta/OG descriptions. */
+  descriptionExcerpt: string | null;
   authorLine: string;
   authors: AuthorRef[];
   category: { slug: string; nameAr: string } | null;
   coverUrl: string | null;
   coverBackUrl: string | null;
+  /** 1200px JPEG sibling for WhatsApp/OG unfurls. */
+  ogImageUrl: string | null;
   jacketShots: JacketShot[];
   summaryUrl: string | null;
   priceCentimes: number;
@@ -111,6 +125,13 @@ export interface AuthorPayload {
   bio: string | null;
   photoUrl: string | null;
   bookCount: number;
+}
+
+/** One author page's share surface (Story 1.8). */
+export interface AuthorDetailPayload extends AuthorPayload {
+  bioExcerpt: string | null;
+  /** First published work's 1200px cover JPEG, for the share card. */
+  ogImageUrl: string | null;
 }
 
 export interface SitemapPayload {

@@ -75,6 +75,9 @@ def test_catalog_cards_carry_the_book_card_fields(catalog_app) -> None:
     assert isinstance(item["priceCentimes"], int)
     assert item["stockState"] in {"available", "on-order", "out-of-print"}
     assert item["category"]["slug"]
+    # The card carries the work's published edition history (Story 1.8).
+    assert item["editions"]
+    assert item["editions"][0]["isCurrent"] is True
 
 
 def test_stock_filter_returns_exact_sets(catalog_app) -> None:
@@ -132,6 +135,8 @@ def test_author_index_and_listing(catalog_app) -> None:
     detail = client.get(f"/api/internal/authors/{author['slug']}")
     assert detail.status_code == 200
     assert detail.json()["nameAr"] == author["nameAr"]
+    assert detail.json()["bioExcerpt"]
+    assert "<" not in detail.json()["bioExcerpt"]
 
     listing = client.get("/api/internal/catalog", params={"author": author["slug"]})
     assert listing.status_code == 200
@@ -140,6 +145,62 @@ def test_author_index_and_listing(catalog_app) -> None:
         author["slug"] in {entry["slug"] for entry in item["authors"]}
         for item in listing.json()["items"]
     )
+    # Works carry their published editions for the author page strip.
+    assert all(item["editions"] for item in listing.json()["items"])
+
+
+def test_author_share_image_comes_from_their_first_cover(catalog_app) -> None:
+    client, factory, _ = catalog_app
+
+    # The seed has no media; attach a pipeline-shaped cover to one of the
+    # author's editions and the share card gains its 1200px JPEG sibling.
+    session = factory()
+    try:
+        before = client.get("/api/internal/authors/abdellah-mrabet").json()
+        assert before["ogImageUrl"] is None
+
+        edition = session.query(Edition).filter(Edition.slug == "code-civil-marocain-2024").one()
+        assert edition.id is not None
+        hash_value = "abcdef0123456789"
+        catalog.set_media_path(
+            session,
+            edition,
+            MediaKind.COVER_FRONT,
+            f"/media/books/{edition.book_id}/cover-front.{hash_value}.webp",
+            hash_value=hash_value,
+            watermark_verified=True,
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    with_cover = client.get("/api/internal/authors/abdellah-mrabet").json()
+    assert with_cover["ogImageUrl"].endswith(".jpg")
+    assert "/cover-front." in with_cover["ogImageUrl"]
+
+
+def test_every_author_has_a_page_even_before_their_first_work(catalog_app) -> None:
+    client, factory, _ = catalog_app
+
+    session = factory()
+    try:
+        catalog.create_author(session, slug="lonely-author", name_ar="مؤلف بلا أعمال")
+        session.commit()
+    finally:
+        session.close()
+
+    paths = client.get("/api/internal/sitemap").json()["paths"]
+    assert "/authors/lonely-author" in paths
+
+    detail = client.get("/api/internal/authors/lonely-author")
+    assert detail.status_code == 200
+    assert detail.json()["bookCount"] == 0
+    assert detail.json()["ogImageUrl"] is None
+
+    listing = client.get("/api/internal/catalog", params={"author": "lonely-author"})
+    assert listing.status_code == 200
+    assert listing.json()["items"] == []
+    assert listing.json()["totalItems"] == 0
 
 
 def test_sitemap_lists_canonical_paths_only(catalog_app) -> None:
@@ -333,6 +394,9 @@ def test_book_page_description_and_inspection_assets(catalog_app) -> None:
     assert payload["descriptionHtml"].startswith("<p>")
     assert "<ul>" in payload["descriptionHtml"]
     assert "<script" not in payload["descriptionHtml"]
+    # The head never gets WYSIWYG: a flattened, word-bounded excerpt instead.
+    assert payload["descriptionExcerpt"].startswith("شرح تحليلي")
+    assert "<" not in payload["descriptionExcerpt"]
 
     session = factory()
     try:
@@ -362,6 +426,8 @@ def test_book_page_description_and_inspection_assets(catalog_app) -> None:
     assert [shot["kind"] for shot in inspected["jacketShots"]] == ["front", "back"]
     assert inspected["coverBackUrl"].endswith(".w640.webp")
     assert inspected["jacketShots"][0]["url"].endswith(".w1024.webp")
+    assert inspected["ogImageUrl"].endswith(".jpg")
+    assert ".w" not in inspected["ogImageUrl"]  # the pipeline's 1200px OG sibling
 
     # A book without a summary exposes no summary URL, so the page can omit
     # the look-inside action entirely (no dead button).

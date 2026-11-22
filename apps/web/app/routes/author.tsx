@@ -13,6 +13,11 @@ import {
   canonicalAuthorPath,
   parseTaxonomySplat,
 } from "~/lib/listing-paths";
+import {
+  SHARE_FALLBACK_IMAGE,
+  shareMeta,
+  structuredData,
+} from "~/lib/seo";
 import { layoutStrings } from "./public-layout.strings";
 
 import type { Route } from "./+types/author";
@@ -59,20 +64,46 @@ export function meta({ data }: Route.MetaArgs) {
     data.listing.page > 1
       ? authorStrings.worksPaged(data.author.nameAr, data.listing.page)
       : authorStrings.works(data.author.nameAr);
+  const canonical = `${data.origin}${data.canonicalPath}`;
+  const description =
+    data.author.bioExcerpt ?? authorStrings.description(data.author.nameAr);
+
+  const authorSchema = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: data.author.nameAr,
+    url: canonical,
+    ...(data.author.nameFr ? { alternateName: data.author.nameFr } : {}),
+    ...(description ? { description } : {}),
+    image: `${data.origin}${data.author.ogImageUrl ?? SHARE_FALLBACK_IMAGE}`,
+  };
+
   return [
-    { title: `${title} — ${layoutStrings.siteName}` },
-    { name: "description", content: authorStrings.description(data.author.nameAr) },
-    {
-      tagName: "link",
-      rel: "canonical",
-      href: `${data.origin}${data.canonicalPath}`,
-    },
+    ...shareMeta({
+      origin: data.origin,
+      path: data.canonicalPath,
+      title,
+      description,
+      imagePath: data.author.ogImageUrl ?? SHARE_FALLBACK_IMAGE,
+      type: "profile",
+      siteName: layoutStrings.siteName,
+    }),
+    structuredData(authorSchema),
   ];
 }
 
 export default function Author({ loaderData }: Route.ComponentProps) {
-  const { author, listing } = loaderData;
+  return <AuthorPageView author={loaderData.author} listing={loaderData.listing} />;
+}
 
+/** The page body, testable without a data-router context. */
+export function AuthorPageView({
+  author,
+  listing,
+}: {
+  author: Route.ComponentProps["loaderData"]["author"];
+  listing: Route.ComponentProps["loaderData"]["listing"];
+}) {
   return (
     <>
       <Breadcrumb
@@ -122,6 +153,8 @@ export default function Author({ loaderData }: Route.ComponentProps) {
         hrefForFilter={() => authorPath(author.slug)}
         browseHref="/catalog"
         showFilters={false}
+        showEditions
+        headingLevel={2}
       />
     </>
   );
