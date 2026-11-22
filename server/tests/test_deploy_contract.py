@@ -46,6 +46,40 @@ def test_caddy_is_the_static_file_server_of_record() -> None:
     assert "tls internal" in CADDYFILE
 
 
+def test_internal_api_is_never_exposed_by_the_proxy() -> None:
+    internal_block = re.search(
+        r"@internal path /api/internal/\*.*?\n\t\}", CADDYFILE, re.DOTALL
+    )
+    assert internal_block, "Caddyfile must answer /api/internal/* before the proxy"
+    block = internal_block.group(0)
+    assert 'respond "Not Found" 404' in block
+    assert "reverse_proxy" not in block
+    # The prefix is matched before the /api/* proxy rule.
+    assert CADDYFILE.index("/api/internal/*") < CADDYFILE.index("@api path /api/*")
+
+
+def test_static_caching_follows_the_rebuild_contract() -> None:
+    assets_block = re.search(r"handle /assets/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
+    html_block = re.search(r"\n\thandle \{.*?\n\t\}", CADDYFILE, re.DOTALL)
+
+    assert assets_block, "Caddyfile must special-case hashed assets"
+    assert "max-age=31536000, immutable" in assets_block.group(0)
+    assert html_block, "Caddyfile must serve the HTML fallback"
+    assert "max-age=60, must-revalidate" in html_block.group(0)
+    assert "file_server" in html_block.group(0)
+
+
+def test_builder_is_a_long_running_debounced_service() -> None:
+    builder_block = re.search(r"\n  builder:\n.*?\n\n", COMPOSE, re.DOTALL)
+
+    assert builder_block, "compose must define the builder service"
+    block = builder_block.group(0)
+    assert "deploy/builder/Dockerfile" in block
+    assert "DALFK_INTERNAL_API_TOKEN" in block
+    assert "restart: unless-stopped" in block
+    assert "service_completed_successfully" not in block
+
+
 def test_media_is_served_immutably_from_the_hash_versioned_volume() -> None:
     media_block = re.search(r"handle_path /media/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
 

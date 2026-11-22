@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     media_audit_enabled: bool = True
     ghostscript_binary: str = "gs"
 
+    # Shared secret for the compose-network builder's read-only /api/internal
+    # calls. Caddy already answers 404 for the prefix; the token is the second
+    # fence (defense in depth). Unset in local API-only development; required
+    # in production, where the internal API refuses to serve without it.
+    internal_api_token: SecretStr | None = None
+
     otel_enabled: bool = True
     sql_echo: bool = False
 

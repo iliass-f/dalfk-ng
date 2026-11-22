@@ -8,29 +8,8 @@
 - [x] Story 1.1: Repository Initialization via the Starter Commands
 - [x] Story 1.2: Catalog Schema, Change-Log Substrate & Seed Fixtures
 - [x] Story 1.3: Watermarking Media Ingest Pipeline & Monthly Audit
-  > As a **visitor**
-  > I want **every published scan watermarked at ingest — before storage, zero manual steps, no staff bypass**
-  > So that **the Filigrane Fortress holds from day one (DR-1) and the moat never leaks**.
-  > AC: Given an uploaded image (JPEG/PNG/WebP ≤ 15 MB), When ingested, Then magic-byte content validation passes, Pillow strips metadata, resizes to the UX breakpoints, applies the seal watermark, and stores WebP + JPEG variants hash-versioned under `/media/books/{book_id}/cover-front.{hash}.webp` (the hash is the cache-buster, never a query string)
-  > AC: Given an uploaded summary PDF (≤ 50 MB), When ingested, Then pikepdf parse-verification passes, the watermark is stamped on every page, the file is linearized, a Ghostscript downsampling pass brings served summaries toward the ≤ 5 MB median, and it is stored hash-versioned
-  > AC: Given a malicious, corrupted, or oversized upload, When content sniffing or limits fail, Then the job is rejected with the Arabic plain-language error envelope (cause + next step; never a code, stack trace, or «حدث خطأ») and nothing is stored (NFR-10)
-  > AC: Given an ingest job, When it runs, Then its status is visible in the `ingest_jobs` table (pending/processing/done/failed with retry), the runner process alone writes status while pool workers return results (one-writer discipline), and an interrupted job resumes or retries after restart without corrupting state
-  > AC: Given any successfully ingested asset, When inspected, Then a `change_log` audit row records the ingest and an automated per-ingest check verifies the watermark is present — 100% at ingest, not a sample (NFR-8)
-  > AC: Given the monthly audit job (`services/media/audit.py`), When its APScheduler trigger fires, Then a random 5% of published assets is checked for watermark presence and the result is logged for the admin status surface (Epics 2/4 consume it)
-  > AC: Given any code path that could store a published scan, When audited, Then no route bypasses the pipeline — it is the only writer of the media volume
-  > Spec: specs/planning-artifacts/epics.md#story-1-3
 - [x] Story 1.4: Design Tokens, RTL Root & the Phase 1 Component Kit
-  > As a **visitor**
-  > I want **the Dar Al Afak visual language — seal-sampled maroon tokens, scholarly Arabic type, RTL-native layout, and the eight contract components**
-  > So that **every page I open reads as a dignified official record and loads fast on my cracked Android**.
-  > AC: Given `packages/ui`, When the token layer is inspected, Then the brand scale (brand-50…900 from the sampled `#BE1348`), ink/paper neutrals (`frame` documented decorative-only), semantic tokens (`stock-available/on-order/out`, success/warning/danger, focus), the type scale (display → micro), and the 4px spacing base live in Tailwind v4 `@theme` CSS as the single source of truth — and no component hard-codes a hex (lint-enforced)
-  > AC: Given the root layout, When rendered, Then `<html lang="ar" dir="rtl">`, the skip-to-content link is the first focusable element, fonts are self-hosted subsets with `font-display: swap` and matched fallbacks, the decided preload set is named — Noto Naskh Arabic 700 (display title) + Noto Sans Arabic 600 (CTA/labels), with Naskh 400 and Sans 400 arriving via `swap` — and the measured compressed above-fold font payload is ≤ 45 KB; recorded fallback if measurement exceeds it: trim the preload set or explicitly re-baseline the sub-budget, with the ≤ 1 MB first-view gate (Story 1.11) always governing
-  > AC: Given each Phase 1 component — RecordBlock, StockChip, AttributionLine, PriceTag, Seal, EditionPassport, BookCard, ThumbBar, When rendered across its spec'd states and variants, Then anatomy and behavior match the UX spec (e.g., StockChip never renders color-only — always label + icon, and out-of-print always renders with its successor next step; ThumbBar is a `<nav aria-label>` with 56px targets, primary/secondary/tertiary hierarchy, and safe-area insets; EditionPassport renders all four states incl. `unlinked` — archive line without a broken anchor)
-  > AC: Given each component, When its source is inspected, Then a co-located `strings.ts` carries its Arabic strings — an inline Arabic literal fails the lint rule (NFR-18)
-  > AC: Given the component suite's CSS, When audited by the CI check, Then logical properties only — a physical-direction utility (`ml-`, `pr-`, `left-`) is a blocking failure
-  > AC: Given any token-dependent surface, When contrast is re-measured, Then the spec'd ratios hold: brand-500 on paper 6.22:1, ink 17.40:1, stock tokens ≥ 5.02:1, focus ring 2px `ink` with 2px offset — never the brand color alone
-  > Spec: specs/planning-artifacts/epics.md#story-1-4
-- [ ] Story 1.5: Builder, Internal API & the Browsable Catalog
+- [x] Story 1.5: Builder, Internal API & the Browsable Catalog
   > As a **visitor**
   > I want **catalog and category pages complete in the initial HTML — paginated, filterable by stock, indexable, fast**
   > So that **I can browse the whole catalog on weak 3G and Google crawls everything**.

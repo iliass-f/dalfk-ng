@@ -106,6 +106,54 @@ site compiles against it and the admin imports the same tokens.
   told to scan the workspace package: both apps' CSS carry
   `@source "../../../packages/ui/src"`.
 
+## Catalog Builder & Public Listings (Story 1.5)
+
+The public site is prerendered by a long-running **builder** container; Caddy's
+`file_server` serves the resulting static volume (server of record). FastAPI is
+API + admin only.
+
+- **Internal API** — `server/app/routers/internal.py` exposes read-only
+  `GET /api/internal/{catalog,categories,authors,sitemap,rebuild-state}`.
+  Caddy answers `/api/internal/*` with 404 before the `/api` proxy rule; a
+  shared `DALFK_INTERNAL_API_TOKEN` (header `X-Internal-Token`) is the second
+  fence. Listing queries live once in `server/app/services/listing.py` — the
+  builder never runs SQL.
+- **URLs** — pagination and stock filters are path segments so every view is a
+  static file: `/catalog/page/2`, `/catalog/stock/available/page/2`,
+  `/categories/{slug}/stock/on-order`, `/authors/{slug}/page/2`. Filters
+  canonicalise to the unfiltered page; `sitemap.xml` lists canonical URLs only.
+- **Public pages** — catalog/category/author listings share
+  `apps/web/app/components/listing-view.tsx`: 24/page, 2-up @360 / 3-up @640
+  (24px gutters) / 4-up @1024+ inside 1200px, dated honest empty states, plain
+  anchor pagination (complete with JS disabled). `BookCard` carries the stock
+  chip, fixed price and edition badge.
+- **Build config** — `apps/web/react-router.config.ts` fetches
+  `/api/internal/sitemap` at build time for `prerender.paths` (concurrency 4).
+  `ssr: false` means loaders only run during the build; client navigation uses
+  the emitted `.data` files.
+- **Secrets/origins** — `DALFK_INTERNAL_API_TOKEN` must match between app and
+  builder; `DALFK_PUBLIC_ORIGIN` feeds canonicals, OG tags and the sitemap.
+- **Caching** — `/assets/*` is immutable for a year (content-hashed); HTML and
+  `.data` carry `max-age=60, must-revalidate` plus Caddy's ETag. A publish or
+  stock change appears within the debounce + build window (20 s quiet / 120 s
+  cap / ~2 s build at seed size).
+
+Builder behaviour (`deploy/builder/builder.mjs`): immediate prerender on start,
+then poll `rebuild-state` every 10 s, debounce bursts, defer while
+`ingestActive` (up to 15 min), run `pnpm --filter web build`, and sync into
+`/srv/web-static` (stale files pruned; `.build-info.json` records the revision).
+
+Local full-catalog build (needs the API and a seeded DB):
+
+```bash
+uv run --directory server python -m app.seed
+uv run --directory server uvicorn app.main:app --port 8000 &
+DALFK_INTERNAL_API_URL=http://127.0.0.1:8000 pnpm --filter web build
+```
+
+`pnpm build` at the repo root therefore requires a reachable API; the compose
+stack (`docker compose -f deploy/compose.dev.yaml up --build`) provides it.
+
 ## Key Learnings
 - `pnpm -r` includes the workspace root; the root scripts pass
   `--filter '!dalfk-ng'` to avoid recursing into themselves.
@@ -127,6 +175,15 @@ site compiles against it and the admin imports the same tokens.
   an explicit `@source` or their utilities are purged from the build.
 - `--text-<name>--line-height` is the Tailwind v4 token form for paired
   font-size/line-height; Type scale names are `display` → `micro`.
+- React Router's `prerender` accepts an async path function; with `ssr:false`
+  every dynamic route listed there may use a build-time loader. Routes not in
+  the list fall through to `__spa-fallback.html`, which Caddy does not serve.
+- Caddy sorts mutually-exclusive `handle` blocks by matcher specificity, so
+  `/api/internal/*` wins over `/api/*`; the deploy contract test also pins the
+  textual order.
+- The old placeholder builder is gone: `/srv/web-static` is owned solely by
+  `deploy/builder/builder.mjs`, which prunes files the new build no longer
+  emits (pagination pages can legitimately disappear when stock changes).
 
 ## Feature Development Quality Standards
 

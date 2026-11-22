@@ -491,6 +491,22 @@ def recover_interrupted_jobs(session: Session) -> int:
     return len(jobs)
 
 
+def has_active_jobs(session: Session) -> bool:
+    """True while any job is queued or processing.
+
+    The builder reads this through ``/api/internal/rebuild-state`` and defers
+    its CPU-heavy prerender until the watermarking pipeline is idle (the 2 GB
+    droplet's memory budget). This module stays the only owner of job state;
+    callers only ask the question.
+    """
+    active = session.scalar(
+        select(IngestJob.id)
+        .where(IngestJob.status.in_([IngestStatus.PENDING, IngestStatus.PROCESSING]))
+        .limit(1)
+    )
+    return active is not None
+
+
 def job_status(job: IngestJob) -> dict[str, Any]:
     """The admin's view of one job (Story 2.5 renders it)."""
     error = errors.from_code(job.error_code) if job.error_code else None

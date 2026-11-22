@@ -54,10 +54,12 @@ docker compose -f deploy/compose.dev.yaml up --build
 # https://localhost:8443 — local TLS certificate from Caddy's internal CA
 ```
 
-The placeholder builder writes a page to the `web-static` volume; Story 1.5
-replaces it with the debounced React Router build. Security headers and
-`X-Robots-Tag: noindex` on `/api` and `/admin` are declared once in
-`deploy/Caddyfile` and asserted by `server/tests/test_deploy_contract.py`.
+The builder is the only writer of the `web-static` volume: it runs the
+prerender immediately, then reruns the debounced React Router build after each
+catalog event, reading the live DB through the read-only `/api/internal/*` API.
+Security headers and `X-Robots-Tag: noindex` on `/api` and `/admin` are declared
+once in `deploy/Caddyfile` and asserted by
+`server/tests/test_deploy_contract.py`.
 
 ## Decisions on the record
 

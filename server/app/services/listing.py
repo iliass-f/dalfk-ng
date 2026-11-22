@@ -1,0 +1,376 @@
+"""Read-only listing queries behind ``/api/internal`` (Story 1.5).
+
+The event-triggered builder renders every public page at build time, so this
+module is the **single implementation** of each catalog read (architecture
+law: one query language — Python — and no TS-side SQL). Nothing here writes:
+the internal router is a read-only window onto the live database for the
+compose-network builder.
+
+Public listing rules:
+
+* only **published, current** editions appear (a superseded edition keeps its
+  archive page, never a catalog card);
+* the neutral ``unknown`` stock state is never shown — it is a draft state,
+  not one of the three honest public states (FR-12);
+* ordering is stable (category order, Arabic title, edition id) so pagination
+  never shuffles between requests.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from math import ceil
+from typing import Any
+
+from sqlalchemy import Select, func, select
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from app.models.catalog import Author, Book, Category, Edition, book_authors
+from app.models.change_log import ChangeLog
+from app.models.enums import StockState
+from app.services.media import jobs as media_jobs
+from app.services.media import storage as media_storage
+
+PER_PAGE = 24
+
+# URL vocabulary ⇄ stored enum. Hyphenated slugs are what the public site
+# links; the database keeps snake_case like every other enum value.
+STOCK_FILTERS: dict[str, StockState] = {
+    "available": StockState.AVAILABLE,
+    "on-order": StockState.ON_ORDER,
+    "out-of-print": StockState.OUT_OF_PRINT,
+}
+STOCK_SLUGS: dict[StockState, str] = {state: slug for slug, state in STOCK_FILTERS.items()}
+
+
+class ListingError(ValueError):
+    """A listing request that cannot be served (unknown slug, bad page)."""
+
+
+def parse_stock(value: str | None) -> StockState | None:
+    if value is None or value == "":
+        return None
+    try:
+        return STOCK_FILTERS[value]
+    except KeyError as exc:
+        raise ListingError(
+            f"unknown stock filter {value!r}; expected one of {sorted(STOCK_FILTERS)}"
+        ) from exc
+
+
+def _public_conditions() -> list[Any]:
+    return [
+        Edition.is_published.is_(True),
+        Edition.is_current.is_(True),
+        Edition.stock_state != StockState.UNKNOWN,
+    ]
+
+
+def _base_statement(
+    *,
+    category_slug: str | None = None,
+    author_slug: str | None = None,
+) -> Select[Edition]:
+    """The one public-edition query every listing and count derives from."""
+    stmt = (
+        select(Edition)
+        .join(Edition.book)
+        .join(Book.category, isouter=True)
+        .where(*_public_conditions())
+    )
+    if category_slug is not None:
+        stmt = stmt.where(Category.slug == category_slug)
+    if author_slug is not None:
+        stmt = stmt.join(Book.authors).where(Author.slug == author_slug)
+    return stmt
+
+
+def _count(
+    session: Session,
+    *,
+    stock: StockState | None = None,
+    category_slug: str | None = None,
+    author_slug: str | None = None,
+) -> int:
+    stmt = _base_statement(category_slug=category_slug, author_slug=author_slug)
+    if stock is not None:
+        stmt = stmt.where(Edition.stock_state == stock)
+    stmt = stmt.with_only_columns(func.count(Edition.id)).order_by(None)
+    return int(session.scalar(stmt) or 0)
+
+
+def total_pages(total_items: int, per_page: int = PER_PAGE) -> int:
+    return max(1, ceil(total_items / per_page))
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _cover_url(edition: Edition) -> str | None:
+    if not edition.cover_front_path:
+        return None
+    try:
+        relative = media_storage.url_to_relative(edition.cover_front_path)
+        return media_storage.public_url(media_storage.variant_relative_path(relative, 360))
+    except ValueError:
+        # A corrupt path must never break a build; fall back to the original
+        # asset exactly as stored (still a versioned media URL).
+        return edition.cover_front_path
+
+
+def _successor_url(edition: Edition) -> str | None:
+    """The published edition that supersedes this one (Story 1.6's link)."""
+    successors = [
+        candidate
+        for candidate in edition.superseded_by
+        if candidate.is_published and candidate.id != edition.id
+    ]
+    if not successors:
+        return None
+    newest = max(successors, key=lambda candidate: candidate.edition_number)
+    return f"/books/{newest.slug}"
+
+
+def _book_card(edition: Edition) -> dict[str, Any]:
+    book = edition.book
+    authors = book.authors
+    author_line = "، ".join(author.name_ar for author in authors) if authors else ""
+
+    return {
+        "slug": edition.slug,
+        "url": f"/books/{edition.slug}",
+        "titleAr": book.title_ar,
+        "titleFr": book.title_fr,
+        "authorLine": author_line,
+        "authors": [
+            {"slug": author.slug, "nameAr": author.name_ar, "nameFr": author.name_fr}
+            for author in authors
+        ],
+        "category": (
+            {"slug": book.category.slug, "nameAr": book.category.name_ar}
+            if book.category is not None
+            else None
+        ),
+        "coverUrl": _cover_url(edition),
+        "priceCentimes": edition.price_centimes,
+        "stockState": STOCK_SLUGS[StockState(edition.stock_state)],
+        "editionNumber": edition.edition_number,
+        "successorUrl": _successor_url(edition),
+    }
+
+
+def _stock_counts(
+    session: Session, *, category_slug: str | None = None, author_slug: str | None = None
+) -> dict[str, int]:
+    stmt = (
+        _base_statement(category_slug=category_slug, author_slug=author_slug)
+        .with_only_columns(Edition.stock_state, func.count(Edition.id))
+        .group_by(Edition.stock_state)
+        .order_by(None)
+    )
+    counts = {slug: 0 for slug in STOCK_FILTERS}
+    for state, count in session.execute(stmt).all():
+        slug = STOCK_SLUGS.get(StockState(state))
+        if slug is not None:
+            counts[slug] = int(count)
+    return counts
+
+
+def listing_page(
+    session: Session,
+    *,
+    page: int = 1,
+    stock: str | None = None,
+    category_slug: str | None = None,
+    author_slug: str | None = None,
+    per_page: int = PER_PAGE,
+) -> dict[str, Any]:
+    """One page of public cards, with the filter counts the page UI needs."""
+    state = parse_stock(stock)
+    requested_page = max(1, int(page))
+
+    total_items = _count(
+        session, stock=state, category_slug=category_slug, author_slug=author_slug
+    )
+    pages = total_pages(total_items, per_page)
+
+    stmt = _base_statement(category_slug=category_slug, author_slug=author_slug)
+    if state is not None:
+        stmt = stmt.where(Edition.stock_state == state)
+
+    stmt = (
+        stmt.options(
+            joinedload(Edition.book).joinedload(Book.category),
+            joinedload(Edition.book).selectinload(Book.authors),
+            selectinload(Edition.superseded_by),
+        )
+        .order_by(Category.sort_order, Book.title_ar, Edition.id)
+        .limit(per_page)
+        .offset((requested_page - 1) * per_page)
+    )
+    editions = session.scalars(stmt).unique().all()
+
+    return {
+        "generatedAt": _now(),
+        "page": requested_page,
+        "perPage": per_page,
+        "totalItems": total_items,
+        "totalPages": pages,
+        "stockFilter": STOCK_SLUGS[state] if state is not None else None,
+        "stockCounts": _stock_counts(
+            session, category_slug=category_slug, author_slug=author_slug
+        ),
+        "items": [_book_card(edition) for edition in editions],
+    }
+
+
+def _public_edition_counts_by_category(session: Session) -> dict[int, int]:
+    stmt = (
+        select(Book.category_id, func.count(Edition.id))
+        .join(Edition, Edition.book_id == Book.id)
+        .where(*_public_conditions())
+        .group_by(Book.category_id)
+    )
+    return {
+        int(category_id): int(count)
+        for category_id, count in session.execute(stmt).all()
+        if category_id is not None
+    }
+
+
+def category_index(session: Session) -> list[dict[str, Any]]:
+    counts = _public_edition_counts_by_category(session)
+    categories = session.scalars(
+        select(Category).order_by(Category.sort_order, Category.name_ar)
+    ).all()
+    return [
+        {
+            "slug": category.slug,
+            "nameAr": category.name_ar,
+            "nameFr": category.name_fr,
+            "bookCount": counts.get(category.id, 0),
+        }
+        for category in categories
+    ]
+
+
+def category_detail(session: Session, slug: str) -> dict[str, Any] | None:
+    category = session.scalar(select(Category).where(Category.slug == slug))
+    if category is None:
+        return None
+    counts = _public_edition_counts_by_category(session)
+    return {
+        "slug": category.slug,
+        "nameAr": category.name_ar,
+        "nameFr": category.name_fr,
+        "bookCount": counts.get(category.id, 0),
+    }
+
+
+def _public_edition_counts_by_author(session: Session) -> dict[int, int]:
+    stmt = (
+        select(book_authors.c.author_id, func.count(Edition.id))
+        .join(Book, Book.id == book_authors.c.book_id)
+        .join(Edition, Edition.book_id == Book.id)
+        .where(*_public_conditions())
+        .group_by(book_authors.c.author_id)
+    )
+    return {
+        int(author_id): int(count) for author_id, count in session.execute(stmt).all()
+    }
+
+
+def author_index(session: Session) -> list[dict[str, Any]]:
+    counts = _public_edition_counts_by_author(session)
+    authors = session.scalars(select(Author).order_by(Author.name_ar)).all()
+    return [
+        {
+            "slug": author.slug,
+            "nameAr": author.name_ar,
+            "nameFr": author.name_fr,
+            "bio": author.bio,
+            "photoUrl": author.photo_path,
+            "bookCount": counts.get(author.id, 0),
+        }
+        for author in authors
+    ]
+
+
+def author_detail(session: Session, slug: str) -> dict[str, Any] | None:
+    author = session.scalar(select(Author).where(Author.slug == slug))
+    if author is None:
+        return None
+    counts = _public_edition_counts_by_author(session)
+    return {
+        "slug": author.slug,
+        "nameAr": author.name_ar,
+        "nameFr": author.name_fr,
+        "bio": author.bio,
+        "photoUrl": author.photo_path,
+        "bookCount": counts.get(author.id, 0),
+    }
+
+
+def _page_paths(base: str, pages: int) -> list[str]:
+    return [base if page == 1 else f"{base}/page/{page}" for page in range(1, pages + 1)]
+
+
+def sitemap_paths(session: Session) -> dict[str, Any]:
+    """Every canonical public URL the builder must prerender and list.
+
+    Stock-filtered views are deliberately absent: they canonicalise to the
+    unfiltered listing (a filter is a view, not a page), so listing them would
+    advertise duplicates to Google.
+    """
+    paths: list[str] = []
+
+    paths.extend(_page_paths("/catalog", total_pages(_count(session))))
+    paths.append("/categories")
+
+    for category in category_index(session):
+        category_total = _count(session, category_slug=category["slug"])
+        paths.extend(
+            _page_paths(
+                f"/categories/{category['slug']}",
+                total_pages(category_total),
+            )
+        )
+
+    paths.append("/authors")
+    for author in author_index(session):
+        if author["bookCount"] <= 0:
+            continue
+        author_total = _count(session, author_slug=author["slug"])
+        paths.extend(
+            _page_paths(
+                f"/authors/{author['slug']}",
+                total_pages(author_total),
+            )
+        )
+
+    return {
+        "generatedAt": _now(),
+        "paths": ["/", *paths, "/sitemap.xml", "/robots.txt"],
+    }
+
+
+def rebuild_state(session: Session) -> dict[str, Any]:
+    """The builder's polling contract: has the catalog changed, and may I run?
+
+    ``ingestActive`` is true while a media job is pending or processing; the
+    builder defers its CPU-heavy Node build until the watermarking pipeline is
+    idle on the 2 GB droplet (architecture's memory-budget rule).
+    """
+    latest = session.scalar(select(ChangeLog).order_by(ChangeLog.id.desc()).limit(1))
+    return {
+        "revision": str(latest.id) if latest is not None else "0",
+        "latestChangeAt": _iso_utc(latest.occurred_at) if latest is not None else None,
+        "ingestActive": media_jobs.has_active_jobs(session),
+    }
+
+
+def _iso_utc(value: datetime) -> str:
+    """SQLite round-trips naive timestamps; include the UTC offset on the wire."""
+    iso = value.isoformat()
+    return iso if value.tzinfo is not None else f"{iso}+00:00"

@@ -12,4 +12,7 @@ export const homeStrings = {
   promise:
     "لكل كتاب طبعته الحالية وتاريخ طباعته وحالة توفّره وسعره الثابت. نؤكد كل طلب هاتفيًا أو عبر واتساب.",
   sealLabel: "ختم دار الأفق",
+  catalogCta: "تصفّح كل الكتب",
+  categoriesCta: "تصفّح حسب الفئة",
+  authorsCta: "تعرّف على المؤلفين",
 } as const;

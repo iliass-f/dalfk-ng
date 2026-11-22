@@ -4,9 +4,14 @@ import config from "../react-router.config";
 import viteConfig from "../vite.config";
 
 describe("public site build configuration", () => {
-  it("prerenders every route with no request-time server", () => {
+  it("prerenders every canonical path with no request-time server", () => {
     expect(config.ssr).toBe(false);
-    expect(config.prerender).toBe(true);
+    expect(typeof config.prerender).toBe("object");
+    if (typeof config.prerender !== "object" || config.prerender === null) {
+      throw new Error("prerender must be a paths object");
+    }
+    expect(typeof config.prerender.paths).toBe("function");
+    expect(config.prerender.concurrency).toBe(4);
   });
 
   it("overrides Vite's default target with the RRv7 floor", () => {

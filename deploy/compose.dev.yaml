@@ -16,6 +16,7 @@ services:
       DALFK_MEDIA_PROCESS_POOL: "true"
       DALFK_WEB_STATIC_ROOT: /srv/web-static
       DALFK_ADMIN_ROOT: /srv/admin
+      DALFK_INTERNAL_API_TOKEN: ${DALFK_INTERNAL_API_TOKEN}
     volumes:
       - data:/data
       - media:/media
@@ -33,14 +34,23 @@ services:
       retries: 5
     restart: unless-stopped
 
-  # Story 1.5 replaces this placeholder writer with the debounced
-  # `react-router build` builder. For now it guarantees Caddy has a page.
+  # Story 1.5 — the debounced `react-router build` builder. It polls the
+  # read-only internal API and owns the web-static volume Caddy serves.
   builder:
     build:
-      context: ./builder
+      context: ..
+      dockerfile: deploy/builder/Dockerfile
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DALFK_INTERNAL_API_TOKEN: ${DALFK_INTERNAL_API_TOKEN}
+      DALFK_PUBLIC_ORIGIN: ${DALFK_PUBLIC_ORIGIN:-http://localhost:8443}
     volumes:
       - web-static:/srv/web-static
-    restart: "no"
+    # Keep a rebuild below the app's budget on the 2 GB droplet.
+    mem_limit: 512m
+    restart: unless-stopped
 
   caddy:
     image: caddy:2.11
@@ -48,7 +58,7 @@ services:
       app:
         condition: service_healthy
       builder:
-        condition: service_completed_successfully
+        condition: service_started
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
     ports:

@@ -80,6 +80,24 @@ def relative_asset_path(
     return f"{base}.w{width}.{suffix}"
 
 
+def variant_relative_path(relative_path: str, width: int) -> str:
+    """Derive the ``.w{width}`` variant of a stored image path.
+
+    The pipeline stores ``cover-front.{hash}.webp`` plus ``.w360`` / ``.w640``
+    / ``.w1024`` siblings. Given the canonical path, this returns the sibling
+    name without touching the filesystem — the listing API uses it to hand
+    BookCards a card-sized cover. Non-image paths are returned unchanged so a
+    caller can never fabricate a variant URL for a PDF.
+    """
+    if width <= 0:
+        raise ValueError("width must be positive")
+    relative = url_to_relative(relative_path)
+    stem, dot, extension = relative.rpartition(".")
+    if not dot or extension.lower() not in {"webp", "jpg", "jpeg", "png"}:
+        return relative
+    return f"{stem}.w{width}.{extension}"
+
+
 def public_url(relative_path: str) -> str:
     """The URL stored on the edition and rendered by the public site."""
     return f"/media/{relative_path.lstrip('/')}"

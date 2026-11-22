@@ -17,7 +17,7 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from app import __version__
 from app.config import Settings, get_settings
 from app.db import session_scope_for
-from app.routers import health
+from app.routers import health, internal
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
 
@@ -72,6 +72,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
 
     app.include_router(health.router, prefix="/api")
+    # Read-only window for the builder. Caddy blocks the prefix publicly; the
+    # token dependency is the second fence.
+    app.include_router(internal.router, prefix="/api")
 
     # The admin SPA is a static build mounted behind auth in Story 2.2.
     # Until then the mount is conditional so local API-only runs stay clean.
