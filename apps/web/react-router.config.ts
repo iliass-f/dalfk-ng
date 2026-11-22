@@ -12,6 +12,12 @@ const DEFAULT_INTERNAL_API_URL = "http://127.0.0.1:8000";
  * Caddy's `file_server` can serve (architecture decision #1).
  */
 async function prerenderPaths(): Promise<string[]> {
+  // Image builds (deploy/Dockerfile) run without a live API: the prerender
+  // happens in the builder container against the real catalog at deploy
+  // time (architecture decision #1). Skip cleanly when flagged.
+  if (process.env.DALFK_SKIP_PRERENDER === "1") {
+    return [];
+  }
   const base = process.env.DALFK_INTERNAL_API_URL || DEFAULT_INTERNAL_API_URL;
   const url = new URL("/api/internal/sitemap", base);
   const headers: Record<string, string> = { Accept: "application/json" };

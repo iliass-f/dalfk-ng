@@ -19,6 +19,11 @@ RUN pnpm install --frozen-lockfile
 
 COPY apps ./apps
 COPY packages ./packages
+# The image build runs WITHOUT a live API, so the web build must not attempt
+# to prerender (prerenderPaths() fetches /api/internal/sitemap). The builder
+# container performs the real prerender against the live DB at deploy time —
+# architecture decision #1; the builder image's own comment says the same.
+ENV DALFK_SKIP_PRERENDER=1
 RUN pnpm --filter web build && pnpm --filter admin build
 
 # ---- Stage 2: Python API runtime -------------------------------------------
