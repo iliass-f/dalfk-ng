@@ -1,2 +1,13 @@
 .ralph/logs/
-_bmad-output/
+.DS_Store
+
+# bmalph runtime state
+bmalph/state/
+
+# BMAD high-churn / scratch outputs
+_bmad-output/brainstorming/
+_bmad-output/implementation-artifacts/
+_bmad-output/workflow-status.md
+_bmad-output/planning-artifacts/*validation-report*
+_bmad-output/planning-artifacts/ux-design-directions/
+_bmad-output/planning-artifacts/ux-design-directions.html
