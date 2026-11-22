@@ -113,7 +113,7 @@ The public site is prerendered by a long-running **builder** container; Caddy's
 API + admin only.
 
 - **Internal API** — `server/app/routers/internal.py` exposes read-only
-  `GET /api/internal/{catalog,categories,authors,sitemap,rebuild-state}`.
+  `GET /api/internal/{catalog,categories,authors,books,sitemap,whats-new,rebuild-state}`.
   Caddy answers `/api/internal/*` with 404 before the `/api` proxy rule; a
   shared `DALFK_INTERNAL_API_TOKEN` (header `X-Internal-Token`) is the second
   fence. Listing queries live once in `server/app/services/listing.py` — the
@@ -246,6 +246,24 @@ pnpm --filter web test
 - **Load test** — the NFR-5 100-concurrent/p95 ≤ 1 s run stays an Epic 4
   launch-checklist measurement; seed-scale searches are covered in
   `server/tests/test_search.py`.
+
+
+
+## The What's-New Shelf (Story 1.10)
+
+- **Server** — `listing.whats_new` reads `change_log` for `edition_published`
+  and `stock_changed`→`available`, keeps only the last 30 days, one newest
+  entry per book, and attaches each book's current public edition (today's
+  honest stock). It is capped at 12 entries; `GET /api/internal/whats-new`
+  serves the home loader.
+- **Home** — `components/whats-new-shelf.tsx` renders the dated entries
+  newest-first in the catalog's 2/3/4-up grid, with the event label and a
+  one-tap link to the book; the empty state is the exact
+  «لا إصدارات جديدة في الثلاثين يومًا الأخيرة» plus a browse CTA.
+- **Reachability** — every listing page carries an «إصدارات جديدة» link to
+  `/#whats-new`, so the shelf is one tap from catalog/category/author pages.
+- **Freshness** — the shelf is prerendered with the home page; a publish or
+  restock lands in the same builder rebuild window as the rest of the catalog.
 
 
 

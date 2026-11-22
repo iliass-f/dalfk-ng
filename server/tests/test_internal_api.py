@@ -6,18 +6,20 @@ a stock filter drifts, the builder silently publishes the wrong catalog.
 """
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from app.config import Settings, get_settings
 from app.db import Base, create_db_engine
 from app.main import create_app
 from app.models.catalog import Edition
+from app.models.change_log import ChangeLog
 from app.models.enums import MediaKind, StockState
 from app.seed import seed_catalog
 from app.services import catalog
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 
@@ -468,3 +470,118 @@ def test_book_page_fold_contract_360x640(catalog_app) -> None:
         assert payload["editionNumber"] >= 1, path
         assert payload["printDate"], path
         assert payload["priceCentimes"] >= 0, path
+
+
+def test_whats_new_shelf_is_dated_newest_first_and_one_per_book(catalog_app) -> None:
+    client, _, _ = catalog_app
+
+    response = client.get("/api/internal/whats-new")
+    assert response.status_code == 200
+    payload = response.json()
+
+    assert payload["windowDays"] == 30
+    entries = payload["entries"]
+    assert 0 < len(entries) <= 12
+    dates = [entry["date"] for entry in entries]
+    assert dates == sorted(dates, reverse=True)
+    assert len({entry["book"]["slug"] for entry in entries}) == len(entries)
+    assert {entry["kind"] for entry in entries} <= {"new-edition", "restock"}
+    for entry in entries:
+        assert entry["book"]["url"].startswith("/books/")
+        assert entry["book"]["stockState"] in {
+            "available",
+            "on-order",
+            "out-of-print",
+        }
+
+
+def test_whats_new_excludes_changes_older_than_thirty_days(catalog_app) -> None:
+    client, factory, _ = catalog_app
+    revived_slug = ""
+
+    session = factory()
+    try:
+        session.execute(
+            text("UPDATE change_log SET occurred_at = :old"),
+            {"old": (datetime.now(UTC) - timedelta(days=45)).isoformat()},
+        )
+        latest = (
+            session.query(ChangeLog)
+            .filter(
+                ChangeLog.event.in_(["edition_published", "stock_changed"]),
+                ChangeLog.book_id.isnot(None),
+            )
+            .order_by(ChangeLog.id.desc())
+            .first()
+        )
+        assert latest is not None and latest.edition_id is not None
+        revived = session.query(Edition).filter(Edition.id == latest.edition_id).one()
+        revived_slug = revived.slug
+        session.execute(
+            text("UPDATE change_log SET occurred_at = :recent WHERE id = :id"),
+            {"recent": datetime.now(UTC).isoformat(), "id": latest.id},
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    entries = client.get("/api/internal/whats-new").json()["entries"]
+    assert len(entries) == 1
+    assert entries[0]["book"]["slug"] == revived_slug
+
+
+def test_whats_new_empty_state_when_nothing_is_recent(catalog_app) -> None:
+    client, factory, _ = catalog_app
+
+    session = factory()
+    try:
+        session.execute(
+            text("UPDATE change_log SET occurred_at = :old"),
+            {"old": (datetime.now(UTC) - timedelta(days=31)).isoformat()},
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    payload = client.get("/api/internal/whats-new").json()
+    assert payload["entries"] == []
+
+
+def test_whats_new_includes_restocks_but_not_stock_loss(catalog_app) -> None:
+    client, factory, _ = catalog_app
+
+    session = factory()
+    try:
+        edition = (
+            session.query(Edition).filter(Edition.slug == "code-travail-2023").one()
+        )
+        catalog.set_stock_state(session, edition, StockState.ON_ORDER)
+        catalog.set_stock_state(session, edition, StockState.AVAILABLE)
+        session.commit()
+    finally:
+        session.close()
+
+    entries = client.get("/api/internal/whats-new").json()["entries"]
+    entry = next(
+        item for item in entries if item["book"]["slug"] == "code-travail-2023"
+    )
+    assert entry["kind"] == "restock"
+    assert entry["book"]["stockState"] == "available"
+
+    # A later loss is not itself a shelf event; the book keeps its restock
+    # entry until the 30-day window closes, and the chip stays honest.
+    session = factory()
+    try:
+        edition = (
+            session.query(Edition).filter(Edition.slug == "code-travail-2023").one()
+        )
+        catalog.set_stock_state(session, edition, StockState.OUT_OF_PRINT)
+        session.commit()
+    finally:
+        session.close()
+
+    entries = client.get("/api/internal/whats-new").json()["entries"]
+    entry = next(
+        item for item in entries if item["book"]["slug"] == "code-travail-2023"
+    )
+    assert entry["book"]["stockState"] == "out-of-print"

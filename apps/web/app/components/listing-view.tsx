@@ -59,9 +59,17 @@ export function ListingView({
           </Heading>
           {intro && <p className="mt-1 text-body text-ink-muted">{intro}</p>}
         </div>
-        <p className="font-sans-ar text-micro text-ink-faint">
-          {listingStrings.updated(generated)}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <a
+            href="/#whats-new"
+            className="font-sans-ar text-label font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-900"
+          >
+            {listingStrings.whatsNew}
+          </a>
+          <p className="font-sans-ar text-micro text-ink-faint">
+            {listingStrings.updated(generated)}
+          </p>
+        </div>
       </div>
 
       {showFilters && (

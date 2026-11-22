@@ -1,11 +1,15 @@
 import { AttributionLine, RecordBlock, Seal } from "@dalfk/ui";
 
-import { publicOrigin } from "~/lib/internal-api.server";
+import { WhatsNewShelf } from "~/components/whats-new-shelf";
+import { fetchWhatsNew, publicOrigin } from "~/lib/internal-api.server";
 import type { Route } from "./+types/home";
 import { homeStrings } from "./home.strings";
 
-export function loader() {
-  return { origin: publicOrigin() };
+export async function loader() {
+  return {
+    origin: publicOrigin(),
+    whatsNew: await fetchWhatsNew(),
+  };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -20,7 +24,9 @@ export function meta({ data }: Route.MetaArgs) {
 const ctaClass =
   "inline-flex min-h-11 items-center border px-4 font-sans-ar text-label font-semibold";
 
-export default function Home() {
+export default function Home({ loaderData }: Route.ComponentProps) {
+  const { whatsNew } = loaderData;
+
   return (
     <div className="mx-auto w-full max-w-content">
       <header className="flex items-start gap-4">
@@ -53,6 +59,8 @@ export default function Home() {
           {homeStrings.authorsCta}
         </a>
       </div>
+
+      <WhatsNewShelf payload={whatsNew} />
 
       <RecordBlock
         as="article"

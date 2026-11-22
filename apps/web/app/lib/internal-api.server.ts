@@ -15,6 +15,7 @@ import type {
   RebuildStatePayload,
   SitemapPayload,
   StockFilter,
+  WhatsNewPayload,
 } from "./listing-types";
 
 const DEFAULT_BASE_URL = "http://127.0.0.1:8000";
@@ -110,6 +111,10 @@ export function fetchSitemap(): Promise<SitemapPayload> {
 
 export function fetchRebuildState(): Promise<RebuildStatePayload> {
   return internalGet<RebuildStatePayload>("/api/internal/rebuild-state");
+}
+
+export function fetchWhatsNew(): Promise<WhatsNewPayload> {
+  return internalGet<WhatsNewPayload>("/api/internal/whats-new");
 }
 
 /** Absolute origin used for canonical links, OG tags and the sitemap. */

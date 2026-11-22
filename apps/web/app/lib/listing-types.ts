@@ -139,6 +139,21 @@ export interface SitemapPayload {
   paths: string[];
 }
 
+export type WhatsNewKind = "new-edition" | "restock";
+
+export interface WhatsNewEntry {
+  date: string;
+  kind: WhatsNewKind;
+  book: BookCardPayload;
+}
+
+/** The home page's dated 30-day shelf (Story 1.10). */
+export interface WhatsNewPayload {
+  generatedAt: string;
+  windowDays: number;
+  entries: WhatsNewEntry[];
+}
+
 export type LegalRole = "code" | "commentary" | "doctrine";
 
 export interface SearchGroupPayload {

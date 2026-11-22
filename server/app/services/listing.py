@@ -18,7 +18,7 @@ Public listing rules:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from math import ceil
 from typing import Any
 
@@ -33,6 +33,9 @@ from app.services.media import jobs as media_jobs
 from app.services.media import storage as media_storage
 
 PER_PAGE = 24
+WHATSNEW_WINDOW_DAYS = 30
+WHATSNEW_LIMIT = 12
+WHATSNEW_EVENTS = ("edition_published", "stock_changed")
 
 # URL vocabulary ⇄ stored enum. Hyphenated slugs are what the public site
 # links; the database keeps snake_case like every other enum value.
@@ -628,6 +631,72 @@ def rebuild_state(session: Session) -> dict[str, Any]:
         "revision": str(latest.id) if latest is not None else "0",
         "latestChangeAt": _iso_utc(latest.occurred_at) if latest is not None else None,
         "ingestActive": media_jobs.has_active_jobs(session),
+    }
+
+
+def _aware(value: datetime) -> datetime:
+    """SQLite round-trips naive timestamps; interpret them as UTC."""
+    if value.tzinfo is not None:
+        return value
+    return datetime.combine(value.date(), value.time(), tzinfo=UTC)
+
+
+def whats_new(
+    session: Session,
+    *,
+    window_days: int = WHATSNEW_WINDOW_DAYS,
+    limit: int = WHATSNEW_LIMIT,
+) -> dict[str, Any]:
+    """The dated new-editions/restocks shelf (FR-32, Story 1.10).
+
+    Qualifying history is ``edition_published`` plus ``stock_changed`` whose
+    payload says ``available``. A book appears once — its newest qualifying
+    event — and always renders its *current* public edition, so the stock chip
+    is today's honest state, not the state on the event date. The window is 30
+    days; older rows are excluded rather than back-filled.
+    """
+    cutoff = datetime.now(UTC) - timedelta(days=window_days)
+    rows = session.scalars(
+        select(ChangeLog)
+        .where(ChangeLog.event.in_(WHATSNEW_EVENTS))
+        .order_by(ChangeLog.occurred_at.desc(), ChangeLog.id.desc())
+        .limit(500)
+    ).all()
+
+    picked: list[ChangeLog] = []
+    seen: set[int] = set()
+    for row in rows:
+        if _aware(row.occurred_at) < cutoff:
+            continue
+        if row.book_id is None or row.book_id in seen:
+            continue
+        if row.event == "stock_changed" and row.payload.get("to") != "available":
+            continue
+        seen.add(row.book_id)
+        picked.append(row)
+        if len(picked) >= limit:
+            break
+
+    cards = book_cards_by_id(session, seen)
+    entries = []
+    for row in picked:
+        card = cards.get(row.book_id) if row.book_id is not None else None
+        if card is None:
+            continue
+        entries.append(
+            {
+                "date": _iso_utc(row.occurred_at),
+                "kind": (
+                    "new-edition" if row.event == "edition_published" else "restock"
+                ),
+                "book": card,
+            }
+        )
+
+    return {
+        "generatedAt": _now(),
+        "windowDays": window_days,
+        "entries": entries,
     }
 
 

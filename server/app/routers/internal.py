@@ -137,3 +137,10 @@ def get_sitemap(request: Request) -> JSONResponse:
 def get_rebuild_state(request: Request) -> JSONResponse:
     with session_scope_for(request.app.state.settings) as session:
         return JSONResponse(listing.rebuild_state(session))
+
+
+@router.get("/whats-new")
+def get_whats_new(request: Request) -> JSONResponse:
+    """The home page's dated shelf, built from the last 30 days of history."""
+    with session_scope_for(request.app.state.settings) as session:
+        return JSONResponse(listing.whats_new(session))

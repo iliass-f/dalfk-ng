@@ -13,7 +13,7 @@ export interface BookGridProps {
 
 const nextStepClass = "font-sans-ar text-label text-ink-faint";
 
-function stockProps(item: BookCardPayload): StockState {
+export function bookCardStock(item: BookCardPayload): StockState {
   if (item.stockState === "available") {
     return { state: "available" };
   }
@@ -32,7 +32,7 @@ function stockProps(item: BookCardPayload): StockState {
   };
 }
 
-function editionBadge(editionNumber: number): string | undefined {
+export function editionBadge(editionNumber: number): string | undefined {
   return editionNumber > 1
     ? bookGridStrings.edition(editionNumber)
     : undefined;
@@ -59,7 +59,7 @@ export function BookGrid({
             author={item.authorLine}
             coverSrc={item.coverUrl ?? undefined}
             priceCentimes={item.priceCentimes}
-            stock={stockProps(item)}
+            stock={bookCardStock(item)}
             editionBadge={editionBadge(item.editionNumber)}
             priority={index < priorityCount}
           />

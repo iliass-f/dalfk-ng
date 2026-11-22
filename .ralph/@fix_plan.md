@@ -64,7 +64,7 @@
   > AC: Given a query with no results, When the results page renders, Then the empty state echoes the query («لا نتائج لـ "…"»), offers 3 category links plus a browse CTA, and is announced via `role="status"`
   > AC: Given the search rate limit, When 60 requests/min/IP is exceeded, Then excess requests are throttled gracefully, never a crash or a CAPTCHA
   > Spec: specs/planning-artifacts/epics.md#story-1-9
-- [ ] Story 1.10: The What's-New Shelf
+- [x] Story 1.10: The What's-New Shelf
   > As a **returning bookshop owner (Haj Larbi)**
   > I want **a dated what's-new listing of the latest editions and restocks — bounded, honest, always current**
   > So that **I can plan a restock without an account or a phone call**.

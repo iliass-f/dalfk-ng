@@ -22,6 +22,7 @@ export const listingStrings = {
   emptyFiltered: (date: string) =>
     `لا توجد كتب بهذه الحالة حتى ${date}. جرّب عرض كل الكتب.`,
   browse: "تصفّح كل الكتب",
+  whatsNew: "إصدارات جديدة",
   updated: (date: string) => `آخر تحديث: ${date}`,
   showing: (from: number, to: number, total: number) =>
     `عرض ${from}–${to} من ${total}`,
