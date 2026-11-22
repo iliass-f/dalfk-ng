@@ -5,39 +5,47 @@ This is a pnpm workspace + uv-managed Python monorepo. The scaffold is created b
 Story 1.1; commands below assume `apps/web`, `apps/admin`, `packages/ui`, `server/`.
 
 ```bash
-pnpm install          # JS workspace
-uv sync               # Python server (server/)
+pnpm install                          # JS workspace (pnpm 10 via corepack)
+uv sync --directory server            # Python server (server/)
+cp .env.example .env                  # then set DALFK_SECRET_KEY
 ```
+
+`uv sync` is run with `--directory server` because the uv project lives in
+`server/`, not at the repo root.
 
 ## Running Tests
 ```bash
-pnpm -r test          # JS unit tests (vitest)
-uv run pytest         # Python tests (server/)
+pnpm test                             # JS unit tests (vitest) in app/ui packages
+uv run --directory server pytest      # Python tests
 ```
 
 ## Build Commands
 ```bash
-pnpm -r build         # builds web (prerender) and admin (SPA)
-uv run ruff check .   # Python lint
-uv run pyright        # Python typecheck
-pnpm -r typecheck     # TS typecheck
+pnpm build                            # builds web (prerender) and admin (SPA)
+uv run --directory server ruff check .
+uv run --directory server pyright
+pnpm typecheck                        # TS typecheck
 ```
 
 ## Development Server
 ```bash
 pnpm --filter web dev     # public site (React Router dev server)
 pnpm --filter admin dev   # admin SPA
-uv run uvicorn app.main:app --reload --app-dir server
+uv run --directory server uvicorn app.main:app --reload
 ```
 
-If a command above does not yet exist, Story 1.1 has not created it — check the
-repository before assuming it is broken, and update this section once the
-scaffold lands.
+The prod-like local stack is `docker compose -f deploy/compose.dev.yaml up --build`
+(https on :8443 with Caddy's internal CA). The server fails fast if
+`DALFK_DATABASE_URL` or `DALFK_SECRET_KEY` is missing.
 
 ## Key Learnings
-- Update this section when you learn new build optimizations
-- Document any gotchas or special setup requirements
-- Keep track of the fastest test/build cycle
+- `pnpm -r` includes the workspace root; the root scripts pass
+  `--filter '!dalfk-ng'` to avoid recursing into themselves.
+- pnpm 10 blocks lifecycle scripts by default; `onlyBuiltDependencies: [esbuild]`
+  in `pnpm-workspace.yaml` is required or Vite cannot build.
+- Both frontends pin `build.target` to `BROWSER_TARGET` in
+  `packages/ui/src/browser-target.ts`. Never rely on Vite's default target.
+- FastAPI settings use the `DALFK_` prefix and live in `server/app/config.py`.
 
 ## Feature Development Quality Standards
 

@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1
+
+# ---- Stage 1: build both frontends -----------------------------------------
+FROM node:24-bookworm-slim AS frontend
+
+ENV PNPM_HOME=/pnpm
+ENV PATH="$PNPM_HOME:$PATH"
+
+WORKDIR /repo
+
+RUN corepack enable && corepack prepare pnpm@10.20.0 --activate
+
+# Install from the lockfile first so dependency layers cache across source edits.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/web/package.json apps/web/package.json
+COPY apps/admin/package.json apps/admin/package.json
+COPY packages/ui/package.json packages/ui/package.json
+RUN pnpm install --frozen-lockfile
+
+COPY apps ./apps
+COPY packages ./packages
+RUN pnpm --filter web build && pnpm --filter admin build
+
+# ---- Stage 2: Python API runtime -------------------------------------------
+FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS runtime
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app/server
+
+COPY server/pyproject.toml server/uv.lock server/README.md ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY server/app ./app
+COPY server/alembic.ini ./
+COPY server/alembic ./alembic
+
+# Frontend artefacts: Caddy serves /srv/web-static; FastAPI mounts /admin.
+COPY --from=frontend /repo/apps/web/build/client /srv/web-static
+COPY --from=frontend /repo/apps/admin/dist /srv/admin
+
+ENV DALFK_WEB_STATIC_ROOT=/srv/web-static \
+    DALFK_ADMIN_ROOT=/srv/admin
+
+EXPOSE 8000
+
+CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,68 @@
+"""Contract tests for the checked-in deployment skeleton (Story 1.1).
+
+These are deliberately text-level assertions against the source of truth
+(Caddyfile, compose file, .env.example) rather than rendered behaviour: the
+security-header set is declared once at the proxy and must never silently
+disappear, and every compose variable must remain documented.
+"""
+
+import re
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CADDYFILE = (REPO_ROOT / "deploy" / "Caddyfile").read_text(encoding="utf-8")
+COMPOSE = (REPO_ROOT / "deploy" / "compose.dev.yaml").read_text(encoding="utf-8")
+ENV_EXAMPLE = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
+
+REQUIRED_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Content-Security-Policy": "default-src 'self'",
+}
+
+
+def test_security_headers_are_set_at_the_proxy() -> None:
+    for header, value in REQUIRED_HEADERS.items():
+        assert header in CADDYFILE, f"missing {header} in Caddyfile"
+        assert value in CADDYFILE, f"unexpected {header} value in Caddyfile"
+
+
+def test_api_and_admin_are_noindexed() -> None:
+    api_block = re.search(r"@api path /api/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
+    admin_block = re.search(r"@admin path /admin /admin/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
+
+    assert api_block, "Caddyfile must route /api/*"
+    assert admin_block, "Caddyfile must route /admin and /admin/*"
+    assert 'X-Robots-Tag "noindex"' in api_block.group(0)
+    assert 'X-Robots-Tag "noindex"' in admin_block.group(0)
+
+
+def test_caddy_is_the_static_file_server_of_record() -> None:
+    assert "file_server" in CADDYFILE
+    assert "root * /srv/web-static" in CADDYFILE
+    assert "reverse_proxy app:8000" in CADDYFILE
+    assert "tls internal" in CADDYFILE
+
+
+def test_compose_starts_app_caddy_and_builder() -> None:
+    for service in ("app:", "caddy:", "builder:"):
+        assert f"\n  {service}" in COMPOSE
+
+
+def test_every_compose_variable_is_documented() -> None:
+    variables = set(re.findall(r"\$\{([A-Z0-9_]+)", COMPOSE))
+    variables |= set(re.findall(r"(DALFK_[A-Z0-9_]+):", COMPOSE))
+
+    assert variables, "compose file unexpectedly has no variables"
+    for variable in sorted(variables):
+        assert f"{variable}=" in ENV_EXAMPLE, f"{variable} is undocumented in .env.example"
+
+
+def test_env_example_commits_no_secret() -> None:
+    secret_line = next(line for line in ENV_EXAMPLE.splitlines() if line.startswith("DALFK_SECRET_KEY="))
+    value = secret_line.split("=", 1)[1]
+
+    assert value.startswith("replace-with-")
+    assert not re.fullmatch(r"[0-9a-fA-F]{32,}", value)

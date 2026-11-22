@@ -1,0 +1,37 @@
+{
+	local_certs
+	admin off
+}
+
+# Public site + API. Caddy is the server of record for web-static and media
+# (architecture decision #1); /api and /admin are proxied to FastAPI.
+{$SITE_ADDRESS:localhost} {
+	tls internal
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'"
+		-Server
+	}
+
+	@api path /api/*
+	handle @api {
+		header X-Robots-Tag "noindex"
+		reverse_proxy app:8000
+	}
+
+	@admin path /admin /admin/*
+	handle @admin {
+		header X-Robots-Tag "noindex"
+		reverse_proxy app:8000
+	}
+
+	handle {
+		root * /srv/web-static
+		encode zstd gzip
+		file_server
+	}
+}

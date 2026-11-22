@@ -1,0 +1,19 @@
+{
+  "name": "dalfk-ng",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=20.19.0 <21 || >=22.12.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter web dev",
+    "dev:admin": "pnpm --filter admin dev",
+    "build": "pnpm -r --filter '!dalfk-ng' build",
+    "typecheck": "pnpm -r --filter '!dalfk-ng' --workspace-concurrency=1 typecheck",
+    "lint": "pnpm -r --filter '!dalfk-ng' --workspace-concurrency=1 lint",
+    "test": "pnpm -r --filter '!dalfk-ng' --workspace-concurrency=1 test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  }
+}

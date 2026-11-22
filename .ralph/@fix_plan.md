@@ -5,7 +5,7 @@
 ### The Five-Second Answer — Public Catalog Relaunch
 > Goal: A visitor arriving from Google, a WhatsApp share, or a QR poster gets the complete answer on any book page — nine fields above the fold at 360×640 on weak 3G — and can browse the paginated catalog, follow one-tap edition links into the Edition Archive, look inside the watermarked summary, visit author pages, search grouped by legal structure, share links that unfurl cleanly, and browse the dated what's-new shelf. Story 1.1 is the mandated first implementation story. The epic carries the catalog schema + change-log substrate, the watermarking ingest pipeline, the design tokens + Phase 1–2 component kit, the event-triggered builder, and the blocking performance/a11y/no-JS gates. Developed against seed content; real catalog volume arrives with Epic 3.
 
-- [ ] Story 1.1: Repository Initialization via the Starter Commands
+- [x] Story 1.1: Repository Initialization via the Starter Commands
   > As a **developer on dalfk-ng**
   > I want **the composite scaffold initialized exactly per the architecture's starter commands, with the workspace, tooling floors, and CI skeleton in place**
   > So that **every subsequent story builds on the boring, documented foundation the Zero-Nephew future depends on**.

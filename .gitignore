@@ -1,4 +1,13 @@
 .ralph/logs/
+.ralph/.call_count
+.ralph/.circuit_breaker_*
+.ralph/.exit_signals
+.ralph/.last_reset
+.ralph/.loop_start_sha
+.ralph/.ralph_session
+.ralph/live.log
+.ralph/progress.json
+.ralph/status.json
 .DS_Store
 
 # bmalph runtime state
@@ -11,3 +20,29 @@ _bmad-output/workflow-status.md
 _bmad-output/planning-artifacts/*validation-report*
 _bmad-output/planning-artifacts/ux-design-directions/
 _bmad-output/planning-artifacts/ux-design-directions.html
+
+# JavaScript workspace
+node_modules/
+**/node_modules/
+apps/web/build/
+apps/web/.react-router/
+apps/admin/dist/
+packages/ui/dist/
+*.tsbuildinfo
+
+# Python / uv
+server/.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Runtime volumes and secrets
+data/
+media/
+.env
+.env.*
+!.env.example
+
+# Local tooling
+.idea/
+.vscode/

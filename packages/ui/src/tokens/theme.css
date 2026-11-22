@@ -1,0 +1,24 @@
+/*
+ * Dar Al Afak design tokens — Tailwind v4 CSS-first configuration.
+ *
+ * This file is the single source of truth for the brand and semantic palette.
+ * Story 1.4 completes the full scale (brand 50…900, ink/paper neutrals, type
+ * scale, spacing). Story 1.1 establishes the token entry point so both the
+ * public site and the admin compile against one theme.
+ */
+@theme {
+  /* Brand — sampled from the Dar Al Afak seal (#BE1348). */
+  --color-brand-500: #be1348;
+  --color-brand-700: #8f0e36;
+  --color-brand-900: #5c0923;
+
+  /* Ink and paper. `frame` is decorative only and never carries meaning. */
+  --color-ink: #1a1417;
+  --color-paper: #fbf7f2;
+  --color-frame: #d9d2c7;
+
+  /* Honest stock semantics. Always rendered with a label, never colour alone. */
+  --color-stock-available: #1f6b45;
+  --color-stock-on-order: #8a5a00;
+  --color-stock-out: #8f1f1f;
+}

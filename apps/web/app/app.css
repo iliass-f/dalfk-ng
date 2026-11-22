@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@import "@dalfk/ui/tokens.css";
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
