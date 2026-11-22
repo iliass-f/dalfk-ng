@@ -9,6 +9,8 @@ export interface ThumbBarProps {
   /** «انظر داخله» — omitted when the book has no summary (no dead button). */
   secondaryHref?: string;
   secondaryLabel?: string;
+  /** Progressive enhancement: open the in-page reader instead of the PDF. */
+  onSecondaryClick?: () => void;
   /** Shop phone as `tel:` — the fallback that never needs JavaScript. */
   phoneHref?: string;
   /** WhatsApp tap-to-chat (`https://wa.me/...`). */
@@ -30,6 +32,7 @@ export function ThumbBar({
   primaryLabel,
   secondaryHref,
   secondaryLabel,
+  onSecondaryClick,
   phoneHref,
   whatsappHref,
   compact,
@@ -66,6 +69,14 @@ export function ThumbBar({
             {secondaryHref && (
               <a
                 href={secondaryHref}
+                onClick={
+                  onSecondaryClick
+                    ? (event) => {
+                        event.preventDefault();
+                        onSecondaryClick();
+                      }
+                    : undefined
+                }
                 className={cx(
                   "flex items-center justify-center border border-frame px-4 font-sans-ar font-semibold text-ink",
                   "hover:border-ink hover:text-brand-700",

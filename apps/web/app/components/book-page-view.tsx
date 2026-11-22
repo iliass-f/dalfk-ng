@@ -2,15 +2,19 @@ import {
   AttributionLine,
   EditionPassport,
   PriceTag,
+  RecordBlock,
   Seal,
   StockChip,
   ThumbBar,
 } from "@dalfk/ui";
+import { useState } from "react";
 
 import type { BookDetailPayload } from "~/lib/listing-types";
 import { formatArabicDate } from "~/lib/format";
 import { Breadcrumb } from "./breadcrumb";
 import { bookPageStrings } from "./book-page-view.strings";
+import { JacketPairViewer } from "./jacket-pair-viewer";
+import { SummaryReader } from "./summary-reader";
 
 export interface BookPageViewProps {
   book: BookDetailPayload;
@@ -38,6 +42,33 @@ export function BookPageView({ book }: BookPageViewProps) {
   const whatsappHref = `${bookPageStrings.whatsappHref}?text=${encodeURIComponent(
     bookPageStrings.whatsappMessage(book.titleAr),
   )}`;
+  const [jacketOpen, setJacketOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+
+  const coverArt = (
+    <div className="relative aspect-[2/3] overflow-hidden border border-frame">
+      {book.coverUrl ? (
+        <img
+          src={book.coverUrl}
+          alt={bookPageStrings.coverAlt(book.titleAr)}
+          width={320}
+          height={480}
+          loading="eager"
+          decoding="async"
+          fetchPriority="high"
+          className="size-full object-cover"
+        />
+      ) : (
+        <div
+          role="img"
+          aria-label={bookPageStrings.coverPlaceholder}
+          className="flex size-full items-center justify-center"
+        >
+          <Seal size={40} monochrome />
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="mx-auto w-full max-w-content pb-36 md:pb-0">
@@ -59,32 +90,19 @@ export function BookPageView({ book }: BookPageViewProps) {
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-8">
         <article aria-labelledby="book-title">
           <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 min-[500px]:grid-cols-[8rem_minmax(0,1fr)] min-[500px]:items-start sm:grid-cols-[9rem_minmax(0,1fr)] lg:grid-cols-[10rem_minmax(0,1fr)]">
-            <div
-              data-fr2-field="cover"
-              className="w-full bg-paper-tint"
-            >
-              <div className="relative aspect-[2/3] overflow-hidden border border-frame">
-                {book.coverUrl ? (
-                  <img
-                    src={book.coverUrl}
-                    alt={bookPageStrings.coverAlt(book.titleAr)}
-                    width={320}
-                    height={480}
-                    loading="eager"
-                    decoding="async"
-                    fetchPriority="high"
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <div
-                    role="img"
-                    aria-label={bookPageStrings.coverPlaceholder}
-                    className="flex size-full items-center justify-center"
-                  >
-                    <Seal size={40} monochrome />
-                  </div>
-                )}
-              </div>
+            <div data-fr2-field="cover" className="w-full bg-paper-tint">
+              {book.jacketShots.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setJacketOpen(true)}
+                  aria-label={bookPageStrings.jacketOpen(book.titleAr)}
+                  className="block w-full p-0 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  {coverArt}
+                </button>
+              ) : (
+                coverArt
+              )}
             </div>
 
             <div className="min-w-0">
@@ -162,16 +180,56 @@ export function BookPageView({ book }: BookPageViewProps) {
               )}
             </p>
           )}
+
+          {book.descriptionHtml && (
+            <RecordBlock
+              as="section"
+              variant="tinted"
+              title={bookPageStrings.descriptionTitle}
+              titleId="book-description-heading"
+              className="mt-6"
+            >
+              {/*
+               * The HTML was sanitized server-side against the story's
+               * allow-list; `.book-description` owns its RTL type scale and
+               * 60–70ch measure, and no author style can escape it.
+               */}
+              <div
+                className="book-description"
+                dangerouslySetInnerHTML={{ __html: book.descriptionHtml }}
+              />
+              {book.summaryUrl && (
+                <p className="mt-4">
+                  <a
+                    href={book.summaryUrl}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setSummaryOpen(true);
+                    }}
+                    className="font-sans-ar text-meta font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-900"
+                  >
+                    {bookPageStrings.lookInside}
+                  </a>
+                </p>
+              )}
+            </RecordBlock>
+          )}
         </article>
 
         {/*
          * The order path is a request, never a payment: the shop's phone and
          * WhatsApp tap-to-chat, with plain confirmation language (DR-4).
          * Below md it is the fixed thumb bar; from lg it is the sticky rail.
+         * «انظر داخله» appears only when a summary exists, and its href is the
+         * watermarked PDF so it still works without JavaScript.
          */}
         <div className="print:hidden">
           <ThumbBar
             primaryHref={bookPageStrings.phoneHref}
+            secondaryHref={book.summaryUrl ?? undefined}
+            onSecondaryClick={
+              book.summaryUrl ? () => setSummaryOpen(true) : undefined
+            }
             phoneHref={bookPageStrings.phoneHref}
             whatsappHref={whatsappHref}
             fieldMarker="order"
@@ -179,6 +237,22 @@ export function BookPageView({ book }: BookPageViewProps) {
           />
         </div>
       </div>
+
+      {jacketOpen && book.jacketShots.length > 0 && (
+        <JacketPairViewer
+          shots={book.jacketShots}
+          title={book.titleAr}
+          onClose={() => setJacketOpen(false)}
+        />
+      )}
+
+      {summaryOpen && book.summaryUrl && (
+        <SummaryReader
+          summaryUrl={book.summaryUrl}
+          title={book.titleAr}
+          onClose={() => setSummaryOpen(false)}
+        />
+      )}
     </div>
   );
 }

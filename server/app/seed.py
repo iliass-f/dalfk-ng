@@ -169,7 +169,11 @@ SEED_WORKS: tuple[SeedWork, ...] = (
         title_fr="Le Code civil marocain",
         category="civil-law",
         authors=("abdellah-mrabet",),
-        description="شرح تحليلي لأحكام القانون المدني المغربي مع الاجتهاد القضائي.",
+        description=(
+            "<p>شرح تحليلي لأحكام القانون المدني المغربي مع الاجتهاد القضائي.</p>"
+            "<ul><li>نظرية الالتزام وأحكام العقد</li>"
+            "<li>المسؤولية المدنية والتعويض</li></ul>"
+        ),
         editions=(
             _e("code-civil-marocain-2018", 1, 2018, 3, 9000, OOP, isbn="9789954120018", pages=520),
             _e("code-civil-marocain-2021", 2, 2021, 5, 10500, OOP, isbn="9789954120117", pages=560),

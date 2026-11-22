@@ -43,6 +43,73 @@ body {
 }
 
 /*
+ * The publisher's description (Story 1.7). Sanitized server-side to the
+ * p/ul/ol/li/strong/em/br/a allow-list, so these selectors are the whole
+ * vocabulary. The 68ch measure lands inside the 60–70-character target and
+ * keeps a long French word whole; only links may break anywhere.
+ */
+.book-description {
+  max-width: 68ch;
+  font-family: var(--font-naskh);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  color: var(--color-ink);
+  text-align: start;
+}
+
+.book-description > * + * {
+  margin-block-start: 0.75rem;
+}
+
+.book-description p {
+  margin: 0;
+}
+
+.book-description ul,
+.book-description ol {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.book-description ul {
+  list-style-type: disc;
+}
+
+.book-description ol {
+  list-style-type: arabic-indic;
+}
+
+.book-description li + li {
+  margin-block-start: 0.25rem;
+}
+
+.book-description li::marker {
+  color: var(--color-brand-700);
+}
+
+.book-description strong {
+  font-weight: 700;
+}
+
+.book-description em {
+  font-style: italic;
+}
+
+.book-description a {
+  color: var(--color-brand-700);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.book-description a:hover {
+  color: var(--color-brand-900);
+}
+
+.book-description a {
+  overflow-wrap: anywhere;
+}
+
+/*
  * Print surface (Story 1.6): page chrome drops away and the Edition Passport
  * becomes a bordered monochrome record — the seal reads black on white, the
  * way an official stamp reads on paper. Descriptions and other panels are not

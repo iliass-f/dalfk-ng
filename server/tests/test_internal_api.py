@@ -13,7 +13,7 @@ from app.config import Settings, get_settings
 from app.db import Base, create_db_engine
 from app.main import create_app
 from app.models.catalog import Edition
-from app.models.enums import StockState
+from app.models.enums import MediaKind, StockState
 from app.seed import seed_catalog
 from app.services import catalog
 from fastapi.testclient import TestClient
@@ -322,6 +322,52 @@ def test_sitemap_lists_every_published_edition_but_no_draft(catalog_app) -> None
     assert "/books/code-civil-marocain-2024" in paths
     assert "/books/code-civil-marocain-2018" in paths  # archive stays crawlable
     assert "/books/draft-does-not-exist" not in paths
+
+
+def test_book_page_description_and_inspection_assets(catalog_app) -> None:
+    client, factory, _ = catalog_app
+
+    # The seeded first work carries rich HTML; the payload sanitizes it and
+    # ships no script even though the author wrote one.
+    payload = client.get("/api/internal/books/code-civil-marocain-2024").json()
+    assert payload["descriptionHtml"].startswith("<p>")
+    assert "<ul>" in payload["descriptionHtml"]
+    assert "<script" not in payload["descriptionHtml"]
+
+    session = factory()
+    try:
+        edition = session.query(Edition).filter(Edition.slug == "code-civil-marocain-2024").one()
+        assert edition.id is not None
+        hash_value = "abcdef0123456789"
+        for kind, filename in (
+            (MediaKind.COVER_FRONT, f"cover-front.{hash_value}.webp"),
+            (MediaKind.COVER_BACK, f"cover-back.{hash_value}.webp"),
+            (MediaKind.SUMMARY, f"summary.{hash_value}.pdf"),
+        ):
+            catalog.set_media_path(
+                session,
+                edition,
+                kind,
+                f"/media/books/{edition.id}/{filename}",
+                hash_value=hash_value,
+                watermark_verified=True,
+            )
+        session.commit()
+    finally:
+        session.close()
+
+    inspected = client.get("/api/internal/books/code-civil-marocain-2024").json()
+    assert inspected["summaryUrl"].endswith(".pdf")
+    assert len(inspected["jacketShots"]) == 2
+    assert [shot["kind"] for shot in inspected["jacketShots"]] == ["front", "back"]
+    assert inspected["coverBackUrl"].endswith(".w640.webp")
+    assert inspected["jacketShots"][0]["url"].endswith(".w1024.webp")
+
+    # A book without a summary exposes no summary URL, so the page can omit
+    # the look-inside action entirely (no dead button).
+    no_summary = client.get("/api/internal/books/wajiz-civil-2023").json()
+    assert no_summary["summaryUrl"] is None
+    assert no_summary["jacketShots"] == []
 
 
 def test_book_page_fold_contract_360x640(catalog_app) -> None:

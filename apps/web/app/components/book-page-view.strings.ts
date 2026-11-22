@@ -1,5 +1,5 @@
 /**
- * Arabic copy for the book page (Story 1.6).
+ * Arabic copy for the book page (Stories 1.6–1.7).
  *
  * The nine FR-2 fields are named here as complete sentences so RTL word order
  * is never assembled from fragments at the call site (NFR-18).
@@ -27,6 +27,31 @@ export const bookPageStrings = {
   authorsLabel: "المؤلفون",
   noAuthor: "دار الأفق",
   breadcrumbBooks: "الكتب",
+  // Story 1.7 — the inspectable book.
+  descriptionTitle: "عن الكتاب",
+  lookInside: "انظر داخله",
+  lookInsideAria: "افتح ملخّص الكتاب المحمي بعلامة مائية",
+  lookInsideError:
+    "تعذّر عرض الملخّص الآن. يمكنك الاتصال بالمكتبة وسنقرأ لك ما تحتاجه.",
+  lookInsideRetry: "أعد المحاولة",
+  summaryLoading: "جارٍ تحميل الملخّص…",
+  summaryClose: "أغلق الملخّص",
+  summaryDialogLabel: "ملخّص الكتاب",
+  jacketOpen: (title: string) => `افتح غلاف كتاب ${title} من الداخل`,
+  jacketDialogLabel: "غلاف الكتاب",
+  jacketClose: "أغلق الغلاف",
+  jacketFront: "الغلاف الأمامي",
+  jacketBack: "الغلاف الخلفي",
+  jacketImageFailed: "تعذّر تحميل صورة الغلاف",
+  jacketPrevious: "الصورة السابقة",
+  jacketNext: "الصورة التالية",
+  jacketZoomIn: "كبّر الصورة",
+  jacketZoomOut: "صغّر الصورة",
+  jacketZoomReset: "أعد الحجم الأصلي",
+  jacketCounter: (current: string, total: string) => `${current} / ${total}`,
+  jacketCounterAria: (current: string, total: string) =>
+    `الصورة ${current} من ${total}`,
+  orCall: "أو اتصل بالمكتبة: 05 22 83 33 99",
   metaDescription: (
     title: string,
     author: string,

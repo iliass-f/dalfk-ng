@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { BookPageView } from "../app/components/book-page-view";
+import { JacketPairViewer } from "../app/components/jacket-pair-viewer";
+import { SummaryReader } from "../app/components/summary-reader";
 import type { BookDetailPayload } from "../app/lib/listing-types";
 import { meta } from "../app/routes/book";
 
@@ -22,12 +24,16 @@ function book(overrides: Partial<BookDetailPayload> = {}): BookDetailPayload {
     canonicalPath: "/books/code-civil-marocain-2024",
     titleAr: "القانون المدني المغربي",
     titleFr: "Le Code civil marocain",
+    descriptionHtml: "<p>شرح تحليلي لأحكام القانون المدني.</p>",
     authorLine: "عبد الله المرابط",
     authors: [
       { slug: "abdellah-mrabet", nameAr: "عبد الله المرابط", nameFr: null },
     ],
     category: { slug: "civil-law", nameAr: "القانون المدني" },
     coverUrl: "/media/books/1/cover-front.abcdef0123456789.w640.webp",
+    coverBackUrl: null,
+    jacketShots: [],
+    summaryUrl: null,
     priceCentimes: 12000,
     stockState: "available",
     editionNumber: 3,
@@ -230,5 +236,90 @@ describe("book page facts", () => {
           String(tag.content).includes("القانون المدني المغربي"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("the inspectable book (Story 1.7)", () => {
+  const shot = {
+    kind: "front" as const,
+    url: "/media/books/1/cover-front.abcdef0123456789.w1024.webp",
+  };
+
+  it("opens the jacket viewer from a real cover trigger, not a dead image", () => {
+    const withShots = render(
+      book({
+        jacketShots: [
+          shot,
+          {
+            kind: "back",
+            url: "/media/books/1/cover-back.abcdef0123456789.w1024.webp",
+          },
+        ],
+      }),
+    );
+    expect(withShots).toContain("<button");
+    expect(withShots).toContain("افتح غلاف كتاب القانون المدني المغربي من الداخل");
+
+    // No images to inspect → no button that would open an empty viewer.
+    expect(render(book({ jacketShots: [] }))).not.toContain(
+      "افتح غلاف كتاب",
+    );
+  });
+
+  it("renders the sanitized description panel and its quiet look-inside link", () => {
+    const html = render(
+      book({
+        descriptionHtml:
+          "<p>وصف <strong>منسّق</strong></p><ul><li>بند أول</li></ul>",
+        summaryUrl: "/media/books/1/summary.abcdef0123456789.pdf",
+      }),
+    );
+
+    expect(html).toContain("book-description");
+    expect(html).toContain("<strong>منسّق</strong>");
+    expect(html).toContain("<ul><li>بند أول</li></ul>");
+    expect(html).toContain("عن الكتاب");
+    // The action is a real PDF href (works without JS) enhanced in place.
+    expect(html).toContain(
+      'href="/media/books/1/summary.abcdef0123456789.pdf"',
+    );
+    expect(html).toContain("انظر داخله");
+  });
+
+  it("omits the panel and the look-inside action when there is no description or summary", () => {
+    const html = render(book({ descriptionHtml: null, summaryUrl: null }));
+
+    expect(html).not.toContain("book-description");
+    expect(html).not.toContain("انظر داخله");
+  });
+
+  it("renders both overlays with the WCAG dialog pattern", () => {
+    const viewer = renderToStaticMarkup(
+      <JacketPairViewer
+        shots={[shot]}
+        title="القانون المدني المغربي"
+        onClose={() => {}}
+      />,
+    );
+    expect(viewer).toContain('role="dialog"');
+    expect(viewer).toContain('aria-modal="true"');
+    expect(viewer).toContain('aria-labelledby="');
+    expect(viewer).toContain("أغلق الغلاف");
+    expect(viewer).toContain("aspect-[2/3]");
+    // Arabic-Indic counter («١ / ١»).
+    expect(viewer).toContain("١ / ١");
+
+    const reader = renderToStaticMarkup(
+      <SummaryReader
+        summaryUrl="/media/books/1/summary.abcdef0123456789.pdf"
+        title="القانون المدني المغربي"
+        onClose={() => {}}
+      />,
+    );
+    expect(reader).toContain('role="dialog"');
+    expect(reader).toContain('aria-modal="true"');
+    expect(reader).toContain('aria-labelledby="');
+    expect(reader).toContain("ملخّص الكتاب");
+    expect(reader).toContain("جارٍ تحميل الملخّص…");
   });
 });

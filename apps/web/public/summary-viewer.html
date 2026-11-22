@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:"
+    />
+    <title>ملخّص الكتاب</title>
+    <link rel="stylesheet" href="/summary-viewer.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <p id="status" role="status">جارٍ تحميل الملخّص…</p>
+      <canvas id="page" hidden></canvas>
+      <div id="error" hidden>
+        <p>تعذّر عرض الملخّص. يمكنك الاتصال بالمكتبة وسنقرأ لك ما تحتاجه.</p>
+        <p><a id="call" href="tel:+212522833399">أو اتصل بالمكتبة: 05 22 83 33 99</a></p>
+      </div>
+    </main>
+    <script src="/pdfjs/pdf.min.js"></script>
+    <script src="/summary-viewer.js"></script>
+  </body>
+</html>

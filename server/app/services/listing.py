@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.models.catalog import Author, Book, Category, Edition, book_authors
 from app.models.change_log import ChangeLog
 from app.models.enums import AttributionKind, StockState
+from app.services import description as description_service
 from app.services.media import jobs as media_jobs
 from app.services.media import storage as media_storage
 
@@ -119,6 +120,37 @@ def _cover_url(edition: Edition, *, width: int = 360) -> str | None:
         # A corrupt path must never break a build; fall back to the original
         # asset exactly as stored (still a versioned media URL).
         return edition.cover_front_path
+
+
+def _media_url(path: str | None, *, width: int | None = None) -> str | None:
+    """A public media URL from a stored edition path, width-variant aware."""
+    if not path:
+        return None
+    try:
+        relative = media_storage.url_to_relative(path)
+        if width is not None:
+            relative = media_storage.variant_relative_path(relative, width)
+        return media_storage.public_url(relative)
+    except ValueError:
+        return path
+
+
+def _jacket_shots(edition: Edition) -> list[dict[str, str]]:
+    """The inspectable jacket images, front first.
+
+    The schema stores a front/back pair today; the viewer treats the list as
+    open-ended so extra shots can be added without changing its contract. A
+    missing image simply drops out of the list — the cover tap is not rendered
+    when there is nothing to inspect.
+    """
+    shots: list[dict[str, str]] = []
+    front = _cover_url(edition, width=1024)
+    if front:
+        shots.append({"kind": "front", "url": front})
+    back = _media_url(edition.cover_back_path, width=1024)
+    if back:
+        shots.append({"kind": "back", "url": back})
+    return shots
 
 
 def _successor_edition(edition: Edition) -> Edition | None:
@@ -219,6 +251,7 @@ def _book_detail(edition: Edition) -> dict[str, Any]:
         "canonicalPath": f"/books/{edition.slug}",
         "titleAr": book.title_ar,
         "titleFr": book.title_fr,
+        "descriptionHtml": description_service.sanitize_description(book.description),
         "authorLine": "، ".join(author.name_ar for author in authors) if authors else "",
         "authors": [
             {"slug": author.slug, "nameAr": author.name_ar, "nameFr": author.name_fr}
@@ -231,6 +264,9 @@ def _book_detail(edition: Edition) -> dict[str, Any]:
         ),
         # 640px covers the 2× rendering of the book page's largest cover.
         "coverUrl": _cover_url(edition, width=640),
+        "coverBackUrl": _media_url(edition.cover_back_path, width=640),
+        "jacketShots": _jacket_shots(edition),
+        "summaryUrl": _media_url(edition.summary_path),
         "priceCentimes": edition.price_centimes,
         "stockState": STOCK_SLUGS.get(stock_state, "unknown"),
         "editionNumber": edition.edition_number,

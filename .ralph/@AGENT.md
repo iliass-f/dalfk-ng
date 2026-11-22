@@ -174,6 +174,30 @@ stack (`docker compose -f deploy/compose.dev.yaml up --build`) provides it.
 - **Print** — `app.css` hides site chrome/breadcrumb/thumb bar and renders
   `.book-passport` as a black-on-white bordered record.
 
+## Look Inside (Story 1.7)
+
+- **Description** — `app/services/description.py` sanitizes the WYSIWYG body with
+  `nh3` against the exact allow-list (`p ul ol li strong em br a[href]`),
+  http/https/mailto/tel URL schemes, and `rel="noopener noreferrer"`. Plain text
+  becomes one `<p>`; an emptied description returns `None` so the panel is
+  omitted. `tests/test_description_sanitizer.py` is the XSS-fixture suite
+  (`test_description_sanitizer_xss_fixtures`).
+- **Inspection assets** — the book payload carries `jacketShots` (front/back at
+  the 1024 variant), `summaryUrl` (the already-watermarked PDF) and
+  `descriptionHtml`. No summary asset means no look-inside action anywhere.
+- **Overlays** — `JacketPairViewer` and `SummaryReader` are native modal
+  `<dialog>`s using `use-modal-dialog.ts` for focus/scroll restoration; both
+  carry `role="dialog"` and `aria-modal`. The reader loads the pinned
+  `pdfjs-dist@2.16.105` inside a same-origin sandboxed iframe.
+- **pdf.js assets** — `apps/web/scripts/copy-pdfjs.mjs` runs from `predev` /
+  `prebuild` and copies `pdf.min.js` + `pdf.worker.min.js` to the git-ignored
+  `public/pdfjs/`. `public/summary-viewer.html` renders page 1 and posts
+  ready/error messages; a failing HEAD check shows the Arabic error + phone.
+- **CSP** — `deploy/Caddyfile` allows same-origin frames (`frame-ancestors
+  'self'; frame-src 'self'`), `worker-src 'self' blob:` and `blob:` images so
+  the embedded legacy viewer can run. The viewer page also carries the same
+  policy as a meta fallback.
+
 Re-run the standout checks:
 
 ```bash

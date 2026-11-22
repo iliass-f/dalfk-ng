@@ -33,7 +33,7 @@
   > AC: Given the ThumbBar in R1 (pre-cart), When used, Then the primary action presents the order path as a request — shop phone (`tel:`) and WhatsApp tap-to-chat — with plain "we confirm by phone/WhatsApp" framing (DR-4); no surface implies payment or instant fulfillment
   > AC: Given a printed book page, When a staff member prints it, Then the print stylesheet renders the Edition Passport as a bordered monochrome record (seal black on white) with page chrome dropped
   > Spec: specs/planning-artifacts/epics.md#story-1-6
-- [ ] Story 1.7: Look Inside & the Inspectable Book
+- [x] Story 1.7: Look Inside & the Inspectable Book
   > As a **visitor**
   > I want **to judge the physical book before deciding — flip the jacket, read the watermarked summary, and read the publisher's description properly typeset**
   > So that **I never order a book I couldn't inspect**.

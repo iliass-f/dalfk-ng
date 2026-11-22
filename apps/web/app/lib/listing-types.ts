@@ -55,10 +55,15 @@ export interface EditionSuccessor {
   editionNumber: number;
 }
 
+export interface JacketShot {
+  kind: "front" | "back";
+  url: string;
+}
+
 /**
  * One public edition page (Story 1.6): the nine FR-2 fields plus the
- * Edition Passport truth. The page is an *edition* page — a superseded
- * edition keeps its own canonical URL and one working successor link.
+ * Edition Passport truth. Story 1.7 adds the sanitized description and the
+ * watermarked inspection assets (jacket shots + summary PDF).
  */
 export interface BookDetailPayload {
   slug: string;
@@ -66,10 +71,15 @@ export interface BookDetailPayload {
   canonicalPath: string;
   titleAr: string;
   titleFr: string | null;
+  /** Already sanitized server-side against the story's allow-list. */
+  descriptionHtml: string | null;
   authorLine: string;
   authors: AuthorRef[];
   category: { slug: string; nameAr: string } | null;
   coverUrl: string | null;
+  coverBackUrl: string | null;
+  jacketShots: JacketShot[];
+  summaryUrl: string | null;
   priceCentimes: number;
   /** `unknown` only appears if a published edition slipped past the draft gate. */
   stockState: StockFilter | "unknown";

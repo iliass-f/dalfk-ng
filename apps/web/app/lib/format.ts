@@ -29,3 +29,10 @@ export function formatArabicDate(iso: string): string {
   }
   return `${date.getUTCDate()} ${ARABIC_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
+
+const ARABIC_INDIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+
+/** Counter digits in the Arabic-Indic system («٢ / ٣»), never locale-dependent. */
+export function toArabicDigits(value: number | string): string {
+  return String(value).replace(/[0-9]/g, (digit) => ARABIC_INDIC_DIGITS[Number(digit)]);
+}
