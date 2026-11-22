@@ -31,6 +31,19 @@ class AttributionKind(StrEnum):
     CO_PUBLISHED = "co_published"
 
 
+class LegalRole(StrEnum):
+    """The legal-structure facet search groups by (FR-6).
+
+    ``code`` is the law itself, ``commentary`` a شرح/تعليق on a code, and
+    ``doctrine`` related scholarly works. The vocabulary is deliberately small
+    and Arabic-labelled in the UI, never a generic tag cloud.
+    """
+
+    CODE = "code"
+    COMMENTARY = "commentary"
+    DOCTRINE = "doctrine"
+
+
 class ActorKind(StrEnum):
     """Who wrote a change-log row before named staff accounts exist."""
 

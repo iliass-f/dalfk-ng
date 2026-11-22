@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.catalog import Author, Category, Edition
-from app.models.enums import AttributionKind, StockState
+from app.models.enums import AttributionKind, LegalRole, StockState
 from app.services import catalog
 
 CATEGORIES: dict[str, tuple[str, str | None, int]] = {
@@ -162,6 +162,36 @@ def _e(
 A = StockState.AVAILABLE
 ON_ORDER = StockState.ON_ORDER
 OOP = StockState.OUT_OF_PRINT
+
+# The legal-structure facet search groups by (FR-6), keyed by the work's first
+# edition slug. Unlisted works are doctrine; the map is explicit so the seed
+# demonstrates all three sections rather than guessing from titles.
+LEGAL_ROLES: dict[str, LegalRole] = {
+    # The law itself.
+    "code-famille-2019": LegalRole.CODE,
+    "code-travail-2020": LegalRole.CODE,
+    "procedure-civile-2022": LegalRole.CODE,
+    "procedure-penale-2023": LegalRole.CODE,
+    "droit-commercial-2021": LegalRole.CODE,
+    "droit-administratif-2022": LegalRole.CODE,
+    "droit-constitutionnel-2021": LegalRole.CODE,
+    "droit-penal-2019": LegalRole.CODE,
+    "code-habous-2021": LegalRole.CODE,
+    "droit-electoral-2021": LegalRole.CODE,
+    "droit-associations-2020": LegalRole.CODE,
+    "droit-societes-2023": LegalRole.CODE,
+    "droit-arbitrage-2024": LegalRole.CODE,
+    # Commentaries and teaching works.
+    "code-civil-marocain-2018": LegalRole.COMMENTARY,
+    "doc-2020": LegalRole.COMMENTARY,
+    "wajiz-civil-2023": LegalRole.COMMENTARY,
+    "encyclopedie-procedure-2020": LegalRole.COMMENTARY,
+    "commentaire-travail-2022": LegalRole.COMMENTARY,
+    "commentaire-obligations-2021": LegalRole.COMMENTARY,
+    "precis-societes-2024": LegalRole.COMMENTARY,
+    "commentaire-constitution-2024": LegalRole.COMMENTARY,
+    "contrats-administratifs-2023": LegalRole.COMMENTARY,
+}
 
 SEED_WORKS: tuple[SeedWork, ...] = (
     SeedWork(
@@ -640,6 +670,7 @@ def seed_catalog(session: Session, works: tuple[SeedWork, ...] = SEED_WORKS) -> 
             authors=[authors[slug] for slug in work.authors],
             attribution_kind=work.attribution_kind,
             attribution_name=work.attribution_name,
+            legal_role=LEGAL_ROLES.get(first_slug, LegalRole.DOCTRINE),
         )
 
         editions: list[Edition] = []

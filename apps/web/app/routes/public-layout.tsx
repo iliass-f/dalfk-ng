@@ -1,6 +1,7 @@
 import { Seal } from "@dalfk/ui";
 import { Outlet } from "react-router";
 
+import { SearchField } from "~/components/search-field";
 import { layoutStrings } from "./public-layout.strings";
 
 /**
@@ -41,6 +42,9 @@ export default function PublicLayout() {
                 <a href="/authors" className="hover:text-brand-700 hover:underline">
                   {layoutStrings.authors}
                 </a>
+              </li>
+              <li className="ms-auto">
+                <SearchField />
               </li>
             </ul>
           </nav>

@@ -54,7 +54,7 @@
   > AC: Given a shared book link, When pasted into WhatsApp on the Android and iOS reference devices, Then the preview unfurls with cover + Arabic title + author on both platforms (FR-7 verified)
   > AC: Given a book page, When its structured data is inspected, Then edition-aware schema (edition number, print date) is present for SERP snippets
   > Spec: specs/planning-artifacts/epics.md#story-1-8
-- [ ] Story 1.9: Legal-Structure Search
+- [x] Story 1.9: Legal-Structure Search
   > As a **practitioner**
   > I want **search results grouped the way the law is structured — the code, its commentaries, related doctrine**
   > So that **I see the structure of the law, not a score**.

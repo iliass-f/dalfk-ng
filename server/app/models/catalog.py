@@ -34,7 +34,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 from app.models.base import TimestampMixin
-from app.models.enums import AttributionKind, StockState, enum_values
+from app.models.enums import AttributionKind, LegalRole, StockState, enum_values
 
 
 def _enum_values(enum_cls: type) -> list[str]:
@@ -116,6 +116,23 @@ class Book(TimestampMixin, Base):
         server_default=AttributionKind.PUBLISHED_BY.value,
     )
     attribution_name: Mapped[str | None] = mapped_column(String(200))
+
+    # Search's legal-structure facet: the law itself, a commentary on it, or
+    # related doctrine (FR-6). Defaults to doctrine for older rows.
+    legal_role: Mapped[LegalRole] = mapped_column(
+        Enum(
+            LegalRole,
+            name="legal_role",
+            native_enum=False,
+            length=16,
+            create_constraint=True,
+            values_callable=_enum_values,
+            validate_strings=True,
+        ),
+        nullable=False,
+        default=LegalRole.DOCTRINE,
+        server_default=LegalRole.DOCTRINE.value,
+    )
 
     category: Mapped[Category | None] = relationship(back_populates="books")
     authors: Mapped[list[Author]] = relationship(

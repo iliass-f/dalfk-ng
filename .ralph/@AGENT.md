@@ -224,6 +224,31 @@ pnpm --filter web test
   author share images, zero-work authors and excerpts;
   `apps/web/tests/author-page.test.tsx` covers the no-JS page and share head.
 
+## Legal-Structure Search (Story 1.9)
+
+- **Data** — `books.legal_role` (`code` / `commentary` / `doctrine`) is the
+  facet; the seed assigns it per work. Migration `9a1c2d3e4f50` also creates
+  the FTS5 table `search_books` and `search_index_meta`.
+- **Index/query** — `app/services/search.py` normalizes Arabic once at index
+  time and once per query (tashkeel/tatweel stripped, alef forms and ى/ة
+  folded, punctuation flattened) and stores title/authors/category/description
+  in FTS5 (`unicode61 remove_diacritics 2`). Queries are quoted phrases, so the
+  v1 contract is exact-match and no FTS operator reaches SQL. The index
+  rebuilds lazily when `change_log` moves past `search_index_meta`.
+- **API** — `GET /api/search?q=…` returns role groups with counts, current
+  edition cards and three suggested categories. 60 req/min/IP is enforced by
+  the in-process sliding window (`X-Forwarded-For` last hop) with a 429 and an
+  Arabic message — never a CAPTCHA.
+- **Page** — `/search` is prerendered with a real form/prompt; `clientLoader`
+  (hydrate) performs the runtime request, so `?q=` is shareable and the header
+  `<details>` search expands full-width on mobile without reflowing the book
+  page’s fold contract. The page lives in the sitemap.
+- **Load test** — the NFR-5 100-concurrent/p95 ≤ 1 s run stays an Epic 4
+  launch-checklist measurement; seed-scale searches are covered in
+  `server/tests/test_search.py`.
+
+
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass

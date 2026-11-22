@@ -235,6 +235,32 @@ def _book_card(edition: Edition) -> dict[str, Any]:
     }
 
 
+def book_cards_by_id(
+    session: Session, book_ids: list[int] | set[int]
+) -> dict[int, dict[str, Any]]:
+    """Current-edition cards keyed by book id (search's result renderer).
+
+    One query for every match, so grouping 50 hits never becomes 50 reads. A
+    book without a public current edition simply has no card and drops out.
+    """
+    if not book_ids:
+        return {}
+    stmt = (
+        select(Edition)
+        .where(Edition.book_id.in_(book_ids), *_public_conditions())
+        .options(
+            joinedload(Edition.book).joinedload(Book.category),
+            joinedload(Edition.book).selectinload(Book.authors),
+            joinedload(Edition.book).selectinload(Book.editions),
+            selectinload(Edition.superseded_by),
+        )
+    )
+    return {
+        edition.book_id: _book_card(edition)
+        for edition in session.scalars(stmt).unique().all()
+    }
+
+
 # The Edition Passport's four states (Story 1.6 / FR-8). The names are the
 # component's vocabulary, not the database's, so the page never re-derives
 # edition truth from flags.
@@ -547,6 +573,9 @@ def sitemap_paths(session: Session) -> dict[str, Any]:
     """
     paths: list[str] = []
 
+    # The search shell is prerendered; the query runs at runtime through
+    # /api/search. Results are shareable via ?q= and the page is crawlable.
+    paths.append("/search")
     paths.extend(_page_paths("/catalog", total_pages(_count(session))))
     paths.append("/categories")
 

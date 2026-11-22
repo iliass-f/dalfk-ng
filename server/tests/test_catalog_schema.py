@@ -23,6 +23,10 @@ EXPECTED_TABLES = {
     "change_log",
     "editions",
     "ingest_jobs",
+    # Story 1.9 search substrate; the `search_books_%` FTS shadow tables are
+    # implementation detail and filtered below.
+    "search_books",
+    "search_index_meta",
 }
 
 
@@ -38,7 +42,11 @@ def test_alembic_upgrade_creates_the_catalog_and_log_substrate(tmp_path: Path) -
     _upgrade_head(db_path)
     engine = create_db_engine(f"sqlite:///{db_path}")
     try:
-        tables = set(inspect(engine).get_table_names()) - {"alembic_version"}
+        tables = {
+            table
+            for table in inspect(engine).get_table_names()
+            if not table.startswith("search_books_")
+        } - {"alembic_version"}
         assert tables == EXPECTED_TABLES
         # Orders and staff accounts arrive with their own epics (Story 2.1/5.x).
         assert "orders" not in tables

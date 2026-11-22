@@ -17,9 +17,10 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from app import __version__
 from app.config import Settings, get_settings
 from app.db import session_scope_for
-from app.routers import health, internal
+from app.routers import health, internal, search
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
+from app.services.ratelimit import SlidingWindowLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -70,8 +71,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=None if settings.is_production else "/api/openapi.json",
     )
     app.state.settings = settings
+    # One window per app instance: tests can reset it without leaking counts
+    # into another deployment of the same process.
+    app.state.search_rate_limiter = SlidingWindowLimiter()
 
     app.include_router(health.router, prefix="/api")
+    # Public exact-match search, grouped by legal role.
+    app.include_router(search.router, prefix="/api")
     # Read-only window for the builder. Caddy blocks the prefix publicly; the
     # token dependency is the second fence.
     app.include_router(internal.router, prefix="/api")

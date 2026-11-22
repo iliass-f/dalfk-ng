@@ -20,6 +20,7 @@ export default [
     route("categories/*", "routes/category.tsx"),
     route("authors", "routes/authors.tsx"),
     route("authors/*", "routes/author.tsx"),
+    route("search", "routes/search.tsx"),
   ]),
   route("sitemap.xml", "routes/sitemap.tsx"),
   route("robots.txt", "routes/robots.tsx"),

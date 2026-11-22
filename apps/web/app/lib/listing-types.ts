@@ -139,6 +139,27 @@ export interface SitemapPayload {
   paths: string[];
 }
 
+export type LegalRole = "code" | "commentary" | "doctrine";
+
+export interface SearchGroupPayload {
+  role: LegalRole;
+  count: number;
+  items: BookCardPayload[];
+}
+
+export interface SuggestedCategory {
+  slug: string;
+  nameAr: string;
+}
+
+/** `GET /api/search` — grouped by the law's structure, with counts. */
+export interface SearchPayload {
+  query: string;
+  totalItems: number;
+  groups: SearchGroupPayload[];
+  suggestedCategories: SuggestedCategory[];
+}
+
 export interface RebuildStatePayload {
   revision: string;
   latestChangeAt: string | null;

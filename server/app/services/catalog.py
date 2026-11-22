@@ -18,7 +18,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.catalog import Author, Book, Category, Edition
-from app.models.enums import AttributionKind, MediaKind, StockState
+from app.models.enums import AttributionKind, LegalRole, MediaKind, StockState
 from app.services import change_log
 
 _MEDIA_COLUMNS: dict[MediaKind, str] = {
@@ -131,6 +131,7 @@ def create_book(
     authors: Iterable[Author] = (),
     attribution_kind: AttributionKind = AttributionKind.PUBLISHED_BY,
     attribution_name: str | None = None,
+    legal_role: LegalRole = LegalRole.DOCTRINE,
     actor_id: int | None = None,
 ) -> Book:
     kind = AttributionKind(attribution_kind)
@@ -143,6 +144,7 @@ def create_book(
         category_id=category.id if category else None,
         attribution_kind=kind,
         attribution_name=attribution_name,
+        legal_role=LegalRole(legal_role),
     )
     book.authors = list(authors)
     session.add(book)
