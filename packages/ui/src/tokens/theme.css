@@ -1,24 +1,94 @@
 /*
  * Dar Al Afak design tokens — Tailwind v4 CSS-first configuration.
  *
- * This file is the single source of truth for the brand and semantic palette.
- * Story 1.4 completes the full scale (brand 50…900, ink/paper neutrals, type
- * scale, spacing). Story 1.1 establishes the token entry point so both the
- * public site and the admin compile against one theme.
+ * This file is the single source of truth for the visual language (Story 1.4).
+ * Components read tokens; they never hard-code a colour, type size, or gap.
+ * `node packages/ui/scripts/check-ui-contracts.mjs` fails the build on a hex
+ * literal inside a component.
+ *
+ * Palette provenance: logo_daralafak.png was sampled pixel-by-pixel. The seal
+ * crimson #BE1348 is authoritative (6.22:1 on paper — AA for normal text).
+ * Contrast values are re-measured in `contrast.test.ts`.
  */
 @theme {
-  /* Brand — sampled from the Dar Al Afak seal (#BE1348). */
-  --color-brand-500: #be1348;
-  --color-brand-700: #8f0e36;
-  --color-brand-900: #5c0923;
+  /* ── Brand scale — maroon, sampled from the seal ─────────────────────── */
+  --color-brand-50: #fce9ef; /* tinted chip grounds, shelf hover, "new" flags */
+  --color-brand-100: #f8c9d8; /* chip borders, subtle fills */
+  --color-brand-200: #f3a2be; /* decorative dividers */
+  --color-brand-300: #ee7fa6; /* decorative only — never text on paper */
+  --color-brand-400: #d64a7c; /* decorative emphasis */
+  --color-brand-500: #be1348; /* the seal colour — primary CTA, seals, links */
+  --color-brand-600: #ac1742; /* pressed CTA */
+  --color-brand-700: #9a1b3c; /* hover; 8.09:1 on paper */
+  --color-brand-800: #8a1535; /* deep recordings, footer rules */
+  --color-brand-900: #7a0f2e; /* deep maroon for large fields; 10.85:1 */
 
-  /* Ink and paper. `frame` is decorative only and never carries meaning. */
-  --color-ink: #1a1417;
-  --color-paper: #fbf7f2;
-  --color-frame: #d9d2c7;
+  /* ── Neutrals — ink & paper ──────────────────────────────────────────── */
+  --color-paper: #ffffff; /* page ground */
+  --color-paper-tint: #f7f5f3; /* section ground, description panel */
+  --color-frame: #e8e9eb; /* the seal-frame gray — decorative only (1.21:1);
+                             a hairline for edges, never meaning-bearing */
+  --color-ink: #1a1a1a; /* body text — 17.40:1 (AAA) */
+  --color-ink-muted: #4a4a4a; /* secondary text — 8.86:1 (AAA) */
+  --color-ink-faint: #6b6b6b; /* tertiary text — 5.33:1 (AA) */
 
-  /* Honest stock semantics. Always rendered with a label, never colour alone. */
-  --color-stock-available: #1f6b45;
-  --color-stock-on-order: #8a5a00;
-  --color-stock-out: #8f1f1f;
+  /* ── Semantic tokens — named for truth, not for colour ───────────────── */
+  --color-stock-available: #0f6b3f; /* متوفر — 6.57:1 */
+  --color-stock-on-order: #b45309; /* متوفر طلبًا — 5.02:1 */
+  --color-stock-out: #a31621; /* نفدت — 7.80:1 */
+  --color-success: #0f6b3f;
+  --color-warning: #b45309;
+  --color-danger: #a31621;
+  --color-focus: #1a1a1a; /* 2px ring, 2px offset — never brand alone */
+
+  /* ── Type scale — mobile-first rem, 1rem = 16px ─────────────────────── */
+  /* display → micro; `body` carries the 1.875 Arabic leading that keeps
+     Naskh ascenders, descenders and diacritics from colliding. */
+  --text-display: 1.875rem;
+  --text-display--line-height: 2.625rem;
+  --text-h1: 1.5rem;
+  --text-h1--line-height: 2.125rem;
+  --text-h2: 1.25rem;
+  --text-h2--line-height: 1.875rem;
+  --text-h3: 1.0625rem;
+  --text-h3--line-height: 1.75rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.875rem;
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: 2.125rem;
+  --text-meta: 0.875rem;
+  --text-meta--line-height: 1.5rem;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.25rem;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.125rem;
+
+  /* ── Type families — self-hosted Arabic faces + matched fallbacks ────── */
+  /* Naskh is the reading face (titles, descriptions, records); Sans carries
+     small chrome (chips, labels, buttons). Latin falls through to the
+     companion stacks so French metadata is never rendered in an Arabic face. */
+  --font-naskh:
+    "Noto Naskh Arabic", "Noto Naskh Arabic Fallback", "Traditional Arabic",
+    "Al Bayan", "Geeza Pro", "Segoe UI", Tahoma, serif;
+  --font-sans-ar:
+    "Noto Sans Arabic", "Noto Sans Arabic Fallback", "Segoe UI", Tahoma,
+    "Geeza Pro", system-ui, sans-serif;
+  --font-serif-latin:
+    "Source Serif 4", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-sans-latin:
+    "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* ── Spacing — 4px base unit ────────────────────────────────────────── */
+  /* 1 = 4 · 2 = 8 · 3 = 12 · 4 = 16 · 6 = 24 · 8 = 32 · 12 = 48 · 16 = 64 */
+  --spacing: 0.25rem;
+
+  /* ── Layout ─────────────────────────────────────────────────────────── */
+  --container-content: 75rem; /* 1200px desktop content cap */
 }
+
+/*
+ * `frame` documentation (also enforced by the contrast test):
+ *   --color-frame is 1.21:1 on paper. It is decorative only — card edges and
+ *   hairlines. It must never carry meaning on its own, and never be used for
+ *   text. Meaning-bearing states use the semantic tokens above.
+ */

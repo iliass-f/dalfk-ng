@@ -76,6 +76,36 @@ external services.
 If Ghostscript is not on the host, PDF ingest still succeeds and records
 `ghostscript_note: ghostscript_missing`; the container image always has it.
 
+## Design System (Story 1.4)
+
+`packages/ui` is the single source of truth for the visual language; the public
+site compiles against it and the admin imports the same tokens.
+
+- **Tokens** — `packages/ui/src/tokens/theme.css` is the only place a colour hex
+  or type size may live (Tailwind v4 `@theme`). Brand 50…900 is sampled from the
+  seal `#BE1348`; `frame` is decorative-only and documented as such. Contrast is
+  re-measured by `contrast.test.ts` (brand-500 6.22:1, ink 17.40:1, stock ≥ 5.02:1).
+- **Type** — `packages/ui/src/tokens/fonts.css` declares four self-hosted Noto
+  Arabic WOFF2 subsets in `apps/web/public/fonts/` (OFL, `OFL.txt` alongside).
+  Preload set: Naskh 700 + Sans 600 — measured **26,704 B (26.1 KB) of the 45 KB
+  sub-budget**; Naskh 400 / Sans 400 arrive via `font-display: swap`.
+  Rebuild only if the glyph set grows:
+  `uv run --with fonttools --with brotli python apps/web/scripts/subset-fonts.py`.
+  The Google Arabic subsets exclude ASCII letters/digits, so Latin metadata and
+  prices fall through to the Latin companion stacks by design.
+- **Root layout** — `apps/web/app/shell.tsx` (`DocumentShell`) renders
+  `<html lang="ar" dir="rtl">` and a skip link as the first focusable element;
+  `root.tsx` wires routes/scripts and the font preloads from `app/fonts.ts`.
+- **Component kit** — RecordBlock, StockChip, AttributionLine, PriceTag, Seal,
+  EditionPassport, BookCard, ThumbBar live in `packages/ui/src/components/`.
+  Every directory carries a co-located `strings.ts`; no Arabic literal is
+  allowed in component TSX. Export from `@dalfk/ui`.
+- **Blocking checks** — `pnpm lint` runs `check-ui-contracts.mjs` (hex in
+  components, inline Arabic in component TSX, physical-direction utilities,
+  missing strings tables) and `check-font-budget.mjs` (45 KB). Tailwind must be
+  told to scan the workspace package: both apps' CSS carry
+  `@source "../../../packages/ui/src"`.
+
 ## Key Learnings
 - `pnpm -r` includes the workspace root; the root scripts pass
   `--filter '!dalfk-ng'` to avoid recursing into themselves.
@@ -93,6 +123,10 @@ If Ghostscript is not on the host, PDF ingest still succeeds and records
   `get_flattened_data()` with a fallback.
 - Staged uploads live outside the media volume by design: an unwatermarked
   source must never be publicly reachable (DR-1).
+- Tailwind only scans the app root by default; workspace-package components need
+  an explicit `@source` or their utilities are purged from the build.
+- `--text-<name>--line-height` is the Tailwind v4 token form for paired
+  font-size/line-height; Type scale names are `display` → `micro`.
 
 ## Feature Development Quality Standards
 

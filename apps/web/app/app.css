@@ -1,12 +1,43 @@
 @import "tailwindcss";
 @import "@dalfk/ui/tokens.css";
+@import "@dalfk/ui/fonts.css";
 
+/*
+ * The component kit lives in a workspace package, outside this app's root, so
+ * Tailwind must be told to scan it or the kit's utilities are purged.
+ */
+@source "../../../packages/ui/src";
+
+/*
+ * Base layer for the public site. Colour, type and spacing come from the token
+ * layer only; this file adds the document-level defaults Tailwind cannot
+ * express as utilities.
+ */
 :root {
   color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   background-color: var(--color-paper);
   color: var(--color-ink);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-naskh);
+}
+
+/*
+ * Focus is always visible: a 2px ink ring with a 2px offset. Never the brand
+ * colour alone, never `outline: none` without a replacement (WCAG 2.4.7).
+ */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: var(--color-brand-100);
+  color: var(--color-ink);
 }

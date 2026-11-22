@@ -19,7 +19,7 @@
   > AC: Given the monthly audit job (`services/media/audit.py`), When its APScheduler trigger fires, Then a random 5% of published assets is checked for watermark presence and the result is logged for the admin status surface (Epics 2/4 consume it)
   > AC: Given any code path that could store a published scan, When audited, Then no route bypasses the pipeline — it is the only writer of the media volume
   > Spec: specs/planning-artifacts/epics.md#story-1-3
-- [ ] Story 1.4: Design Tokens, RTL Root & the Phase 1 Component Kit
+- [x] Story 1.4: Design Tokens, RTL Root & the Phase 1 Component Kit
   > As a **visitor**
   > I want **the Dar Al Afak visual language — seal-sampled maroon tokens, scholarly Arabic type, RTL-native layout, and the eight contract components**
   > So that **every page I open reads as a dignified official record and loads fast on my cracked Android**.
