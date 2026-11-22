@@ -17,7 +17,7 @@
   > AC: Given `.env.example`, When read, Then every compose variable is documented with no secret committed, and the security-header set (HSTS, X-Content-Type-Options, Referrer-Policy, minimal Permissions-Policy, CSP, `X-Robots-Tag: noindex` on `/api` and `/admin`) is asserted by a CI test against the Caddyfile
   > AC: Given the NFR-15 browser floor and the pinned Vite build target (which downlevels syntax only — it adds no API polyfills), When the app runtime's floor mechanism is decided, Then it is named on the record: plugin-legacy-class core-web polyfills for post-ES2018 APIs in the app bundle (the pdf.js leg already carries its own via the 2.16 legacy pin), or the deliberate "prerender-first, interactivity enhanced" stance if the reference-device pass shows the floor holding without them — a decision, not an accident; React 18 is the documented fallback if React 19's runtime floor proves higher
   > Spec: specs/planning-artifacts/epics.md#story-1-1
-- [ ] Story 1.2: Catalog Schema, Change-Log Substrate & Seed Fixtures
+- [x] Story 1.2: Catalog Schema, Change-Log Substrate & Seed Fixtures
   > As a **developer on dalfk-ng**
   > I want **the catalog-domain schema (books, editions, authors M2M, categories) plus the append-only `change_log` and `analytics_events` tables, under the naming convention with the acyclic relation rule enforced at save**
   > So that **every downstream capability — attribution, the what's-new shelf, Restock Radar, analytics — reads one substrate and nothing silently mutates**.

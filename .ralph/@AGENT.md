@@ -34,6 +34,21 @@ pnpm --filter admin dev   # admin SPA
 uv run --directory server uvicorn app.main:app --reload
 ```
 
+## Database (Story 1.2 onward)
+```bash
+uv run --directory server alembic upgrade head   # schema is Alembic-owned
+uv run --directory server python -m app.seed     # idempotent dev catalog
+```
+Both need `DALFK_DATABASE_URL` and `DALFK_SECRET_KEY` in the environment
+(or `.env`). The seed loads 35 books, 12 categories, 14 authors, edition
+chains and all three stock states; re-running it is a no-op.
+
+`app/db.py` owns the single `MetaData` naming convention (plural snake_case
+tables, `<singular>_id` FKs, `ix_<table>_<column>` indexes, adjective
+booleans). `change_log` and `analytics_events` are append-only; every catalog
+mutation in `app/services/catalog.py` writes a past-tense log row in the same
+transaction (seed/automation = `actor_kind: system`).
+
 The prod-like local stack is `docker compose -f deploy/compose.dev.yaml up --build`
 (https on :8443 with Caddy's internal CA). The server fails fast if
 `DALFK_DATABASE_URL` or `DALFK_SECRET_KEY` is missing.

@@ -1,0 +1,43 @@
+"""Closed vocabularies shared by the catalog and the log substrate.
+
+Values are stored as lowercase strings (``available``, ``published_by``) so the
+database, the API payloads and the TypeScript types all speak the same
+``snake_case`` dialect — no enum-name translation layer.
+"""
+
+from enum import StrEnum
+
+
+class StockState(StrEnum):
+    """FR-12's three honest states plus the neutral draft state (Story 2.4).
+
+    The UX names the three truth states «متوفر» / «متوفر طلبًا» / «نفدت» —
+    available, on order, out of print. ``unknown`` is the neutral state a fresh
+    clone carries until a staff member confirms the new printing's stock; it is
+    never presented publicly as one of the three honest states.
+    """
+
+    AVAILABLE = "available"
+    ON_ORDER = "on_order"
+    OUT_OF_PRINT = "out_of_print"
+    UNKNOWN = "unknown"
+
+
+class AttributionKind(StrEnum):
+    """Whether we published the work or distribute it for someone else."""
+
+    PUBLISHED_BY = "published_by"
+    DISTRIBUTED_FOR = "distributed_for"
+    CO_PUBLISHED = "co_published"
+
+
+class ActorKind(StrEnum):
+    """Who wrote a change-log row before named staff accounts exist."""
+
+    SYSTEM = "system"
+    STAFF = "staff"
+
+
+def enum_values(enum_cls: type[StrEnum]) -> list[str]:
+    """Persist the enum *values*, not the member names (SQLAlchemy hook)."""
+    return [member.value for member in enum_cls]
