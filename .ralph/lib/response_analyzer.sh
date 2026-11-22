@@ -496,13 +496,19 @@ extract_ralph_status_block_json() {
         return 1
     fi
 
-    local block="${normalized#*---RALPH_STATUS---}"
-    if [[ "$block" == "$normalized" ]]; then
+
+    # Split on the markers via POSIX regex (BASH_REMATCH). Do NOT use bash
+    # glob-strips here (${var#*pat} / ${var%%pat*}): they are O(n^2) and hang
+    # for minutes on large logs (observed: 840KB input = 8+ min at 100% CPU).
+    # The contains-check above is fast; the regex below is linear.
+    if [[ ! "$normalized" =~ [-]{3}RALPH_STATUS[-]{3}(.*) ]]; then
         return 1
     fi
-
+    block="${BASH_REMATCH[1]}"
     if [[ "$block" == *"---END_RALPH_STATUS---"* ]]; then
-        block="${block%%---END_RALPH_STATUS---*}"
+        if [[ "$block" =~ ^(.*[-]{3}END_RALPH_STATUS[-]{3}) ]]; then
+            block="${BASH_REMATCH[1]}"
+        fi
     fi
 
     local status=""
@@ -635,24 +641,23 @@ parse_json_response() {
     local denied_commands_json="[]"
 
     if [[ "$response_shape" == "codex_jsonl" || "$response_shape" == "opencode_jsonl" || "$response_shape" == "cursor_stream_jsonl" ]]; then
-        local driver_fields=""
-        driver_fields=$(jq -r '
-            [
-                (.result // ""),
-                (.sessionId // .metadata.session_id // .session_id // ""),
-                ((.permission_denials // []) | length),
-                ((.permission_denials // []) | map(
+        # Extract fields with separate jq calls. The previous @tsv + read
+        # approach escaped real newlines in .result to literal "\n", which
+        # broke the embedded RALPH_STATUS block parser below (status fields
+        # never matched, causing progress-tracking-mismatch reports).
+        result_text=$(jq -r '.result // ""' "$output_file" 2>/dev/null)
+        session_id=$(jq -r '.sessionId // .metadata.session_id // .session_id // ""' "$output_file" 2>/dev/null)
+        permission_denial_count=$(jq -r '((.permission_denials // []) | length)' "$output_file" 2>/dev/null)
+        denied_commands_field=$(jq -r '((.permission_denials // []) | map(
                     if .tool_name == "Bash" then
                         "Bash(\(.tool_input.command // "?" | split("\n")[0] | .[0:60]))"
                     else
                         .tool_name // "unknown"
                     end
-                ) | @json)
-            ] | @tsv
-        ' "$output_file" 2>/dev/null)
+                ) | @json)' "$output_file" 2>/dev/null)
 
         local denied_commands_field="[]"
-        IFS=$'\t' read -r result_text session_id permission_denial_count denied_commands_field <<< "$driver_fields"
+        denied_commands_field="${denied_commands_field:-[]}"
 
         has_result_field="true"
         summary="$result_text"
