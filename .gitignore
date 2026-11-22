@@ -10,6 +10,9 @@
 .ralph/status.json
 .DS_Store
 
+# Legacy site backup (real business data — 950 MB, never commit)
+legacy_backup/
+
 # bmalph runtime state
 bmalph/state/
 

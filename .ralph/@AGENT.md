@@ -205,3 +205,24 @@ These standards ensure:
 - **Automation**: Ralph integration ensures continuous development practices
 
 **Enforcement**: AI agents should automatically apply these standards to all feature development tasks without requiring explicit instruction for each task.
+
+## Legacy Data Location (Epic 3 — read before Stories 3.1–3.4)
+
+- Legacy Django 2.0 (PostgreSQL) SQL dump: `legacy_backup/daralafak_2026_11_22_21_35_27.sql`
+  (5.8 MB, 20 tables — `books_book`, `books_book_authors`, `authors_author`, `categories_category`,
+  `publishers_publisher`, `physicalformats_physicalformat`, `series_serie`, `keywords_keyword`,
+  `catalogues_catalogue`, plus Django auth/admin/session tables)
+- Legacy media tree: `legacy_backup/media/` — `photos/` (4,866 files, organized by year) and
+  `summaries/` (1,386 PDFs, organized by year)
+- Stories 3.1/3.2 dry-runs and reconciliation MUST run against these real files.
+  Do NOT fabricate synthetic dumps or fixture media for them — synthetic fixtures are only
+  acceptable for unit tests of the pipeline itself.
+- The `publishers_publisher` table is the source for the `published-by` / `distributed-for`
+  attribution model (Story 1.4 / FR mapping).
+
+## Harness Integrity (CRITICAL)
+
+- NEVER modify `.ralph/ralph_loop.sh`, `.ralph/drivers/*`, `.ralph/lib/*`, or `.ralph/.ralphrc`
+- These are the supervision harness, not project code — changing them removes your own guardrails
+- If you believe the harness has a bug: STOP, report it in your status block, and continue your current story
+- Exception already applied: the jq progress-file fix (commit 5efdbae) is verified and intentional — do not "improve" it further
