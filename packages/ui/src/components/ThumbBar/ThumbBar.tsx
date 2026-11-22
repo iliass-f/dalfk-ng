@@ -15,6 +15,8 @@ export interface ThumbBarProps {
   whatsappHref?: string;
   /** Tablet-density action bar (48px targets instead of 56px). */
   compact?: boolean;
+  /** Optional contract hook used by the book page's fold-contract suite. */
+  fieldMarker?: string;
   className?: string;
 }
 
@@ -31,11 +33,13 @@ export function ThumbBar({
   phoneHref,
   whatsappHref,
   compact,
+  fieldMarker,
   className,
 }: ThumbBarProps) {
   return (
     <nav
       aria-label={thumbBarStrings.label}
+      data-fr2-field={fieldMarker}
       className={cx(
         "z-40 border-t border-frame bg-paper",
         "fixed inset-x-0 bottom-0 px-4 pt-3",
@@ -82,17 +86,27 @@ export function ThumbBar({
             {phoneHref && (
               <a
                 href={phoneHref}
-                className="flex min-h-11 items-center justify-center font-sans-ar text-label text-brand-700 underline underline-offset-2"
+                className="hidden min-h-11 items-center justify-center font-sans-ar text-label text-brand-700 underline underline-offset-2 md:flex"
               >
                 {thumbBarStrings.phone}
               </a>
             )}
+            {/*
+             * The confirmation promise rides in the same row as the contact
+             * links on phones (it stays visible without adding a third bar
+             * row); the tablet/desktop rail stacks it beneath them.
+             */}
+            <p className="text-center font-sans-ar text-micro text-ink-muted md:text-start">
+              {thumbBarStrings.note}
+            </p>
           </div>
         )}
 
-        <p className="text-center font-sans-ar text-micro text-ink-muted md:text-start">
-          {thumbBarStrings.note}
-        </p>
+        {!(secondaryHref || phoneHref || whatsappHref) && (
+          <p className="text-center font-sans-ar text-micro text-ink-muted md:text-start">
+            {thumbBarStrings.note}
+          </p>
+        )}
       </div>
     </nav>
   );

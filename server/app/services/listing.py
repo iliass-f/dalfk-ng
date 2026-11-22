@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.catalog import Author, Book, Category, Edition, book_authors
 from app.models.change_log import ChangeLog
-from app.models.enums import StockState
+from app.models.enums import AttributionKind, StockState
 from app.services.media import jobs as media_jobs
 from app.services.media import storage as media_storage
 
@@ -107,20 +107,22 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _cover_url(edition: Edition) -> str | None:
+def _cover_url(edition: Edition, *, width: int = 360) -> str | None:
     if not edition.cover_front_path:
         return None
     try:
         relative = media_storage.url_to_relative(edition.cover_front_path)
-        return media_storage.public_url(media_storage.variant_relative_path(relative, 360))
+        return media_storage.public_url(
+            media_storage.variant_relative_path(relative, width)
+        )
     except ValueError:
         # A corrupt path must never break a build; fall back to the original
         # asset exactly as stored (still a versioned media URL).
         return edition.cover_front_path
 
 
-def _successor_url(edition: Edition) -> str | None:
-    """The published edition that supersedes this one (Story 1.6's link)."""
+def _successor_edition(edition: Edition) -> Edition | None:
+    """The published edition that directly supersedes this one (Story 1.6)."""
     successors = [
         candidate
         for candidate in edition.superseded_by
@@ -128,8 +130,12 @@ def _successor_url(edition: Edition) -> str | None:
     ]
     if not successors:
         return None
-    newest = max(successors, key=lambda candidate: candidate.edition_number)
-    return f"/books/{newest.slug}"
+    return max(successors, key=lambda candidate: candidate.edition_number)
+
+
+def _successor_url(edition: Edition) -> str | None:
+    successor = _successor_edition(edition)
+    return None if successor is None else f"/books/{successor.slug}"
 
 
 def _book_card(edition: Edition) -> dict[str, Any]:
@@ -158,6 +164,121 @@ def _book_card(edition: Edition) -> dict[str, Any]:
         "editionNumber": edition.edition_number,
         "successorUrl": _successor_url(edition),
     }
+
+
+# The Edition Passport's four states (Story 1.6 / FR-8). The names are the
+# component's vocabulary, not the database's, so the page never re-derives
+# edition truth from flags.
+PASSPORT_CURRENT = "current"
+PASSPORT_SUPERSEDED = "superseded"
+PASSPORT_UNLINKED = "unlinked"
+
+
+def _passport_state(edition: Edition, successor: Edition | None) -> str:
+    """Decide edition currency exactly once, in Python (no TS-side truth)."""
+    if edition.is_current:
+        # The current edition always carries the seal badge, whatever its
+        # stock state; the stock chip is the only place «نفدت» is stated.
+        return PASSPORT_CURRENT
+    if successor is not None:
+        return PASSPORT_SUPERSEDED
+    # Non-current with a missing successor relation: archive line, no anchor.
+    return PASSPORT_UNLINKED
+
+
+def _archive_year(edition: Edition, successor: Edition | None) -> int | None:
+    """The year the law stood as this edition states it.
+
+    The archive line belongs to non-current editions only (FR-8). The
+    colophon's print year is the honest anchor; a missing print date falls
+    back to the successor's year so the line never invents one.
+    """
+    if edition.is_current:
+        return None
+    if edition.print_date is not None:
+        return edition.print_date.year
+    if successor is not None and successor.print_date is not None:
+        return successor.print_date.year
+    return None
+
+
+def _book_detail(edition: Edition) -> dict[str, Any]:
+    """The nine-field FR-2 answer plus the Edition Passport record.
+
+    The public page is an *edition* page: a superseded edition keeps its own
+    URL, marked non-current, with one working successor link (FR-8).
+    """
+    book = edition.book
+    authors = book.authors
+    successor = _successor_edition(edition)
+    stock_state = StockState(edition.stock_state)
+
+    return {
+        "slug": edition.slug,
+        "url": f"/books/{edition.slug}",
+        "canonicalPath": f"/books/{edition.slug}",
+        "titleAr": book.title_ar,
+        "titleFr": book.title_fr,
+        "authorLine": "، ".join(author.name_ar for author in authors) if authors else "",
+        "authors": [
+            {"slug": author.slug, "nameAr": author.name_ar, "nameFr": author.name_fr}
+            for author in authors
+        ],
+        "category": (
+            {"slug": book.category.slug, "nameAr": book.category.name_ar}
+            if book.category is not None
+            else None
+        ),
+        # 640px covers the 2× rendering of the book page's largest cover.
+        "coverUrl": _cover_url(edition, width=640),
+        "priceCentimes": edition.price_centimes,
+        "stockState": STOCK_SLUGS.get(stock_state, "unknown"),
+        "editionNumber": edition.edition_number,
+        "printDate": edition.print_date.isoformat() if edition.print_date else None,
+        "printYear": edition.print_date.year if edition.print_date else None,
+        "pageCount": edition.page_count,
+        "isbn": edition.isbn,
+        "dimensions": {
+            "widthMm": edition.width_mm,
+            "heightMm": edition.height_mm,
+        },
+        "attributionKind": AttributionKind(book.attribution_kind).value,
+        "attributionName": book.attribution_name,
+        "isCurrent": bool(edition.is_current),
+        "passportState": _passport_state(edition, successor),
+        "archiveYear": _archive_year(edition, successor),
+        "successor": (
+            {
+                "slug": successor.slug,
+                "url": f"/books/{successor.slug}",
+                "editionNumber": successor.edition_number,
+            }
+            if successor is not None
+            else None
+        ),
+    }
+
+
+def book_detail(session: Session, slug: str) -> dict[str, Any] | None:
+    """One public edition page, keyed by its canonical slug.
+
+    Published is the only gate: a superseded edition is still public (its
+    archive URL must keep working), while a draft is invisible. The load is
+    eager so the builder makes one query per page, not an N+1.
+    """
+    edition = session.scalar(
+        select(Edition)
+        .where(Edition.slug == slug, Edition.is_published.is_(True))
+        .options(
+            joinedload(Edition.book).joinedload(Book.category),
+            joinedload(Edition.book).selectinload(Book.authors),
+            selectinload(Edition.superseded_by),
+        )
+    )
+    if edition is None:
+        return None
+    return _book_detail(edition)
+
 
 
 def _stock_counts(
@@ -348,6 +469,16 @@ def sitemap_paths(session: Session) -> dict[str, Any]:
                 total_pages(author_total),
             )
         )
+
+    # Every published edition has its own canonical page — current editions
+    # and the superseded archive alike (FR-8). Drafts never enter the sitemap,
+    # so the builder never prerenders an unpublished slug.
+    book_slugs = session.scalars(
+        select(Edition.slug)
+        .where(Edition.is_published.is_(True))
+        .order_by(Edition.id)
+    ).all()
+    paths.extend(f"/books/{slug}" for slug in book_slugs)
 
     return {
         "generatedAt": _now(),

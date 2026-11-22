@@ -42,6 +42,51 @@ export interface ListingPayload {
   items: BookCardPayload[];
 }
 
+/** The Edition Passport's four states (the component's vocabulary). */
+export type PassportState =
+  | "current"
+  | "superseded"
+  | "unlinked"
+  | "out-of-print";
+
+export interface EditionSuccessor {
+  slug: string;
+  url: string;
+  editionNumber: number;
+}
+
+/**
+ * One public edition page (Story 1.6): the nine FR-2 fields plus the
+ * Edition Passport truth. The page is an *edition* page — a superseded
+ * edition keeps its own canonical URL and one working successor link.
+ */
+export interface BookDetailPayload {
+  slug: string;
+  url: string;
+  canonicalPath: string;
+  titleAr: string;
+  titleFr: string | null;
+  authorLine: string;
+  authors: AuthorRef[];
+  category: { slug: string; nameAr: string } | null;
+  coverUrl: string | null;
+  priceCentimes: number;
+  /** `unknown` only appears if a published edition slipped past the draft gate. */
+  stockState: StockFilter | "unknown";
+  editionNumber: number;
+  printDate: string | null;
+  printYear: number | null;
+  pageCount: number | null;
+  isbn: string | null;
+  dimensions: { widthMm: number | null; heightMm: number | null };
+  attributionKind: "published_by" | "distributed_for" | "co_published";
+  attributionName: string | null;
+  isCurrent: boolean;
+  passportState: PassportState;
+  archiveYear: number | null;
+  successor: EditionSuccessor | null;
+}
+
 export interface CategoryPayload {
   slug: string;
   nameAr: string;

@@ -24,7 +24,7 @@ uv run alembic upgrade head                 # apply migrations
 uv run python -m app.seed                   # idempotent development catalog
 ```
 
-`app.seed` loads 35 books across the twelve legal categories, mixed
+`app.seed` loads 50 books across the twelve legal categories, mixed
 Arabic/French titles, edition chains with successor relations, and all three
 stock states. It is safe to re-run: natural keys are looked up first, so a
 second run changes nothing (and writes no new change-log rows).

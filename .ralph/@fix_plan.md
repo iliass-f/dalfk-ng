@@ -20,7 +20,7 @@
   > AC: Given the site root, When crawled, Then the XML sitemap lists canonical URLs, every public route carries a canonical link, and the legacy pink breadcrumb renders RTL-mirrored with the legacy path structure
   > AC: Given an empty category, When visited, Then an honest empty state appears — a dated statement plus a browse CTA, never a blank area
   > Spec: specs/planning-artifacts/epics.md#story-1-5
-- [ ] Story 1.6: The Book Page — the FR-2 Contract & Edition Truth
+- [x] Story 1.6: The Book Page — the FR-2 Contract & Edition Truth
   > As a **visitor on a phone (Youssef on weak 3G / Maître Benkirane between meetings)**
   > I want **the full answer — nine fields above the fold, edition truth one tap deep, and an honest order path**
   > So that **I know what this book is, which edition is current, and how to get it — without scrolling or calling**.

@@ -6,6 +6,7 @@ a stock filter drifts, the builder silently publishes the wrong catalog.
 """
 
 from collections.abc import Iterator
+from datetime import date
 
 import pytest
 from app.config import Settings, get_settings
@@ -52,10 +53,10 @@ def test_catalog_is_paginated_at_24_per_page(catalog_app) -> None:
     assert first.status_code == 200
     payload = first.json()
     assert payload["perPage"] == 24
-    assert payload["totalItems"] == 35  # one card per work's current edition
-    assert payload["totalPages"] == 2
+    assert payload["totalItems"] == 50  # one card per work's current edition
+    assert payload["totalPages"] == 3
     assert len(payload["items"]) == 24
-    assert len(second.json()["items"]) == 11
+    assert len(second.json()["items"]) == 24
 
     # No card is repeated across pages: pagination is stable.
     first_slugs = {item["slug"] for item in payload["items"]}
@@ -96,9 +97,9 @@ def test_superseded_editions_are_not_catalog_cards(catalog_app) -> None:
 
     payload = client.get("/api/internal/catalog").json()
 
-    # 44 seeded editions, 35 works: only the current edition of each work is
+    # 62 seeded editions, 50 works: only the current edition of each work is
     # browsable; the archive lives behind the book page (Story 1.6).
-    assert payload["totalItems"] == 35
+    assert payload["totalItems"] == 50
 
 
 def test_category_listing_and_the_empty_shelf(catalog_app) -> None:
@@ -198,3 +199,160 @@ def test_rebuild_state_moves_when_the_catalog_changes(catalog_app) -> None:
 
     after = client.get("/api/internal/rebuild-state").json()
     assert int(after["revision"]) > int(before["revision"])
+
+
+def test_book_detail_answers_the_nine_fr2_fields(catalog_app) -> None:
+    client, _, _ = catalog_app
+
+    response = client.get("/api/internal/books/code-civil-marocain-2024")
+    assert response.status_code == 200
+    payload = response.json()
+
+    # The nine FR-2 fields, each carrying real data (the cover falls back to a
+    # fixed-aspect placeholder on the page when no asset is stored yet).
+    assert payload["titleAr"] == "القانون المدني المغربي"
+    assert "coverUrl" in payload
+    assert payload["authorLine"] == "عبد الله المرابط"
+    assert payload["editionNumber"] == 3
+    assert payload["printDate"] == "2024-06-15"
+    assert payload["stockState"] == "available"
+    assert payload["priceCentimes"] == 12000
+    assert payload["attributionKind"] == "published_by"
+    assert payload["authors"][0]["slug"] == "abdellah-mrabet"
+
+
+def test_current_edition_passport_is_current_without_a_successor(catalog_app) -> None:
+    client, _, _ = catalog_app
+
+    payload = client.get("/api/internal/books/code-civil-marocain-2024").json()
+    assert payload["isCurrent"] is True
+    assert payload["passportState"] == "current"
+    assert payload["successor"] is None
+    assert payload["archiveYear"] is None
+
+    # A current edition that has sold out is still current — the stamp stays,
+    # and the stock chip is the only place «نفدت» is stated.
+    sold_out = client.get("/api/internal/books/travail-maritime-2020").json()
+    assert sold_out["isCurrent"] is True
+    assert sold_out["passportState"] == "current"
+    assert sold_out["stockState"] == "out-of-print"
+    assert sold_out["archiveYear"] is None
+
+
+def test_superseded_edition_keeps_its_page_and_a_one_hop_successor(catalog_app) -> None:
+    client, _, _ = catalog_app
+
+    payload = client.get("/api/internal/books/code-civil-marocain-2018").json()
+    assert payload["isCurrent"] is False
+    assert payload["passportState"] == "superseded"
+    assert payload["archiveYear"] == 2018
+    assert payload["successor"] == {
+        "slug": "code-civil-marocain-2021",
+        "url": "/books/code-civil-marocain-2021",
+        "editionNumber": 2,
+    }
+
+
+def test_superseded_edition_without_a_relation_is_unlinked(catalog_app) -> None:
+    client, factory, _ = catalog_app
+
+    session = factory()
+    try:
+        book = catalog.create_book(
+            session, title_ar="طبعة بلا خلف", description="للاختبار فقط."
+        )
+        edition = catalog.create_edition(
+            session,
+            book,
+            slug="orphan-archive-2020",
+            edition_number=1,
+            print_date=date(2020, 3, 15),
+            price_centimes=5000,
+            stock_state=StockState.AVAILABLE,
+        )
+        catalog.publish_edition(session, edition)
+        session.commit()
+    finally:
+        session.close()
+
+    payload = client.get("/api/internal/books/orphan-archive-2020").json()
+    assert payload["passportState"] == "unlinked"
+    assert payload["archiveYear"] == 2020
+    assert payload["successor"] is None
+
+
+def test_unpublished_editions_are_not_public_book_pages(catalog_app) -> None:
+    client, factory, _ = catalog_app
+
+    session = factory()
+    try:
+        book = catalog.create_book(session, title_ar="مسودة غير منشورة")
+        catalog.create_edition(
+            session,
+            book,
+            slug="draft-does-not-exist",
+            edition_number=1,
+            price_centimes=5000,
+            stock_state=StockState.AVAILABLE,
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    assert client.get("/api/internal/books/draft-does-not-exist").status_code == 404
+    assert client.get("/api/internal/books/no-such-book").status_code == 404
+
+
+def test_attribution_kinds_survive_to_the_book_page(catalog_app) -> None:
+    client, _, _ = catalog_app
+
+    distributed = client.get("/api/internal/books/travail-maritime-2020").json()
+    assert distributed["attributionKind"] == "distributed_for"
+    assert distributed["attributionName"] == "المكتبة القانونية بالدار البيضاء"
+
+    co_published = client.get("/api/internal/books/finances-publiques-2023").json()
+    assert co_published["attributionKind"] == "co_published"
+    assert co_published["attributionName"] == "معهد الدراسات الإدارية"
+
+
+def test_sitemap_lists_every_published_edition_but_no_draft(catalog_app) -> None:
+    client, _, _ = catalog_app
+
+    paths = client.get("/api/internal/sitemap").json()["paths"]
+    assert "/books/code-civil-marocain-2024" in paths
+    assert "/books/code-civil-marocain-2018" in paths  # archive stays crawlable
+    assert "/books/draft-does-not-exist" not in paths
+
+
+def test_book_page_fold_contract_360x640(catalog_app) -> None:
+    """The 50-title fixture set answers every FR-2 field from one payload.
+
+    The pixel measurement lives in the web fold-contract suite; this test is
+    the data half of the same contract — no seeded title may reach the builder
+    missing a field the 360×640 view is required to show.
+    """
+    client, _, _ = catalog_app
+
+    paths = client.get("/api/internal/sitemap").json()["paths"]
+    book_paths = [path for path in paths if path.startswith("/books/")]
+    assert len(book_paths) == 62  # 50 works; 12 archived editions
+
+    required = {
+        "titleAr",
+        "coverUrl",
+        "authorLine",
+        "editionNumber",
+        "printDate",
+        "stockState",
+        "priceCentimes",
+        "attributionKind",
+        "slug",  # the order path is built from the canonical slug
+    }
+    for path in book_paths:
+        payload = client.get(f"/api/internal{path}").json()
+        assert required <= payload.keys(), path
+        assert payload["titleAr"], path
+        assert payload["authorLine"], path
+        assert payload["editionNumber"] >= 1, path
+        assert payload["printDate"], path
+        assert payload["priceCentimes"] >= 0, path

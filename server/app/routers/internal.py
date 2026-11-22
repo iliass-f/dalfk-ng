@@ -117,6 +117,16 @@ def get_author(request: Request, slug: str) -> JSONResponse:
     return JSONResponse(payload)
 
 
+@router.get("/books/{slug}")
+def get_book(request: Request, slug: str) -> JSONResponse:
+    """One public edition page, including its Edition Passport truth."""
+    with session_scope_for(request.app.state.settings) as session:
+        payload = listing.book_detail(session, slug)
+    if payload is None:
+        return _not_found()
+    return JSONResponse(payload)
+
+
 @router.get("/sitemap")
 def get_sitemap(request: Request) -> JSONResponse:
     with session_scope_for(request.app.state.settings) as session:

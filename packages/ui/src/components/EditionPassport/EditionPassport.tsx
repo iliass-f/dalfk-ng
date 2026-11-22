@@ -25,10 +25,10 @@ export type EditionPassportProps = PassportRecord &
     | { state: "current" }
     | {
         state: "superseded";
-        archiveYear: number | string;
+        archiveYear?: number | string;
         successor: { editionNumber: number | string; href: string };
       }
-    | { state: "unlinked"; archiveYear: number | string }
+    | { state: "unlinked"; archiveYear?: number | string }
     | { state: "out-of-print"; archiveYear?: number | string }
   );
 

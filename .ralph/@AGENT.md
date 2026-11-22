@@ -40,7 +40,7 @@ uv run --directory server alembic upgrade head   # schema is Alembic-owned
 uv run --directory server python -m app.seed     # idempotent dev catalog
 ```
 Both need `DALFK_DATABASE_URL` and `DALFK_SECRET_KEY` in the environment
-(or `.env`). The seed loads 35 books, 12 categories, 14 authors, edition
+(or `.env`). The seed loads 50 books, 12 categories, 14 authors, edition
 chains and all three stock states; re-running it is a no-op.
 
 `app/db.py` owns the single `MetaData` naming convention (plural snake_case
@@ -153,6 +153,33 @@ DALFK_INTERNAL_API_URL=http://127.0.0.1:8000 pnpm --filter web build
 
 `pnpm build` at the repo root therefore requires a reachable API; the compose
 stack (`docker compose -f deploy/compose.dev.yaml up --build`) provides it.
+
+## Book Pages (Story 1.6)
+
+- **Internal API** — `GET /api/internal/books/{slug}` returns the nine FR-2
+  fields plus Edition Passport truth (`passportState`, `archiveYear`,
+  `successor`). Only published editions are public; a draft slug is a 404.
+  `sitemap_paths` lists every published edition (current + archive), which is
+  what makes the builder emit `/books/{slug}` for each one.
+- **Page** — `apps/web/app/routes/book.tsx` renders
+  `components/book-page-view.tsx` (Direction 1). The nine fields carry
+  `data-fr2-field` hooks in one DOM order; the 360×640 fold contract is
+  covered by `server/tests/test_internal_api.py` (data) and
+  `apps/web/tests/book-page-fold-contract.test.tsx` (markup/states). The
+  action bar is fixed below `md`, a sticky rail from `md`, and is the order
+  path (shop `tel:` + WhatsApp tap-to-chat; no payment surface).
+- **Edition truth** — current → «الطبعة الحالية»; superseded → «غير محدّثة» +
+  one-hop successor + dated archive line; missing relation → archive line with
+  no anchor; current out-of-print → no badge, stock chip carries the state.
+- **Print** — `app.css` hides site chrome/breadcrumb/thumb bar and renders
+  `.book-passport` as a black-on-white bordered record.
+
+Re-run the standout checks:
+
+```bash
+uv run --directory server pytest tests/test_internal_api.py
+pnpm --filter web test
+```
 
 ## Key Learnings
 - `pnpm -r` includes the workspace root; the root scripts pass

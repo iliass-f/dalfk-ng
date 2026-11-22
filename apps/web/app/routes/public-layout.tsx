@@ -12,7 +12,7 @@ import { layoutStrings } from "./public-layout.strings";
 export default function PublicLayout() {
   return (
     <div className="min-h-dvh bg-paper">
-      <header className="border-b border-frame bg-paper">
+      <header className="site-header border-b border-frame bg-paper print:hidden">
         <div className="mx-auto flex w-full max-w-content flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <a
             href="/"
@@ -59,7 +59,7 @@ export default function PublicLayout() {
         <Outlet />
       </main>
 
-      <footer className="mt-10 border-t border-frame bg-paper-tint">
+      <footer className="site-footer mt-10 border-t border-frame bg-paper-tint print:hidden">
         <div className="mx-auto w-full max-w-content px-4 py-6 font-sans-ar text-meta text-ink-muted">
           <p>{layoutStrings.footerNote}</p>
         </div>

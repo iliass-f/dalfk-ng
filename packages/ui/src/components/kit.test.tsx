@@ -249,9 +249,11 @@ describe("ThumbBar", () => {
         primaryHref="/books/code/order"
         secondaryHref="/books/code/inside"
         phoneHref="tel:+212522000000"
+        fieldMarker="order"
       />,
     );
     expect(html).toContain('<nav aria-label="إجراءات الطلب"');
+    expect(html).toContain('data-fr2-field="order"');
     expect(html).toContain('aria-label="اطلب هذا الكتاب"');
     expect(html).toContain("min-h-14");
     expect(html).toContain("env(safe-area-inset-bottom)");

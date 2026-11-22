@@ -14,6 +14,7 @@ import {
 export default [
   layout("routes/public-layout.tsx", [
     index("routes/home.tsx"),
+    route("books/:slug", "routes/book.tsx"),
     route("catalog/*", "routes/catalog.tsx"),
     route("categories", "routes/categories.tsx"),
     route("categories/*", "routes/category.tsx"),

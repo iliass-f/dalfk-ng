@@ -41,3 +41,61 @@ body {
   background-color: var(--color-brand-100);
   color: var(--color-ink);
 }
+
+/*
+ * Print surface (Story 1.6): page chrome drops away and the Edition Passport
+ * becomes a bordered monochrome record — the seal reads black on white, the
+ * way an official stamp reads on paper. Descriptions and other panels are not
+ * defined yet (Story 1.7); the rule is scoped so it never touches them.
+ */
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .site-header,
+  .site-footer,
+  .print-chrome {
+    display: none !important;
+  }
+
+  main {
+    max-width: none;
+    padding: 0;
+  }
+
+  a {
+    color: #000;
+    text-decoration: underline;
+  }
+
+  .book-passport {
+    border: 1.5pt solid #000 !important;
+    border-inline-start: 3pt solid #000 !important;
+    background: #fff !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .book-passport * {
+    background: transparent !important;
+    border-color: #000 !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+
+  .book-passport svg {
+    color: #000 !important;
+  }
+
+  /* The seal's white frame and lettering survive the monochrome reset. */
+  .book-passport svg .stroke-paper {
+    stroke: #fff !important;
+  }
+
+  .book-passport svg .fill-paper {
+    fill: #fff !important;
+  }
+}
+
