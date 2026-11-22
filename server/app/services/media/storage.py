@@ -1,0 +1,149 @@
+"""The only writer of the served media volume (DR-1, Story 1.3).
+
+Every path the pipeline stores is content-hash versioned:
+
+    /media/books/{book_id}/cover-front.{hash}.webp
+    /media/books/{book_id}/cover-front.{hash}.w360.webp
+    /media/books/{book_id}/cover-back.{hash}.jpg
+    /media/books/{book_id}/summary.{hash}.pdf
+
+The hash is the cache-buster — never a query string — so a new asset gets a new
+immutable URL and Caddy can cache it forever. Writes are atomic (temp file in
+the same directory, then ``os.replace``), which makes a retried job safe: the
+same input produces the same hash and overwrites identical bytes.
+
+Staged uploads live **outside** ``media_root`` (``ingest_staging_root``); an
+unwatermarked byte never sits in the publicly served tree.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import os
+import re
+import uuid
+from pathlib import Path
+
+from app.models.enums import MediaKind
+
+HASH_LENGTH = 16
+_HASH_RE = re.compile(r"^[0-9a-f]{16}$")
+_BOOK_DIR_RE = re.compile(r"^books/\d+$")
+
+KIND_SLUGS: dict[MediaKind, str] = {
+    MediaKind.COVER_FRONT: "cover-front",
+    MediaKind.COVER_BACK: "cover-back",
+    MediaKind.SUMMARY: "summary",
+}
+
+KIND_EXTENSIONS: dict[MediaKind, str] = {
+    MediaKind.COVER_FRONT: "webp",
+    MediaKind.COVER_BACK: "webp",
+    MediaKind.SUMMARY: "pdf",
+}
+
+
+def content_hash(*parts: bytes) -> str:
+    """A short, stable cache-buster derived from the stored bytes."""
+    digest = hashlib.sha256()
+    for part in parts:
+        digest.update(part)
+    return digest.hexdigest()[:HASH_LENGTH]
+
+
+def kind_slug(kind: MediaKind | str) -> str:
+    return KIND_SLUGS[MediaKind(kind)]
+
+
+def relative_asset_path(
+    book_id: int,
+    kind: MediaKind | str,
+    hash_value: str,
+    *,
+    width: int | None = None,
+    extension: str | None = None,
+) -> str:
+    """Build a validated relative media path (never user input)."""
+    if not isinstance(book_id, int) or isinstance(book_id, bool) or book_id <= 0:
+        raise ValueError("book_id must be a positive integer")
+    if not _HASH_RE.fullmatch(hash_value):
+        raise ValueError("hash must be 16 lowercase hex characters")
+
+    media_kind = MediaKind(kind)
+    suffix = extension or KIND_EXTENSIONS[media_kind]
+    base = f"books/{book_id}/{KIND_SLUGS[media_kind]}.{hash_value}"
+    if width is None:
+        return f"{base}.{suffix}"
+    if width <= 0:
+        raise ValueError("width must be positive")
+    return f"{base}.w{width}.{suffix}"
+
+
+def public_url(relative_path: str) -> str:
+    """The URL stored on the edition and rendered by the public site."""
+    return f"/media/{relative_path.lstrip('/')}"
+
+
+def url_to_relative(url_or_path: str) -> str:
+    """Accept ``/media/books/...`` or ``books/...`` and return the latter."""
+    value = url_or_path.strip()
+    if value.startswith("/media/"):
+        value = value[len("/media/") :]
+    return value.lstrip("/")
+
+
+def absolute_path(media_root: Path | str, relative_path: str) -> Path:
+    """Resolve a media-relative path, refusing traversal outside the root."""
+    root = Path(media_root).resolve()
+    relative = url_to_relative(relative_path)
+    if not relative or relative.startswith("../") or "/../" in relative:
+        raise ValueError("media path escapes the media root")
+    candidate = (root / relative).resolve()
+    if candidate != root and root not in candidate.parents:
+        raise ValueError("media path escapes the media root")
+    return candidate
+
+
+def atomic_write(media_root: Path | str, relative_path: str, data: bytes) -> Path:
+    """Write one stored asset atomically inside the media volume."""
+    destination = absolute_path(media_root, relative_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with temporary.open("wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return destination
+
+
+def remove_if_present(path: Path | str | None) -> None:
+    if path is None:
+        return
+    # Cleanup is best-effort; the stored artifact path is already gone.
+    with contextlib.suppress(OSError):
+        Path(path).unlink(missing_ok=True)
+
+
+def stage_upload(staging_root: Path | str, data: bytes, *, suffix: str) -> Path:
+    """Persist an accepted upload outside the served tree for the runner."""
+    if not re.fullmatch(r"[a-z0-9]{2,5}", suffix):
+        raise ValueError("invalid staging suffix")
+    root = Path(staging_root).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / f"{uuid.uuid4().hex}.{suffix}"
+    with path.open("xb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+    return path
+
+
+def book_directory(relative_path: str) -> str | None:
+    """Return ``books/{id}`` for a stored asset path (used by the audit)."""
+    match = _BOOK_DIR_RE.match(Path(url_to_relative(relative_path)).parent.as_posix())
+    return match.group(0) if match else None

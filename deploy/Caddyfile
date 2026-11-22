@@ -29,6 +29,15 @@
 		reverse_proxy app:8000
 	}
 
+	# Media is written only by the ingest pipeline (Story 1.3) and every URL is
+	# content-hash versioned, so it is safe to cache immutably forever.
+	handle_path /media/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		root * /media
+		encode zstd gzip
+		file_server
+	}
+
 	handle {
 		root * /srv/web-static
 		encode zstd gzip

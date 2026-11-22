@@ -1,0 +1,99 @@
+"""Architecture guard: the pipeline is the only writer of the media volume.
+
+A future route that "just saves the upload" would silently break DR-1 while all
+the functional tests still pass. This test walks the application AST and fails
+on any file write outside the storage module (plus the Ghostscript temp files,
+which never touch the served tree). It also pins which modules may construct or
+change an ``IngestJob``, preserving the one-writer status discipline.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+APP_ROOT = Path(__file__).resolve().parents[1] / "app"
+
+# storage.py owns atomic writes into the media root. pdfs.py writes only into
+# an ephemeral system temp directory for the Ghostscript pass.
+ALLOWED_WRITE_MODULES = {
+    "server/app/services/media/storage.py",
+    "server/app/services/media/pdfs.py",
+}
+WRITE_METHODS = {
+    "write_bytes",
+    "write_text",
+    "replace",
+    "move",
+    "copy",
+    "copy2",
+    "copyfile",
+    "copytree",
+}
+WRITE_MODES = ("w", "a", "x", "+")
+
+
+def _module_name(path: Path) -> str:
+    return f"server/app/{path.relative_to(APP_ROOT).as_posix()}"
+
+
+def _write_calls(tree: ast.AST) -> list[str]:
+    findings: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Attribute) and func.attr in WRITE_METHODS:
+            owner = ast.unparse(func.value)
+            findings.append(f"{owner}.{func.attr}")
+        if isinstance(func, ast.Name) and func.id == "open":
+            modes = [
+                arg.value
+                for arg in node.args[1:2]
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+            ]
+            modes += [
+                keyword.value.value
+                for keyword in node.keywords
+                if keyword.arg == "mode"
+                and isinstance(keyword.value, ast.Constant)
+                and isinstance(keyword.value.value, str)
+            ]
+            if any(mode.startswith(WRITE_MODES) for mode in modes):
+                findings.append(f"open({modes[0]!r})")
+    return findings
+
+
+def test_no_module_outside_storage_writes_files() -> None:
+    violations: list[str] = []
+    for path in sorted(APP_ROOT.rglob("*.py")):
+        module = _module_name(path)
+        if module in ALLOWED_WRITE_MODULES:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for call in _write_calls(tree):
+            violations.append(f"{module}: {call}")
+    assert violations == [], f"media writes must go through storage.py: {violations}"
+
+
+def test_routes_never_touch_storage_directly() -> None:
+    for path in sorted((APP_ROOT / "routers").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for forbidden in ("atomic_write", "media_root", "services.media.storage"):
+            assert forbidden not in text, f"{path.name} bypasses the ingest pipeline: {forbidden}"
+
+
+def test_ingest_jobs_status_is_owned_by_the_runner() -> None:
+    allowed = {
+        "server/app/models/__init__.py",
+        "server/app/models/ingest.py",
+        "server/app/services/media/jobs.py",
+    }
+    offenders: list[str] = []
+    for path in sorted(APP_ROOT.rglob("*.py")):
+        module = _module_name(path)
+        if module in allowed:
+            continue
+        if "IngestJob" in path.read_text(encoding="utf-8"):
+            offenders.append(module)
+    assert offenders == [], f"only the runner may construct/change ingest jobs: {offenders}"

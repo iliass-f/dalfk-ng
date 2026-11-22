@@ -30,8 +30,20 @@ class Settings(BaseSettings):
     secret_key: SecretStr
 
     media_root: Path = Path("media")
+    # Uploads wait here while queued. Deliberately outside ``media_root``: an
+    # unwatermarked source must never sit inside the publicly served volume
+    # (DR-1). Production maps it to its own volume (see compose files).
+    ingest_staging_root: Path = Path("ingest-staging")
     web_static_root: Path = Path("../data/web-static")
     admin_root: Path = Path("../data/admin")
+
+    # Story 1.3 pipeline: the in-process runner polls the jobs table and the
+    # monthly 5% audit fires through APScheduler. Both stay off in tests.
+    media_worker_enabled: bool = True
+    media_jobs_poll_seconds: int = 5
+    media_process_pool: bool = True
+    media_audit_enabled: bool = True
+    ghostscript_binary: str = "gs"
 
     otel_enabled: bool = True
     sql_echo: bool = False

@@ -18,7 +18,7 @@ from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 
 NAMING_CONVENTION = {
     "ix": "ix_%(table_name)s_%(column_0_name)s",
@@ -85,6 +85,12 @@ def get_engine() -> Engine:
 
 
 @lru_cache
+def _engine_for(database_url: str, echo: bool) -> Engine:
+    """One cached engine per configured URL (used by background jobs)."""
+    return create_db_engine(database_url, echo=echo)
+
+
+@lru_cache
 def get_sessionmaker() -> sessionmaker[Session]:
     return sessionmaker(bind=get_engine(), expire_on_commit=False, autoflush=False)
 
@@ -93,6 +99,27 @@ def get_sessionmaker() -> sessionmaker[Session]:
 def session_scope() -> Iterator[Session]:
     """One unit of work: commit on success, roll back on any exception."""
     session = get_sessionmaker()()
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+@contextmanager
+def session_scope_for(settings: Settings) -> Iterator[Session]:
+    """Session scope for an explicit settings instance (background jobs).
+
+    ``create_app(settings)`` may receive settings whose database differs from
+    the process-wide cache; the media runner and monthly audit must follow the
+    app's own configuration.
+    """
+    engine = _engine_for(settings.database_url, settings.sql_echo)
+    factory = sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
+    session = factory()
     try:
         yield session
         session.commit()

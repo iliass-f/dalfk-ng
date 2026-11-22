@@ -30,6 +30,12 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app/server
 
+# Ghostscript is a hard dependency of the summary-PDF leg (Story 1.3): it runs
+# the ebook-preset downsampling pass that keeps served summaries near 5 MB.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ghostscript \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY server/pyproject.toml server/uv.lock server/README.md ./
 RUN uv sync --frozen --no-dev --no-install-project
 

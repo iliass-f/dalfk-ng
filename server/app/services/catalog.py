@@ -18,8 +18,14 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.models.catalog import Author, Book, Category, Edition
-from app.models.enums import AttributionKind, StockState
+from app.models.enums import AttributionKind, MediaKind, StockState
 from app.services import change_log
+
+_MEDIA_COLUMNS: dict[MediaKind, str] = {
+    MediaKind.COVER_FRONT: "cover_front_path",
+    MediaKind.COVER_BACK: "cover_back_path",
+    MediaKind.SUMMARY: "summary_path",
+}
 
 
 class CatalogError(Exception):
@@ -205,6 +211,52 @@ def create_edition(
             "edition_number": edition_number,
             "price_centimes": price_centimes,
             "stock_state": StockState(stock_state).value,
+        },
+    )
+    return edition
+
+
+def set_media_path(
+    session: Session,
+    edition: Edition,
+    media_kind: MediaKind | str,
+    url: str,
+    *,
+    hash_value: str,
+    watermark_verified: bool,
+    actor_id: int | None = None,
+) -> Edition:
+    """Attach a pipeline-stored asset URL to the edition (Story 1.3).
+
+    Only the media pipeline calls this, and only after the watermark was
+    re-verified in the stored artifact — the catalog cannot point at an
+    unwatermarked file.
+    """
+    edition_id = _require_persisted(edition)
+    kind = MediaKind(media_kind)
+    if not watermark_verified:
+        raise CatalogError(
+            "لا يمكن ربط ملف لم تُؤكَّد عليه علامة الحماية. أعد رفع الملف من جديد.",
+            code="media_not_watermarked",
+        )
+    if not url.startswith("/media/") or ".." in url:
+        raise CatalogError(
+            "مسار الملف غير صالح. أعد رفع الملف من جديد.",
+            code="media_path_invalid",
+        )
+
+    setattr(edition, _MEDIA_COLUMNS[kind], url)
+    session.flush()
+    change_log.append(
+        session,
+        "edition_media_updated",
+        actor_id=actor_id,
+        book_id=edition.book_id,
+        edition_id=edition_id,
+        payload={
+            "media_kind": kind.value,
+            "hash": hash_value,
+            "watermark_verified": watermark_verified,
         },
     )
     return edition

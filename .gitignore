@@ -36,9 +36,13 @@ server/.venv/
 .pytest_cache/
 .ruff_cache/
 
-# Runtime volumes and secrets
-data/
-media/
+# Runtime volumes and secrets (repo-root only; the code package
+# server/app/services/media must stay tracked)
+/data/
+/media/
+/server/media/
+/server/ingest-staging/
+/ingest-staging/
 .env
 .env.*
 !.env.example

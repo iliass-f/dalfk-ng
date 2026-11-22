@@ -5,7 +5,10 @@ wired. `uvicorn app.main:app` uses the module-level instance; tests call
 `create_app()` with explicit settings.
 """
 
+import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -13,9 +16,45 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
 from app import __version__
 from app.config import Settings, get_settings
+from app.db import session_scope_for
 from app.routers import health
+from app.services.media import jobs as media_jobs
+from app.services.media.scheduler import create_scheduler
 
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Start the media runner + monthly audit; stop both cleanly.
+
+    Test settings disable the background machinery: acceptance tests drive the
+    pipeline deterministically instead of racing a poller.
+    """
+    settings: Settings = app.state.settings
+    worker_task: asyncio.Task[None] | None = None
+    scheduler = None
+
+    if settings.media_worker_enabled and settings.environment != "test":
+        settings.media_root.mkdir(parents=True, exist_ok=True)
+        settings.ingest_staging_root.mkdir(parents=True, exist_ok=True)
+        with session_scope_for(settings) as session:
+            recovered = media_jobs.recover_interrupted_jobs(session)
+        if recovered:
+            logger.info("requeued %s interrupted media job(s)", recovered)
+        worker_task = asyncio.create_task(media_jobs.media_worker_loop(settings))
+        logger.info("media ingest worker started (poll %ss)", settings.media_jobs_poll_seconds)
+
+    if settings.media_audit_enabled and settings.environment != "test":
+        scheduler = create_scheduler(settings)
+        scheduler.start()
+
+    try:
+        yield
+    finally:
+        await media_jobs.stop_worker_loop(worker_task)
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -23,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     logging.basicConfig(level=settings.log_level.upper())
 
     app = FastAPI(
+        lifespan=_lifespan,
         title="Dar Al Afak API",
         version=__version__,
         docs_url=None if settings.is_production else "/api/docs",

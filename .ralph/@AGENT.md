@@ -53,6 +53,29 @@ The prod-like local stack is `docker compose -f deploy/compose.dev.yaml up --bui
 (https on :8443 with Caddy's internal CA). The server fails fast if
 `DALFK_DATABASE_URL` or `DALFK_SECRET_KEY` is missing.
 
+## Media Ingest (Story 1.3)
+
+`app/services/media/` owns every write to the served media volume. Uploads are
+staged under `DALFK_INGEST_STAGING_ROOT` (never inside `DALFK_MEDIA_ROOT`),
+queued in `ingest_jobs`, and processed by the in-process runner; only the
+runner changes job status. The tests generate synthetic covers/PDFs and need no
+external services.
+
+- `uv run --directory server pytest tests/test_media_*.py` — pipeline suites.
+- Images: JPEG/PNG/WebP ≤ 15 MB → metadata-stripped → 360/640/1024 WebP +
+  1200px JPEG → seal watermark → hash-versioned store.
+- PDFs: ≤ 50 MB → pikepdf parse → Ghostscript `/ebook` downsample (installed in
+  `deploy/Dockerfile`; skipped with a recorded note when absent) → per-page seal
+  → linearize → hash-versioned store.
+- The monthly 5% audit runs through APScheduler at 03:30 Africa/Casablanca on
+  day 1 and logs to `change_log` (`media_audit_completed`).
+- `tests/test_media_boundary.py` is the architecture guard: it fails if any
+  module outside `storage.py`/`pdfs.py` writes files or a route touches the
+  media root directly.
+
+If Ghostscript is not on the host, PDF ingest still succeeds and records
+`ghostscript_note: ghostscript_missing`; the container image always has it.
+
 ## Key Learnings
 - `pnpm -r` includes the workspace root; the root scripts pass
   `--filter '!dalfk-ng'` to avoid recursing into themselves.
@@ -61,6 +84,15 @@ The prod-like local stack is `docker compose -f deploy/compose.dev.yaml up --bui
 - Both frontends pin `build.target` to `BROWSER_TARGET` in
   `packages/ui/src/browser-target.ts`. Never rely on Vite's default target.
 - FastAPI settings use the `DALFK_` prefix and live in `server/app/config.py`.
+- The media runner and monthly audit are disabled when
+  `DALFK_ENVIRONMENT=test`, so tests never race a background poller.
+- `pikepdf.Page.add_overlay` generates a random XObject resource name; the
+  pipeline renames it and rewrites the `Do` invocation so re-ingesting the same
+  PDF yields the same hash (idempotent cache-busted URLs).
+- Pillow 13 deprecates `getdata()`; `watermark.py` prefers
+  `get_flattened_data()` with a fallback.
+- Staged uploads live outside the media volume by design: an unwatermarked
+  source must never be publicly reachable (DR-1).
 
 ## Feature Development Quality Standards
 

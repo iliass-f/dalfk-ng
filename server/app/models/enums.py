@@ -38,6 +38,33 @@ class ActorKind(StrEnum):
     STAFF = "staff"
 
 
+class MediaKind(StrEnum):
+    """The three edition assets the ingest pipeline owns (Story 1.3).
+
+    Every value maps to a column on :class:`app.models.catalog.Edition`; no
+    other module names a destination path (the pipeline is the only writer of
+    the media volume).
+    """
+
+    COVER_FRONT = "cover_front"
+    COVER_BACK = "cover_back"
+    SUMMARY = "summary"
+
+
+class IngestStatus(StrEnum):
+    """Lifecycle of one ``ingest_jobs`` row.
+
+    Only the runner process writes these values; pool workers return results.
+    ``processing`` is deliberately recoverable: on restart the runner requeues
+    it, so an interrupted job never stays stuck.
+    """
+
+    PENDING = "pending"
+    PROCESSING = "processing"
+    DONE = "done"
+    FAILED = "failed"
+
+
 def enum_values(enum_cls: type[StrEnum]) -> list[str]:
     """Persist the enum *values*, not the member names (SQLAlchemy hook)."""
     return [member.value for member in enum_cls]

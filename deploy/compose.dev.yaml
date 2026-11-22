@@ -11,11 +11,15 @@ services:
       DALFK_ENVIRONMENT: development
       DALFK_DATABASE_URL: sqlite:////data/dalfk.db
       DALFK_MEDIA_ROOT: /media
+      # Staged uploads must stay outside the served media volume (DR-1).
+      DALFK_INGEST_STAGING_ROOT: /ingest-staging
+      DALFK_MEDIA_PROCESS_POOL: "true"
       DALFK_WEB_STATIC_ROOT: /srv/web-static
       DALFK_ADMIN_ROOT: /srv/admin
     volumes:
       - data:/data
       - media:/media
+      - ingest-staging:/ingest-staging
     healthcheck:
       test:
         [
@@ -61,6 +65,7 @@ services:
 volumes:
   data:
   media:
+  ingest-staging:
   web-static:
   caddy-data:
   caddy-config:

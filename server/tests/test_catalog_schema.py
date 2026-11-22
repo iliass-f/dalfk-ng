@@ -22,6 +22,7 @@ EXPECTED_TABLES = {
     "categories",
     "change_log",
     "editions",
+    "ingest_jobs",
 }
 
 
@@ -42,7 +43,6 @@ def test_alembic_upgrade_creates_the_catalog_and_log_substrate(tmp_path: Path) -
         # Orders and staff accounts arrive with their own epics (Story 2.1/5.x).
         assert "orders" not in tables
         assert "staff_accounts" not in tables
-        assert "ingest_jobs" not in tables
     finally:
         engine.dispose()
 
@@ -99,7 +99,7 @@ def test_constraint_and_index_names_follow_the_convention(tmp_path: Path) -> Non
     try:
         inspector = inspect(engine)
 
-        for table_name in ("books", "editions", "change_log", "book_authors"):
+        for table_name in ("books", "editions", "change_log", "book_authors", "ingest_jobs"):
             for index in inspector.get_indexes(table_name):
                 name = index["name"]
                 assert name and name.startswith(("ix_", "uq_")), f"{table_name}: {name}"

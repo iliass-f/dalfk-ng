@@ -2367,15 +2367,16 @@ execute_claude_code() {
             fi
 
             # Update progress file for monitor
-            cat > "$PROGRESS_FILE" << EOF
-{
-    "status": "executing",
-    "indicator": "$progress_indicator",
-    "elapsed_seconds": $((progress_counter * 10)),
-    "last_output": "$last_line",
-    "timestamp": "$(date '+%Y-%m-%d %H:%M:%S')"
-}
-EOF
+            # Built with jq so driver output containing quotes/control chars stays valid JSON
+            # (a raw heredoc broke the dashboard's state reader and froze the TUI)
+            jq -n \
+                --arg status "executing" \
+                --arg indicator "$progress_indicator" \
+                --argjson elapsed "$((progress_counter * 10))" \
+                --arg last_output "$last_line" \
+                --arg timestamp "$(date '+%Y-%m-%d %H:%M:%S')" \
+                '{status: $status, indicator: $indicator, elapsed_seconds: $elapsed, last_output: $last_output, timestamp: $timestamp}' \
+                > "$PROGRESS_FILE"
 
             # Only log if verbose mode is enabled
             if [[ "$VERBOSE_PROGRESS" == "true" ]]; then

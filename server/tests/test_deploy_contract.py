@@ -46,6 +46,21 @@ def test_caddy_is_the_static_file_server_of_record() -> None:
     assert "tls internal" in CADDYFILE
 
 
+def test_media_is_served_immutably_from_the_hash_versioned_volume() -> None:
+    media_block = re.search(r"handle_path /media/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
+
+    assert media_block, "Caddyfile must serve /media/* from the pipeline volume"
+    assert "root * /media" in media_block.group(0)
+    assert "immutable" in media_block.group(0)
+    assert "max-age=31536000" in media_block.group(0)
+
+
+def test_ghostscript_is_installed_in_the_runtime_image() -> None:
+    dockerfile = (REPO_ROOT / "deploy" / "Dockerfile").read_text(encoding="utf-8")
+
+    assert "ghostscript" in dockerfile
+
+
 def test_compose_starts_app_caddy_and_builder() -> None:
     for service in ("app:", "caddy:", "builder:"):
         assert f"\n  {service}" in COMPOSE
