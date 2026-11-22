@@ -227,12 +227,18 @@ normalize_cursor_stream_json_response() {
 }
 
 # Normalize OpenCode JSON event output into the object shape expected downstream.
+# Handles both schemas:
+# - Legacy server-API events: {type: "message.updated", message: {role, parts: [...]}}
+# - CLI stream events (current `opencode run --format json` output):
+#     {type: "text", part: {type: "text", text: "..."}, sessionID: "..."}
+#     {type: "tool_use", part: {tool: "...", state: {...}}}
+#     {type: "step_start" | "step_finish", part: {...}}
 normalize_opencode_jsonl_response() {
     local output_file=$1
     local normalized_file=$2
 
     jq -rs '
-        def assistant_text($message):
+        def legacy_text($message):
             [($message.parts // [])[]? | select(.type == "text") | .text]
             | join("\n");
 
@@ -242,12 +248,23 @@ normalize_opencode_jsonl_response() {
                 and (.message.role // "") == "assistant"
             )
         ) | last | .message // {}) as $assistant_message
+
+        # CLI schema: text parts arrive as separate events, in order.
+        # Join them all — the RALPH_STATUS block lives in the final text part.
+        | (map(select(.type == "text") | (.part.text // .text // "")) | join("\n")) as $cli_text
+
+        | ($cli_text | length > 0) as $is_cli_schema
+
         | {
-            result: assistant_text($assistant_message),
+            result: (
+                if $is_cli_schema then $cli_text
+                else legacy_text($assistant_message)
+                end
+            ),
             sessionId: (
-                map(.session.id // .session_id // .sessionId // empty)
-                | map(select(length > 0))
-                | first
+                (map(.sessionID // .session.id // .session_id // .sessionId // empty)
+                    | map(select(length > 0))
+                    | first)
                 // ""
             ),
             metadata: {}
@@ -271,6 +288,9 @@ is_codex_jsonl_output() {
 }
 
 # Detect whether a multi-document stream matches OpenCode JSON events.
+# Supports both the legacy server-API schema (message.updated with .message.role)
+# and the current CLI stream schema (text / tool_use / step_start / step_finish
+# events with a top-level .part and .sessionID).
 is_opencode_jsonl_output() {
     local output_file=$1
 
@@ -283,7 +303,11 @@ is_opencode_jsonl_output() {
                 (
                     ($item.type == "message.updated" or $item.type == "message.completed")
                     and ($item.message.role? != null)
-                )
+                ) or
+                $item.type == "text" or
+                $item.type == "tool_use" or
+                $item.type == "step_start" or
+                $item.type == "step_finish"
             )
         )
     ' < "$output_file" 2>/dev/null
@@ -894,8 +918,22 @@ analyze_response() {
         return 1
     fi
 
-    local output_content=$(cat "$output_file")
-    local output_length=${#output_content}
+    # Size via wc (O(1) per read) instead of measuring a bash string copy
+    local output_length
+    output_length=$(wc -c < "$output_file" 2>/dev/null | tr -d '[:space:]')
+    output_length=${output_length:-0}
+
+    # Guard against pathological bash string operations on huge files:
+    # the RALPH_STATUS block is always at the END of the output, so scanning
+    # the last 128 KB is sufficient. Full-content bash ops on multi-MB logs
+    # have been observed to spin for 10+ minutes (bash string ops are slow).
+    local output_content=""
+    local status_scan_limit=131072
+    if [[ "$output_length" -gt "$status_scan_limit" ]]; then
+        output_content=$(tail -c "$status_scan_limit" "$output_file")
+    else
+        output_content=$(cat "$output_file")
+    fi
 
     # Detect output format and try JSON parsing first
     local output_format=$(detect_output_format "$output_file")
