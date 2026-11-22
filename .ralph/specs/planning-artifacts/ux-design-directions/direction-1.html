@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دار الأفق — الاتجاه 1: السجل الرسمي</title>
+<style>
+
+  /* ============================================================
+     DAR AL AFAK — DESIGN DIRECTION SHOWCASE
+     Tokens from Step 8 (Visual Design Foundation).
+     Every variation below must satisfy the FR-2 contract:
+     nine elements above the fold at 360x640.
+     ============================================================ */
+  :root{
+    --brand-50:#FCE9EF; --brand-100:#F8C9D8; --brand-300:#EE7FA6;
+    --brand-500:#BE1348; --brand-700:#9A1B3C; --brand-900:#7A0F2E;
+    --paper:#FFFFFF; --paper-tint:#F7F5F3;
+    --frame:#E8E9EB;
+    --ink:#1A1A1A; --ink-muted:#4A4A4A; --ink-faint:#6B6B6B;
+    --stock-available:#0F6B3F; --stock-on-order:#B45309; --stock-out:#A31621;
+    --focus:#1A1A1A;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; --s12:48px;
+    --naskh:"Noto Naskh Arabic","Amiri",Georgia,serif;
+    --sans:"Noto Sans Arabic","Helvetica Neue",Arial,sans-serif;
+    --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:var(--sans);
+    background:var(--paper-tint);
+    color:var(--ink);
+    line-height:1.6;
+    padding:var(--s8) var(--s4) var(--s16);
+    overflow-x:hidden;
+  }
+  .wrap{max-width:1400px;margin:0 auto;padding:0 var(--s4)}
+  .wrap *{min-width:0}
+
+  /* ---------- Showcase chrome ---------- */
+  header.page{
+    background:var(--paper);
+    border:1px solid var(--frame);
+    border-radius:2px;
+    padding:var(--s8);
+    margin-bottom:var(--s8);
+  }
+  header.page h1{font-family:var(--naskh);font-size:2rem;line-height:1.3;color:var(--brand-900);margin-bottom:var(--s2)}
+  header.page p{color:var(--ink-muted);max-width:70ch}
+  header.page .meta{margin-top:var(--s4);font-size:.8rem;color:var(--ink-faint);display:flex;gap:var(--s4);flex-wrap:wrap}
+  .brandrow{display:flex;gap:var(--s2);align-items:center;margin-top:var(--s4);flex-wrap:wrap}
+  .sw{width:34px;height:34px;border-radius:2px;border:1px solid rgba(0,0,0,.08)}
+  .sw-label{font-size:.7rem;color:var(--ink-faint);width:100%;margin-bottom:var(--s1)}
+  .contract{
+    margin-top:var(--s6);padding:var(--s4);
+    border:1px solid var(--brand-100);border-inline-start:4px solid var(--brand-500);
+    background:var(--brand-50);border-radius:2px;font-size:.85rem;color:var(--ink-muted);
+  }
+  .contract b{color:var(--brand-900)}
+
+  /* ---------- Direction section ---------- */
+  section.dir{margin-bottom:var(--s16)}
+  .dir-head{
+    background:var(--paper);border:1px solid var(--frame);border-radius:2px;
+    padding:var(--s6);margin-bottom:var(--s4);
+  }
+  .dir-head h2{font-family:var(--naskh);font-size:1.5rem;color:var(--brand-900);margin-bottom:var(--s1)}
+  .dir-head .thesis{color:var(--ink-muted);font-size:.95rem;margin-bottom:var(--s3)}
+  .dir-head ul{list-style:none;display:flex;flex-direction:column;gap:var(--s1);font-size:.85rem;color:var(--ink-muted)}
+  .dir-head ul li{padding-inline-start:var(--s4);position:relative}
+  .dir-head ul li::before{content:"—";position:absolute;inset-inline-start:0;color:var(--brand-500)}
+  .dir-head .flags{display:flex;gap:var(--s2);margin-top:var(--s4);flex-wrap:wrap}
+  .flag{font-size:.72rem;padding:3px 10px;border-radius:2px;border:1px solid var(--frame);background:var(--paper-tint);color:var(--ink-muted)}
+  .flag.warn{border-color:#F0C9C9;background:#FCEBEB;color:var(--stock-out)}
+  .flag.good{border-color:#BFE3CE;background:#E9F6EF;color:var(--stock-available)}
+
+  .stage{
+    background:var(--paper);border:1px solid var(--frame);border-radius:2px;
+    padding:var(--s6);overflow-x:auto;
+  }
+  .stage-row{display:flex;gap:var(--s8);align-items:flex-start;flex-wrap:wrap;justify-content:center}
+  .phone-wrap{display:flex;flex-direction:column;gap:var(--s2);align-items:center;flex:none}
+  .phone-cap{font-size:.72rem;color:var(--ink-faint);letter-spacing:.04em}
+  .phone{
+    width:360px;height:640px;border:1px solid var(--frame);border-radius:14px;
+    background:var(--paper);overflow:hidden;position:relative;
+    box-shadow:0 1px 3px rgba(0,0,0,.05);
+  }
+  .phone *{scrollbar-width:none}
+  .phone::-webkit-scrollbar{display:none}
+  .foldline{
+    width:360px;height:0;border-top:1px dashed var(--brand-300);
+    position:relative;margin-bottom:-10px;z-index:2;
+  }
+  .foldline::after{
+    content:"خط الطية — 640px";position:absolute;inset-inline-end:0;top:-18px;
+    font-size:.62rem;color:var(--brand-700);background:var(--paper);padding:0 6px;
+  }
+
+  /* ---------- Shared atoms ---------- */
+  .crumb{font-size:.75rem;color:var(--ink-faint);padding:var(--s2) var(--s3);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .crumb b{color:var(--brand-700);font-weight:600}
+  .title{font-family:var(--naskh);color:var(--ink);line-height:1.35}
+  .author{font-family:var(--serif);color:var(--ink-muted);font-size:.9rem;direction:ltr;text-align:right}
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;
+    font-size:.72rem;padding:4px 9px;border-radius:2px;font-family:var(--sans);font-weight:600;
+  }
+  .chip.avail{background:#E9F6EF;color:var(--stock-available);border:1px solid #BFE3CE}
+  .chip.order{background:#FDF3E7;color:var(--stock-on-order);border:1px solid #F0DCBB}
+  .chip.out{background:#FCEBEB;color:var(--stock-out);border:1px solid #F0C9C9}
+  .chip.new{background:var(--brand-50);color:var(--brand-700);border:1px solid var(--brand-100)}
+  .price{font-family:var(--naskh);font-weight:700;color:var(--ink)}
+  .attrib{font-size:.78rem;color:var(--ink-muted)}
+  .seal{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:34px;height:42px;border-radius:50%/42%;
+    background:var(--brand-500);color:#fff;font-family:var(--naskh);
+    font-size:.5rem;text-align:center;line-height:1.15;padding:4px;
+  }
+  .cta{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--brand-500);color:#fff;border:none;border-radius:2px;
+    font-family:var(--sans);font-weight:700;cursor:pointer;
+  }
+  .cta.secondary{background:transparent;color:var(--brand-700);border:1px solid var(--brand-500)}
+  .cta.ghost{background:transparent;color:var(--ink-muted);border:1px solid var(--frame)}
+  .thumbbar{
+    position:absolute;inset-inline:0;bottom:0;background:var(--paper);
+    border-top:1px solid var(--frame);padding:var(--s2) var(--s3);
+    display:flex;gap:var(--s2);align-items:center;
+  }
+  .passport{
+    border:1px solid var(--brand-100);border-radius:2px;background:var(--paper);
+    padding:var(--s3);position:relative;
+  }
+  .passport::before{
+    content:"";position:absolute;inset-block:8px;inset-inline-start:8px;width:3px;
+    background:var(--brand-500);border-radius:2px;
+  }
+  .descpanel{
+    border:1px solid var(--frame);background:var(--paper-tint);border-radius:2px;padding:var(--s4);
+    font-family:var(--naskh);font-size:.92rem;line-height:1.9;color:var(--ink);
+  }
+  .descpanel strong{font-weight:700;color:var(--brand-900)}
+  .descpanel ul{list-style:none;margin:var(--s2) 0}
+  .descpanel li{padding-inline-start:var(--s4);position:relative;margin-bottom:4px}
+  .descpanel li::before{content:"•";position:absolute;inset-inline-start:0;color:var(--brand-500)}
+  .cover{
+    background:linear-gradient(160deg,#2F4858,#1B2A38);
+    color:#F3EFE9;border-radius:1px;position:relative;overflow:hidden;
+    display:flex;flex-direction:column;justify-content:space-between;padding:var(--s3);
+  }
+  .cover .ct{font-family:var(--naskh);font-size:.95rem;line-height:1.4;font-weight:700}
+  .cover .ca{font-family:var(--serif);font-size:.62rem;opacity:.75;direction:ltr;text-align:right}
+  .cover .cv{font-family:var(--naskh);font-size:.5rem;opacity:.6;text-align:center;letter-spacing:.1em}
+  .jacket{display:flex;gap:4px}
+  .jacket .cover{flex:1}
+  .cover-sm{aspect-ratio:3/4;width:100%}
+  .legend{
+    margin-top:var(--s6);padding:var(--s4);background:var(--paper);
+    border:1px solid var(--frame);border-radius:2px;font-size:.8rem;color:var(--ink-muted);
+  }
+  .legend h3{font-family:var(--naskh);font-size:1rem;color:var(--brand-900);margin-bottom:var(--s2)}
+  .legend ol{list-style:none;counter-reset:l}
+  .legend li{counter-increment:l;margin-bottom:6px;padding-inline-start:var(--s6);position:relative}
+  .legend li::before{
+    content:counter(l);position:absolute;inset-inline-start:0;top:1px;
+    width:20px;height:20px;border-radius:50%;background:var(--brand-50);
+    color:var(--brand-700);font-size:.7rem;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .legend b{color:var(--ink)}
+
+  /* ---------- Sticky direction nav ---------- */
+  .nav{
+    position:sticky;top:0;z-index:50;
+    background:rgba(255,255,255,.94);
+    backdrop-filter:saturate(180%) blur(8px);
+    border-bottom:1px solid var(--frame);
+    margin:calc(var(--s8) * -1) calc(var(--s4) * -1) var(--s8);
+    padding:var(--s3) var(--s4);
+    display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap;
+  }
+  .nav-title{font-family:var(--naskh);font-weight:700;color:var(--brand-900);font-size:1rem;margin-inline-end:var(--s2)}
+  .nav a{
+    font-size:.78rem;padding:6px 12px;border-radius:2px;text-decoration:none;
+    color:var(--ink-muted);border:1px solid var(--frame);background:var(--paper);
+    transition:background .15s,color .15s,border-color .15s;
+  }
+  .nav a:hover{background:var(--brand-50);border-color:var(--brand-100);color:var(--brand-700)}
+  .nav .open{
+    margin-inline-start:auto;font-size:.75rem;color:var(--brand-700);
+    border-color:var(--brand-100);background:var(--brand-50);font-weight:600;
+  }
+  .nav .open:hover{background:var(--brand-500);color:#fff;border-color:var(--brand-500)}
+
+  /* standalone review page overrides */
+  body{background:var(--paper-tint);padding:var(--s6) var(--s4);display:flex;
+        flex-direction:column;align-items:center;gap:var(--s6);min-height:100vh}
+  .review-head{background:var(--paper);border:1px solid var(--frame);border-radius:2px;
+        padding:var(--s6);max-width:760px;width:100%;text-align:start}
+  .review-head .num{font-size:.72rem;color:var(--brand-700);letter-spacing:.08em;font-weight:700}
+  .review-head h1{font-family:var(--naskh);font-size:1.7rem;color:var(--brand-900);margin:4px 0 2px}
+  .review-head .en{font-size:.85rem;color:var(--ink-faint);margin-bottom:var(--s3)}
+  .review-head p{color:var(--ink-muted);font-size:.95rem;line-height:1.8}
+  .review-head ul{list-style:none;margin-top:var(--s3);display:flex;flex-direction:column;gap:6px}
+  .review-head li{font-size:.85rem;color:var(--ink-muted);padding-inline-start:var(--s4);position:relative}
+  .review-head li::before{content:"—";position:absolute;inset-inline-start:0;color:var(--brand-500)}
+  .review-head .flags{display:flex;gap:var(--s2);margin-top:var(--s4);flex-wrap:wrap}
+  .back{position:fixed;inset-block-end:var(--s4);inset-inline-start:var(--s4);z-index:99;
+        background:var(--ink);color:#fff;text-decoration:none;font-size:.78rem;
+        padding:10px 16px;border-radius:2px}
+  .back:hover{background:var(--brand-700)}
+  .stage{background:var(--paper);border:1px solid var(--frame);border-radius:2px;
+        padding:var(--s8) var(--s6)}
+  .stage-row{display:flex;gap:var(--s8);align-items:flex-start;flex-wrap:wrap;justify-content:center}
+  .phone-wrap{display:flex;flex-direction:column;gap:var(--s2);align-items:center;flex:none}
+  .phone{width:360px;height:640px;border:1px solid var(--frame);border-radius:14px;
+        background:var(--paper);overflow:hidden;position:relative;
+        box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .foldline{width:360px;height:0;border-top:1px dashed var(--brand-300);
+        position:relative;margin-bottom:-10px;z-index:2}
+  .foldline::after{content:"خط الطية — 640px";position:absolute;inset-inline-end:0;top:-18px;
+        font-size:.62rem;color:var(--brand-700);background:var(--paper);padding:0 6px}
+  .phone-cap{font-size:.72rem;color:var(--ink-faint);letter-spacing:.04em}
+  .contract{background:var(--paper);border:1px solid var(--frame);border-radius:2px;
+        padding:var(--s4);max-width:760px;width:100%;font-size:.85rem;color:var(--ink-muted)}
+  .contract b{color:var(--brand-900)}
+  .contract ol{list-style:none;counter-reset:c;margin-top:var(--s2)}
+  .contract li{counter-increment:c;margin-bottom:5px;padding-inline-start:var(--s6);position:relative}
+  .contract li::before{content:counter(c);position:absolute;inset-inline-start:0;top:1px;
+        width:20px;height:20px;border-radius:50%;background:var(--brand-50);color:var(--brand-700);
+        font-size:.7rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body>
+<a class="back" href="ux-design-directions.html">← كل الاتجاهات</a>
+
+<div class="review-head">
+  <div class="num">اتجاه التصميم 1 من ٦</div>
+  <h1>السجل الرسمي</h1>
+  <div class="en">The Official Record</div>
+  <p>الصفحة كسجلّ رسمي. جواز الطبعة في موضعه، الطبقات الأربع متتابعة، والحقول كثيفة وواضحة. أقرب شيء إلى «سجلّ محكم».</p>
+  <ul>
+    <li>الغلاف (زوج) على اليمين، سطر العملة على يساره — تخطيط 2-عمود مصغّر</li>
+    <li>جواز الطبعة كتلة مؤطّرة بشريط جانبي بلون الختم</li>
+    <li>شريط الطلب ثابت أسفل، به الإجراء الأساسي + «انظر داخله»</li>
+    <li>الوصف في لوحة ورقية بلون أبيض دافئ بحدود شعرية</li>
+  </ul>
+  <div class="flags">
+    <span class="flag">أقوى وفاءً لعقد FR-2</span>
+    <span class="flag">هوية دار الأفق واضحة</span>
+    <span class="flag">كثافة متوسطة</span>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="stage-row">
+    <div class="phone-wrap">
+      <div class="phone">
+
+          <div class="crumb">الرئيسية <span>›</span> <b>الإصدارات</b></div>
+          <div style="padding:0 var(--s4)">
+            <div style="display:flex;gap:var(--s3);margin-top:var(--s2)">
+              <div class="jacket" style="flex:1.1">
+                <div class="cover cover-sm"><div class="ct">التوجيهات العامة<br>للقانون الجنائي</div><div class="cv">دار الأفق</div></div>
+                <div class="cover cover-sm"><div class="ca">Droit pénal<br>général</div><div class="cv">2024</div></div>
+              </div>
+              <div style="flex:1;display:flex;flex-direction:column;gap:var(--s2)">
+                <div class="title" style="font-size:1.15rem">التوجيهات العامة للقانون الجنائي</div>
+                <div class="author">Prof. Amine Berrada</div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:.78rem">
+                  <span class="seal" style="width:22px;height:27px;font-size:.36rem">دار<br>الأفق</span>
+                  <span style="font-weight:700;color:var(--brand-900)">الطبعة الثالثة</span>
+                  <span style="color:var(--ink-faint)">· 2019</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap">
+                  <span class="chip avail">● متوفر</span>
+                  <span class="price">70,00 د.م.</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="passport" style="margin-top:var(--s3)">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s2)">
+                <div>
+                  <div style="font-family:var(--naskh);font-weight:700;font-size:.92rem;color:var(--brand-900);padding-inline-start:var(--s3)">جواز الطبعة</div>
+                  <div style="font-size:.74rem;color:var(--ink-muted);padding-inline-start:var(--s3)">
+                    الطبعة الثالثة · طُبع في 2019 · 245 صفحة · ردمك 978-9958-4776-1
+                  </div>
+                </div>
+                <span class="chip new">الطبعة الحالية</span>
+              </div>
+              <div style="margin-top:var(--s2);padding-inline-start:var(--s3);font-size:.76rem">
+                <a href="#" style="color:var(--brand-700);font-weight:600">← الطبعة 2024 تحلّ محلّ هذه</a>
+              </div>
+            </div>
+
+            <div style="margin-top:var(--s2);font-size:.78rem" class="attrib">
+              <span style="color:var(--ink-faint)">صدر عن</span> <b style="color:var(--ink)">دار الأفق للنشر</b>
+              <span style="color:var(--ink-faint)">·</span> <span style="color:var(--ink-faint)">صُنِّف:</span> قانون جنائي
+            </div>
+          </div>
+
+          <div style="padding:0 var(--s4);margin-top:var(--s3)">
+            <div style="font-family:var(--naskh);font-weight:700;font-size:.95rem;color:var(--brand-900);margin-bottom:var(--s2);padding-bottom:4px;border-bottom:1px solid var(--frame)">نبذة عن الكتاب</div>
+            <div class="descpanel">
+              <p>يقدّم هذا العمل قراءة منهجية في <strong>التوجيهات العامة</strong> للقانون الجنائي، بين الفقه المقارن والتأصيل النظري.</p>
+              <ul>
+                <li>مقدمة في مصادر التشريع الجنائي المغاربي</li>
+                <li>تحليل المسؤولية الجنائية في نظرية القانون</li>
+                <li>دراسة في أركان الجريمة الجنائي</li>
+              </ul>
+            </div>
+            <div style="margin-top:var(--s3);font-size:.78rem">
+              <a href="#" style="color:var(--brand-700);font-weight:600">انظر داخله ←</a>
+            </div>
+          </div>
+
+          <div class="thumbbar">
+            <button class="cta" style="flex:1;height:48px;font-size:.88rem">اطلبه الآن</button>
+            <button class="cta secondary" style="height:48px;padding:0 var(--s3);font-size:.8rem">انظر داخله</button>
+          </div>
+      </div>
+      <div class="foldline"></div>
+      <div class="phone-cap">360 × 640 — صفحة الكتاب</div>
+    </div>
+  </div>
+</div>
+
+<div class="contract">
+  <b>عقد FR-2 — التسعة عناصر فوق الطية عند 360×640:</b>
+  <ol>
+    <li>العنوان</li><li>الغلاف</li><li>المؤلف</li><li>رقم الطبعة</li><li>تاريخ الطبع</li>
+    <li>حالة المخزون</li><li>السعر الثابت</li><li>نسبة النشر</li><li>مسار الطلب</li>
+  </ol>
+</div>
+</body>
+</html>

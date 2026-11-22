@@ -18,7 +18,7 @@ PLATFORM_DRIVER="${PLATFORM_DRIVER:-opencode}"
 # =============================================================================
 
 # Project name (used in prompts and logging)
-PROJECT_NAME="${PROJECT_NAME:-my-project}"
+PROJECT_NAME="${PROJECT_NAME:-dalfk-ng}"
 
 # Project type: javascript, typescript, python, rust, go, unknown
 PROJECT_TYPE="${PROJECT_TYPE:-unknown}"

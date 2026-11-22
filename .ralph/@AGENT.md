@@ -1,44 +1,38 @@
 # Agent Build Instructions
 
 ## Project Setup
+This is a pnpm workspace + uv-managed Python monorepo. The scaffold is created by
+Story 1.1; commands below assume `apps/web`, `apps/admin`, `packages/ui`, `server/`.
+
 ```bash
-# Install dependencies (example for Node.js project)
-npm install
-
-# Or for Python project
-pip install -r requirements.txt
-
-# Or for Rust project  
-cargo build
+pnpm install          # JS workspace
+uv sync               # Python server (server/)
 ```
 
 ## Running Tests
 ```bash
-# Node.js
-npm test
-
-# Python
-pytest
-
-# Rust
-cargo test
+pnpm -r test          # JS unit tests (vitest)
+uv run pytest         # Python tests (server/)
 ```
 
 ## Build Commands
 ```bash
-# Production build
-npm run build
-# or
-cargo build --release
+pnpm -r build         # builds web (prerender) and admin (SPA)
+uv run ruff check .   # Python lint
+uv run pyright        # Python typecheck
+pnpm -r typecheck     # TS typecheck
 ```
 
 ## Development Server
 ```bash
-# Start development server
-npm run dev
-# or
-cargo run
+pnpm --filter web dev     # public site (React Router dev server)
+pnpm --filter admin dev   # admin SPA
+uv run uvicorn app.main:app --reload --app-dir server
 ```
+
+If a command above does not yet exist, Story 1.1 has not created it — check the
+repository before assuming it is broken, and update this section once the
+scaffold lands.
 
 ## Key Learnings
 - Update this section when you learn new build optimizations
