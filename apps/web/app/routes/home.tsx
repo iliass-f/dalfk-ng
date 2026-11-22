@@ -2,10 +2,24 @@ import { AttributionLine, RecordBlock, Seal } from "@dalfk/ui";
 
 import { WhatsNewShelf } from "~/components/whats-new-shelf";
 import { fetchWhatsNew, publicOrigin } from "~/lib/internal-api.server";
+import type { WhatsNewPayload } from "~/lib/listing-types";
 import type { Route } from "./+types/home";
 import { homeStrings } from "./home.strings";
 
 export async function loader() {
+  // Offline image builds (DALFK_SKIP_PRERENDER=1) have no API to talk to.
+  // The baked page is a bootstrap placeholder that hydrates and refetches;
+  // an empty shelf is the honest state, not an error page.
+  if (process.env.DALFK_SKIP_PRERENDER === "1") {
+    return {
+      origin: publicOrigin(),
+      whatsNew: {
+        generatedAt: new Date(0).toISOString(),
+        windowDays: 30,
+        entries: [],
+      } satisfies WhatsNewPayload,
+    };
+  }
   return {
     origin: publicOrigin(),
     whatsNew: await fetchWhatsNew(),
