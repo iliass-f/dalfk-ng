@@ -13,11 +13,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from slowapi.errors import RateLimitExceeded
 
 from app import __version__
 from app.config import Settings, get_settings
 from app.db import session_scope_for
-from app.routers import health, internal, search
+from app.routers import auth, health, internal, search
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
 from app.services.ratelimit import SlidingWindowLimiter
@@ -74,8 +75,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # One window per app instance: tests can reset it without leaking counts
     # into another deployment of the same process.
     app.state.search_rate_limiter = SlidingWindowLimiter()
+    app.state.limiter = auth.limiter
+    app.add_exception_handler(RateLimitExceeded, auth.rate_limit_handler)
 
     app.include_router(health.router, prefix="/api")
+    # Named staff sign-in (Story 2.1); owner and helper accounts share one
+    # endpoint, but only the owner has a password hash.
+    app.include_router(auth.router, prefix="/api")
     # Public exact-match search, grouped by legal role.
     app.include_router(search.router, prefix="/api")
     # Read-only window for the builder. Caddy blocks the prefix publicly; the

@@ -295,6 +295,35 @@ The public release is blocked by mechanical gates, not review notes:
 
 
 
+## Named Staff Accounts & Sign-In (Story 2.1)
+
+- **Schema** — `staff_accounts` holds account name, TOTP secret, `is_active`,
+  the single `can_manage_users` flag, and the owner-only Argon2id
+  `password_hash`. There are no roles/permissions tables. `change_log.actor_id`
+  now references the account, so attributed rows outlive the person.
+- **Helper flow** — `python -m app.create_staff --name chafika --qr-path chafika.png`
+  creates a TOTP-only account and prints/saves the Google Authenticator QR.
+  `create_staff_account` has no password parameter; helpers have NULL hashes.
+- **Owner bootstrap** — `python -m app.bootstrap_owner --name owner --enroll-totp
+  --qr-path owner.png` sets the Argon2id password and `can_manage_users`; TOTP
+  is optional. Run once on a fresh deployment.
+- **Routes** — `POST /api/auth/login` (name + code; owner also password),
+  `GET /api/auth/session`, `POST /api/auth/logout`. Session cookie:
+  itsdangerous-signed, 12 h sliding, HttpOnly, Secure, SameSite=Strict; no JWT
+  exists. Login is limited to 5/min/IP by slowapi with an Arabic 429.
+- **Lockout** — ten consecutive failures on one account lock it for five
+  minutes (HTTP 423 with `Retry-After: 300`), independently of the IP limit.
+  Use `settings.login_rate_limit_enabled = False` in tests to exercise lockout.
+- **Attribution** — `routes.auth.current_staff` is the dependency future admin
+  mutations use; pass `actor_id=account.id` into catalog services so
+  `change_log` records the person (`actor_kind=staff`). `tests/test_staff_auth.py`
+  proves a representative mutation is attributed.
+- **Admin UI** — `apps/admin/src/App.tsx` has the RTL staff form (name + code,
+  no password input) and a separate owner mode with the password field; it
+  checks the session on load and offers logout.
+
+
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass

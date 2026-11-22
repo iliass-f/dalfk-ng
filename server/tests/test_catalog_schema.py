@@ -23,6 +23,8 @@ EXPECTED_TABLES = {
     "change_log",
     "editions",
     "ingest_jobs",
+    # Story 2.1 accounts; the only authorization flag lives on the account.
+    "staff_accounts",
     # Story 1.9 search substrate; the `search_books_%` FTS shadow tables are
     # implementation detail and filtered below.
     "search_books",
@@ -48,9 +50,11 @@ def test_alembic_upgrade_creates_the_catalog_and_log_substrate(tmp_path: Path) -
             if not table.startswith("search_books_")
         } - {"alembic_version"}
         assert tables == EXPECTED_TABLES
-        # Orders and staff accounts arrive with their own epics (Story 2.1/5.x).
+        # Orders and later epics' tables arrive with their own stories.
         assert "orders" not in tables
-        assert "staff_accounts" not in tables
+        assert "roles" not in tables
+        assert "permissions" not in tables
+        assert "role_permissions" not in tables
     finally:
         engine.dispose()
 

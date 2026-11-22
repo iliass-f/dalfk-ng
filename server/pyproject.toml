@@ -7,13 +7,18 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
     "apscheduler>=3.11,<4",
+    "argon2-cffi>=25.1.0",
     "fastapi[standard]>=0.165.0",
+    "itsdangerous>=2.2.0",
     "nh3>=0.3.8",
     "opentelemetry-instrumentation-fastapi>=0.66b2",
     "pikepdf>=10.18.2",
     "pillow>=13.0.0",
     "pydantic-settings>=2.16.3",
+    "pyotp>=2.12.1",
     "python-multipart>=0.0.34",
+    "qrcode>=8.2",
+    "slowapi>=0.1.10",
     "sqlalchemy>=2.1",
 ]
 

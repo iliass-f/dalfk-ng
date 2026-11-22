@@ -16,9 +16,13 @@ APP_ROOT = Path(__file__).resolve().parents[1] / "app"
 
 # storage.py owns atomic writes into the media root. pdfs.py writes only into
 # an ephemeral system temp directory for the Ghostscript pass.
+# The two one-shot account CLIs write only an operator-supplied enrollment QR
+# file, never the media volume.
 ALLOWED_WRITE_MODULES = {
     "server/app/services/media/storage.py",
     "server/app/services/media/pdfs.py",
+    "server/app/bootstrap_owner.py",
+    "server/app/create_staff.py",
 }
 WRITE_METHODS = {
     "write_bytes",

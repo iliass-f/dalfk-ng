@@ -51,6 +51,14 @@ class Settings(BaseSettings):
     # in production, where the internal API refuses to serve without it.
     internal_api_token: SecretStr | None = None
 
+    # Story 2.1 auth. The cookie is signed by `secret_key` (itsdangerous), not
+    # a JWT; 12h sliding expiry. The login limiter is separate from the
+    # per-account lockout (10 failures / 5 minutes).
+    session_cookie_name: str = "dalfk_staff_session"
+    session_max_age_seconds: int = 12 * 60 * 60
+    login_rate_limit_enabled: bool = True
+    login_rate_limit: str = "5/minute"
+
     otel_enabled: bool = True
     sql_echo: bool = False
 

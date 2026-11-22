@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, Enum, ForeignKey, Integer, String
+from sqlalchemy import JSON, CheckConstraint, DateTime, Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import AppendOnly, Base
@@ -45,7 +45,9 @@ class ChangeLog(AppendOnly, Base):
         DateTime(timezone=True), nullable=False, default=utc_now, index=True
     )
 
-    actor_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("staff_accounts.id", ondelete="SET NULL"), index=True
+    )
     actor_kind: Mapped[ActorKind] = mapped_column(
         Enum(
             ActorKind,

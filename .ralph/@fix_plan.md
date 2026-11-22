@@ -90,7 +90,7 @@
 ### The Five-Minute Edition — Frictionless Admin & Named Staff Accounts
 > Goal: Chafika or Mohcine signs in as themselves with a 6-digit authenticator code and gets a new edition live in one sitting — clone the previous edition, shoot the jacket pair on the office phone, drop the summary scan into the Scanner Bridge, review the watermarked preview, publish — every change attributed, every form Arabic-first RTL, every stock state honest. The boss and the uncle manage helper accounts through a single `can_manage_users` flag; every lockout recovers self-serve with zero developer involvement. FR-13 is split into three stories: sign-in (2.1), account management (2.6), recovery (2.7).
 
-- [ ] Story 2.1: Named Staff Accounts & TOTP-Only Sign-In
+- [x] Story 2.1: Named Staff Accounts & TOTP-Only Sign-In
   > As a **staff member (Chafika or Mohcine)**
   > I want **to sign in to the admin as myself with just my account name and a 6-digit Google Authenticator code**
   > So that **I never memorize or write down a password, and every change I make is attributed to me**.
