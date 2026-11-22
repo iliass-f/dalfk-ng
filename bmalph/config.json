@@ -1,0 +1,9 @@
+{
+  "name": "dalfk-ng",
+  "description": "daralafak's vertical saas",
+  "createdAt": "2026-11-21T23:50:37.056Z",
+  "platform": "opencode",
+  "upstreamVersions": {
+    "bmadCommit": "d1163f85"
+  }
+}
