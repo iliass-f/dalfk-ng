@@ -30,6 +30,12 @@ class StaffAccount(TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     can_manage_users: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
+    # Owner recovery (Story 2.7). Helpers have neither: their path is a
+    # manager-issued QR, never email.
+    email: Mapped[str | None] = mapped_column(String(254))
+    recovery_token_hash: Mapped[str | None] = mapped_column(String(64))
+    recovery_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

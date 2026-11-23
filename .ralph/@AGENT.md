@@ -644,3 +644,31 @@ These standards ensure:
 - These are the supervision harness, not project code — changing them removes your own guardrails
 - If you believe the harness has a bug: STOP, report it in your status block, and continue your current story
 - Exception already applied: the jq progress-file fix (commit 5efdbae) is verified and intentional — do not "improve" it further
+
+## Self-Serve Recovery (Story 2.7)
+
+- **Magic link** — `POST /api/auth/recovery/request` accepts an account name and
+  always answers the same generic Arabic sentence. Only an active owner with a
+  password hash and a stored `staff_accounts.email` gets a link; the plaintext
+  token is never stored (SHA-256 hash + 15-minute expiry on the account row).
+  `POST /api/auth/recovery/consume` redeems it once, clears the hash, and issues
+  the normal signed session cookie. The SPA routes are `/admin/login` (recovery
+  mode) and `/admin/recover?token=…`.
+- **Email via the jobs table** — `services/notify.py` queues an `email` row in
+  `jobs` and a background poller delivers it through the shop's SMTP mailbox
+  with retry (3 attempts). Epic 5's parrot email leg reuses `queue_email` and
+  the same worker. Settings are `DALFK_SMTP_*`, `DALFK_PUBLIC_ORIGIN`,
+  `DALFK_EMAIL_POLL_SECONDS`; the worker is disabled under
+  `DALFK_ENVIRONMENT=test` and driven manually in tests.
+- **SSH fallback** — `deploy/scripts/reset_owner.sh` executes
+  `python -m app.reset_owner` inside the app container: new Argon2id password,
+  clears lock/failures, cancels pending links, optional `--disable-totp`, and a
+  `change_log` row (`owner_credentials_updated`). The bilingual runbook is
+  `docs/runbooks/owner-recovery.md`.
+- **Staff lockout** — the Arabic lockout message now names the self-serve path:
+  ask a manager to re-issue the QR (Story 2.6). No email dependency.
+- **Bootstrap** — `python -m app.bootstrap_owner … --email owner@…` stores the
+  recovery mailbox (the reset script can repair it with `--email`).
+- **Tests** — `tests/test_owner_recovery.py` covers the emailed link (fake
+  sender), single use, expiry, enumeration safety, SSH reset and the lockout
+  copy; manager QR re-issue is covered by `tests/test_admin_accounts.py`.

@@ -22,6 +22,7 @@ from app import __version__
 from app.config import Settings, get_settings
 from app.db import session_scope_for
 from app.routers import admin, auth, health, internal, search
+from app.services import notify
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
 from app.services.ratelimit import SlidingWindowLimiter
@@ -56,6 +57,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     """
     settings: Settings = app.state.settings
     worker_task: asyncio.Task[None] | None = None
+    email_task: asyncio.Task[None] | None = None
     scheduler = None
 
     if settings.media_worker_enabled and settings.environment != "test":
@@ -72,10 +74,15 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         scheduler = create_scheduler(settings)
         scheduler.start()
 
+    if settings.email_worker_enabled and settings.environment != "test":
+        email_task = asyncio.create_task(notify.email_worker_loop(settings))
+        logger.info("email worker started (poll %ss)", settings.email_poll_seconds)
+
     try:
         yield
     finally:
         await media_jobs.stop_worker_loop(worker_task)
+        await notify.stop_worker_loop(email_task)
         if scheduler is not None:
             scheduler.shutdown(wait=False)
 

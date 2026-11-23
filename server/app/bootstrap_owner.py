@@ -40,6 +40,10 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="write the enrollment QR PNG here (only with --enroll-totp)",
     )
+    parser.add_argument(
+        "--email",
+        help="owner's recovery mailbox (used by the magic-link recovery, Story 2.7)",
+    )
     args = parser.parse_args(argv)
 
     password = args.password or getpass.getpass("Owner password: ")
@@ -56,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.name,
                 password,
                 enroll_totp=args.enroll_totp,
+                email=args.email,
             )
             account_name = account.account_name
     except staff.StaffError as exc:

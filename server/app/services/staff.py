@@ -13,6 +13,8 @@ per-account and independent of the endpoint's 5/min/IP slowapi limit.
 from __future__ import annotations
 
 import base64
+import hashlib
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -30,7 +32,7 @@ from starlette.responses import Response
 
 from app.config import Settings
 from app.models.staff import StaffAccount
-from app.services import change_log
+from app.services import change_log, notify
 
 MAX_FAILED_ATTEMPTS = 10
 LOCKOUT_MINUTES = 5
@@ -255,12 +257,144 @@ def reissue_totp(
     return qr_data_url(account.account_name, secret)
 
 
+def _hash_recovery_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def request_owner_recovery(
+    session: Session, account_name: str, *, settings: Settings
+) -> bool:
+    """Issue a single-use magic link if the name belongs to a recoverable owner.
+
+    Returns False for every other case (helper, inactive, no mailbox, unknown
+    name) so the endpoint answers one generic Arabic sentence — recovery must
+    never become an account-enumeration oracle. The link's hash and expiry live
+    on the account row; the emailed token is never stored in plain text.
+    """
+    account = session.scalar(
+        select(StaffAccount).where(
+            StaffAccount.account_name == normalize_account_name(account_name)
+        )
+    )
+    if (
+        account is None
+        or not account.is_active
+        or account.password_hash is None
+        or not account.email
+    ):
+        return False
+
+    token = secrets.token_urlsafe(32)
+    account.recovery_token_hash = _hash_recovery_token(token)
+    account.recovery_expires_at = _now() + timedelta(
+        seconds=max(60, settings.recovery_link_ttl_seconds)
+    )
+    session.flush()
+
+    link = f"{settings.public_origin.rstrip('/')}/admin/recover?token={token}"
+    minutes = max(1, settings.recovery_link_ttl_seconds // 60)
+    notify.queue_email(
+        session,
+        to=account.email,
+        subject="استعادة الدخول إلى إدارة دار الأفق",
+        text=(
+            "مرحبًا،\n\n"
+            "طُلب رابط لاستعادة الدخول إلى إدارة دار الأفق.\n"
+            f"افتح هذا الرابط خلال {minutes} دقيقة:\n\n"
+            f"{link}\n\n"
+            "الرابط يعمل مرة واحدة فقط. إن لم تطلب الاستعادة، تجاهل هذه الرسالة."
+        ),
+    )
+    return True
+
+
+def consume_owner_recovery(
+    session: Session, token: str, *, settings: Settings
+) -> StaffAccount:
+    """Redeem a magic link exactly once, restoring the owner's access."""
+    del settings  # expiry is stored on the row; kept for a symmetric signature
+    hashed = _hash_recovery_token(token.strip())
+    account = session.scalar(
+        select(StaffAccount).where(StaffAccount.recovery_token_hash == hashed)
+    )
+    if account is None or not account.is_active or account.password_hash is None:
+        raise StaffError(
+            "رابط الاستعادة غير صالح أو استُخدم من قبل. اطلب رابطًا جديدًا.",
+            code="recovery_invalid",
+        )
+    expires = account.recovery_expires_at
+    if expires is None or _aware(expires) <= _now():
+        account.recovery_token_hash = None
+        account.recovery_expires_at = None
+        session.flush()
+        raise StaffError(
+            "انتهت صلاحية رابط الاستعادة. اطلب رابطًا جديدًا من شاشة الدخول.",
+            code="recovery_expired",
+        )
+
+    account.recovery_token_hash = None
+    account.recovery_expires_at = None
+    account.failed_attempts = 0
+    account.locked_until = None
+    account.last_login_at = _now()
+    session.flush()
+    return account
+
+
+def reset_owner_password(
+    session: Session,
+    account_name: str,
+    password: str,
+    *,
+    disable_totp: bool = False,
+    actor_id: int | None = None,
+) -> StaffAccount:
+    """The documented SSH fallback: reset the owner account in one command."""
+    account = session.scalar(
+        select(StaffAccount).where(
+            StaffAccount.account_name == normalize_account_name(account_name)
+        )
+    )
+    if account is None:
+        raise StaffError(
+            "لا يوجد حساب بهذا الاسم. تحقّق من اسم حساب المالك.",
+            code="account_not_found",
+        )
+    if len(password) < 10:
+        raise StaffError(
+            "كلمة المرور يجب أن تكون عشرة أحرف على الأقل.",
+            code="password_too_short",
+        )
+
+    account.password_hash = _password_hasher.hash(password)
+    account.is_active = True
+    account.failed_attempts = 0
+    account.locked_until = None
+    account.recovery_token_hash = None
+    account.recovery_expires_at = None
+    if disable_totp:
+        account.totp_secret = None
+    session.flush()
+    change_log.append(
+        session,
+        "owner_credentials_updated",
+        actor_id=actor_id,
+        payload={
+            "account_id": account.id,
+            "account_name": account.account_name,
+            "totp_disabled": disable_totp,
+        },
+    )
+    return account
+
+
 def create_owner(
     session: Session,
     account_name: str,
     password: str,
     *,
     enroll_totp: bool = False,
+    email: str | None = None,
 ) -> tuple[StaffAccount, str | None, str | None]:
     """Bootstrap the owner once on a fresh deployment.
 
@@ -288,6 +422,7 @@ def create_owner(
         password_hash=_password_hasher.hash(password),
         can_manage_users=True,
         is_active=True,
+        email=email.strip() if email and email.strip() else None,
     )
     session.add(account)
     session.flush()
@@ -362,7 +497,7 @@ def authenticate(
         return LoginOutcome(
             None,
             "account_locked",
-            "الحساب مقفل مؤقتًا. انتظر خمس دقائق ثم حاول مجددًا.",
+            "الحساب مقفل مؤقتًا لمدة خمس دقائق. إن فقدت هاتفك، اطلب من المدير إعادة إصدار رمز الدخول.",
             423,
         )
 

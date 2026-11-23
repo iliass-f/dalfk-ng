@@ -152,7 +152,7 @@
   > AC: Given any account-management mutation, When committed, Then `change_log.actor` records the acting manager (FR-13's attribution on account actions)
   > AC: Given helper accounts created later (e.g., new back-office help), When they sign in, Then they hold identical working permissions minus the flag — the named roster scales exactly as FR-13 specifies
   > Spec: specs/planning-artifacts/epics.md#story-2-6
-- [ ] Story 2.7: Self-Serve Recovery — Magic Link & SSH Fallback
+- [x] Story 2.7: Self-Serve Recovery — Magic Link & SSH Fallback
   > As a **the owner (or a staff member who lost a phone)**
   > I want **every lockout recoverable without a developer — the owner via email or one command, staff via a manager's QR**
   > So that **access never depends on anyone outside the shop**.

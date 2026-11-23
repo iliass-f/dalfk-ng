@@ -64,6 +64,20 @@ class MediaKind(StrEnum):
     SUMMARY = "summary"
 
 
+class JobStatus(StrEnum):
+    """Lifecycle of a generic background job (Story 2.7's email queue).
+
+    The media pipeline keeps its own ``ingest_jobs`` table for its stricter
+    one-writer contract; ``jobs`` carries the notification leg (owner recovery
+    now, the R2 parrot email later) through one retry-safe queue.
+    """
+
+    PENDING = "pending"
+    PROCESSING = "processing"
+    DONE = "done"
+    FAILED = "failed"
+
+
 class IngestStatus(StrEnum):
     """Lifecycle of one ``ingest_jobs`` row.
 

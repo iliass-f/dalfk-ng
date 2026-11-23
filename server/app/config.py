@@ -59,12 +59,33 @@ class Settings(BaseSettings):
     login_rate_limit_enabled: bool = True
     login_rate_limit: str = "5/minute"
 
+    # Story 2.7 owner recovery. The magic link points at the admin SPA; the
+    # address is the account's own mailbox (set at bootstrap), not a global.
+    public_origin: str = "http://localhost:8443"
+    recovery_link_ttl_seconds: int = 15 * 60
+
+    # Outbound email through the shop's existing mailbox, via the jobs table
+    # (Story 2.7; Epic 5's parrot reuses this service). Empty host disables
+    # real delivery in local development and tests.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str = ""
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    email_worker_enabled: bool = True
+    email_poll_seconds: int = 15
+
     otel_enabled: bool = True
     sql_echo: bool = False
 
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
 
 
 @lru_cache

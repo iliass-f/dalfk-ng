@@ -9,6 +9,8 @@ lockout handled in the service.
 
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -27,9 +29,10 @@ def _login_key(request: Request) -> str:
     """Per-real-client-IP; a test setting can disable the throttle cleanly."""
     settings = request.app.state.settings
     if not settings.login_rate_limit_enabled:
-        # A fresh key per request means the account lockout can be exercised
-        # without the IP throttle interfering. Tests only.
-        return f"login-rate-limit-disabled-{id(request)}"
+        # A fresh, collision-proof key per request means the account lockout
+        # can be exercised without the IP throttle interfering. Tests only;
+        # ``id(request)`` is unsafe here because CPython reuses ids.
+        return f"login-rate-limit-disabled-{uuid.uuid4().hex}"
     return client_ip(
         dict(request.headers), request.client.host if request.client else None
     )
@@ -59,6 +62,14 @@ class LoginBody(BaseModel):
     code: str | None = Field(default=None, max_length=16)
     # Owner-only; helper accounts never have a password hash to compare.
     password: str | None = Field(default=None, max_length=200)
+
+
+class RecoveryRequestBody(BaseModel):
+    account_name: str = Field(min_length=1, max_length=80)
+
+
+class RecoveryConsumeBody(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
 
 
 def _account_payload(account: StaffAccount) -> dict[str, object]:
@@ -107,6 +118,49 @@ def session(request: Request) -> JSONResponse:
             raise HTTPException(status_code=401, detail="انتهت الجلسة. سجّل الدخول من جديد.")
         response = JSONResponse({"account": _account_payload(account)})
         # Sliding expiry: every authenticated check refreshes the cookie.
+        staff.set_session_cookie(response, account, settings)
+        return response
+
+
+@router.post("/recovery/request", status_code=202)
+@limiter.limit("3/minute")
+def request_recovery(request: Request, body: RecoveryRequestBody) -> JSONResponse:
+    """Email a single-use owner magic link, always with the same answer.
+
+    Helpers, unknown names and owners without a mailbox all receive the same
+    generic sentence: recovery never reveals which accounts exist, and helpers
+    recover through a manager-issued QR, not email.
+    """
+    settings = request.app.state.settings
+    with session_scope_for(settings) as session:
+        staff.request_owner_recovery(
+            session, body.account_name, settings=settings
+        )
+    return JSONResponse(
+        {
+            "detail": (
+                "إذا كان الحساب مالكًا وبريده مسجّلًا، فسيصل رابط استعادة "
+                "صالح لدقائق. تحقّق من بريد دار الأفق."
+            )
+        },
+        status_code=202,
+    )
+
+
+@router.post("/recovery/consume")
+def consume_recovery(request: Request, body: RecoveryConsumeBody) -> JSONResponse:
+    """Redeem the emailed link once and issue the normal signed session."""
+    settings = request.app.state.settings
+    with session_scope_for(settings) as session:
+        try:
+            account = staff.consume_owner_recovery(
+                session, body.token, settings=settings
+            )
+        except staff.StaffError as exc:
+            return JSONResponse(
+                {"detail": exc.message_ar, "code": exc.code}, status_code=400
+            )
+        response = JSONResponse({"account": _account_payload(account)})
         staff.set_session_cookie(response, account, settings)
         return response
 

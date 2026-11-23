@@ -25,6 +25,8 @@ EXPECTED_TABLES = {
     "ingest_jobs",
     # Story 2.1 accounts; the only authorization flag lives on the account.
     "staff_accounts",
+    # Story 2.7 notification queue (owner recovery email; R2 parrot reuses).
+    "jobs",
     # Story 1.9 search substrate; the `search_books_%` FTS shadow tables are
     # implementation detail and filtered below.
     "search_books",

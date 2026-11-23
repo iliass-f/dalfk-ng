@@ -4,6 +4,7 @@ from app.models.analytics import AnalyticsEvent
 from app.models.catalog import Author, Book, Category, Edition, book_authors
 from app.models.change_log import ChangeLog
 from app.models.ingest import IngestJob
+from app.models.jobs import Job
 from app.models.staff import StaffAccount
 
 __all__ = [
@@ -14,6 +15,7 @@ __all__ = [
     "ChangeLog",
     "Edition",
     "IngestJob",
+    "Job",
     "StaffAccount",
     "book_authors",
 ]
