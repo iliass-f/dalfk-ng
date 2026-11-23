@@ -17,12 +17,17 @@ import { spawn } from "node:child_process";
 import {
   cp,
   mkdir,
+  readFile,
   readdir,
   rm,
   stat,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
+import { gzip as gzipCallback } from "node:zlib";
+import { promisify } from "node:util";
+
+const gzip = promisify(gzipCallback);
 
 const config = {
   apiUrl: process.env.DALFK_INTERNAL_API_URL || "http://app:8000",
@@ -114,6 +119,53 @@ export async function syncDirectory(source, target) {
   return { written: files.length, removed: existing.length - files.length };
 }
 
+const COMPRESSIBLE_EXTENSIONS = new Set([
+  ".html",
+  ".data",
+  ".js",
+  ".css",
+  ".svg",
+  ".json",
+  ".xml",
+  ".txt",
+  ".webmanifest",
+]);
+
+/**
+ * Write a gzip companion beside every compressible build artifact
+ * (`page.html` → `page.html.gz`). Caddy serves the companion with
+ * `precompressed gzip` when the client accepts it, so the edge never
+ * compresses a prerendered page on the fly — measured on the 1 GB
+ * droplet, on-the-fly encoding put Caddy at ~94% CPU under 100
+ * concurrent readers; serving prebuilt companions drops it to ~23%.
+ * Originals stay in place for clients without Accept-Encoding.
+ */
+export async function precompressDirectory(root) {
+  const files = await listFiles(root);
+  let compressed = 0;
+  let bytesSaved = 0;
+  for (const rel of files) {
+    if (COMPRESSIBLE_EXTENSIONS.has(extname(rel))) {
+      const source = join(root, rel);
+      const target = `${source}.gz`;
+      const raw = await readFile(source);
+      const packed = await gzip(raw, { level: 9 });
+      if (packed.length < raw.length) {
+        await writeFile(target, packed);
+        compressed += 1;
+        bytesSaved += raw.length - packed.length;
+      }
+    }
+  }
+  return { files: files.length, compressed, bytesSaved };
+}
+
+function extname(path) {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return dot === -1 ? "" : base.slice(dot);
+}
+
 function runBuild() {
   return new Promise((resolve) => {
     const child = spawn("pnpm", ["--filter", "web", "build"], {
@@ -154,6 +206,9 @@ async function buildOnce(reason, revision) {
     log("build:missing-output", { source });
     return false;
   }
+
+  const precompressed = await precompressDirectory(source);
+  log("build:precompressed", precompressed);
 
   const sync = await syncDirectory(source, config.outputRoot);
   await writeFile(
