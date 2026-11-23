@@ -1,33 +1,266 @@
-"""Session-gated admin API (Story 2.2).
+"""Session-gated admin API (Stories 2.2–2.3).
 
-Every route here rides the signed-session dependency from Story 2.1, so an
+Every route here depends on the signed-session check from Story 2.1, so an
 expired or missing cookie answers 401 with an Arabic plain-language message.
 The admin SPA treats that as "go to the login route", never as a stack trace.
+
+Writes carry the acting account into ``change_log`` (Story 2.1's attribution
+spine) and are atomic: a rejected form save rolls the whole transaction back,
+so a book cannot be half-edited when its edition fails validation.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
 from app.db import session_scope_for
+from app.models.catalog import Author, Book, Category, Edition
+from app.models.staff import StaffAccount
 from app.routers.auth import current_staff
-from app.services import admin_catalog
+from app.services import admin_catalog, catalog
+from app.services.catalog import CatalogError
 
-router = APIRouter(
-    prefix="/admin",
-    tags=["admin"],
-    dependencies=[Depends(current_staff)],
-)
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+# FastAPI's Annotated form keeps the dependency out of a default value, which
+# is both the framework's modern style and lint-clean.
+CurrentStaff = Annotated[StaffAccount, Depends(current_staff)]
+
+
+class EditionUpdateBody(BaseModel):
+    edition_number: int
+    price_centimes: int
+    print_date: date | None = None
+    stock_state: str
+    isbn: str | None = None
+    page_count: int | None = None
+    width_mm: int | None = None
+    height_mm: int | None = None
+
+
+class BookUpdateBody(BaseModel):
+    title_ar: str
+    title_fr: str | None = None
+    description: str | None = None
+    category_id: int | None = None
+    author_ids: list[int] = []
+    attribution_kind: str
+    attribution_name: str | None = None
+    legal_role: str
+    edition: EditionUpdateBody | None = None
+
+
+def _catalog_error(exc: CatalogError) -> JSONResponse:
+    """The editor's error envelope: Arabic sentence plus the field it marks."""
+    return JSONResponse(
+        {
+            "detail": exc.message_ar,
+            "code": exc.code,
+            "fields": {exc.field: exc.message_ar} if exc.field else {},
+        },
+        status_code=400,
+    )
+
+
+def _missing_book() -> HTTPException:
+    return HTTPException(
+        status_code=404,
+        detail="الكتاب غير موجود. ربما حُذف؛ عُد إلى قائمة الكتب.",
+    )
+
+
+def _missing_edition() -> HTTPException:
+    return HTTPException(
+        status_code=404,
+        detail="الطبعة غير موجودة. ربما تغيّرت؛ أعد تحميل الصفحة.",
+    )
+
+
+def _load_book(session: Session, book_id: int) -> Book:
+    book = session.scalar(
+        select(Book)
+        .where(Book.id == book_id)
+        .options(selectinload(Book.authors), selectinload(Book.editions))
+    )
+    if book is None:
+        raise _missing_book()
+    return book
+
+
+def _latest_edition(book: Book) -> Edition | None:
+    for edition in book.editions:
+        if edition.is_current:
+            return edition
+    if not book.editions:
+        return None
+    return max(book.editions, key=lambda candidate: candidate.edition_number)
+
+
+def _resolve_relations(
+    session: Session, body: BookUpdateBody
+) -> tuple[Category | None, list[Author]]:
+    category: Category | None = None
+    if body.category_id is not None:
+        category = session.get(Category, body.category_id)
+        if category is None:
+            raise CatalogError(
+                "التصنيف المختار غير موجود. اختر تصنيفًا من القائمة.",
+                code="category_not_found",
+                field="category_id",
+            )
+
+    ids = list(dict.fromkeys(body.author_ids))
+    authors: list[Author] = []
+    if ids:
+        found = session.scalars(select(Author).where(Author.id.in_(ids))).all()
+        by_id = {author.id: author for author in found}
+        if any(author_id not in by_id for author_id in ids):
+            raise CatalogError(
+                "أحد المؤلفين المختارين لم يعد موجودًا. أعد اختيار المؤلفين.",
+                code="author_not_found",
+                field="author_ids",
+            )
+        authors = [by_id[author_id] for author_id in ids]
+    return category, authors
 
 
 @router.get("/books")
 def list_books(
     request: Request,
+    account: CurrentStaff,
     q: str | None = Query(default=None, max_length=admin_catalog.MAX_QUERY_LENGTH),
     page: int = Query(default=1, ge=1),
 ) -> JSONResponse:
     """The admin catalog list — drafts and neutral stock states included."""
     with session_scope_for(request.app.state.settings) as session:
         payload = admin_catalog.books_page(session, query=q, page=page)
+    return JSONResponse(payload)
+
+
+@router.get("/books/{book_id}")
+def get_book(
+    request: Request,
+    book_id: int,
+    account: CurrentStaff,
+) -> JSONResponse:
+    with session_scope_for(request.app.state.settings) as session:
+        payload = admin_catalog.book_detail(session, book_id)
+    if payload is None:
+        raise _missing_book()
+    return JSONResponse(payload)
+
+
+@router.get("/options")
+def get_options(
+    request: Request,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """Picker options for the editor (autocomplete over existing entities)."""
+    with session_scope_for(request.app.state.settings) as session:
+        return JSONResponse(admin_catalog.options(session))
+
+
+@router.put("/books/{book_id}")
+def update_book(
+    request: Request,
+    book_id: int,
+    body: BookUpdateBody,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """Save the work and its latest edition as one atomic form submission."""
+    with session_scope_for(request.app.state.settings) as session:
+        book = _load_book(session, book_id)
+        try:
+            category, authors = _resolve_relations(session, body)
+            catalog.update_book(
+                session,
+                book,
+                title_ar=body.title_ar,
+                title_fr=body.title_fr,
+                description=body.description,
+                category=category,
+                authors=authors,
+                attribution_kind=body.attribution_kind,
+                attribution_name=body.attribution_name,
+                legal_role=body.legal_role,
+                actor_id=account.id,
+            )
+            if body.edition is not None:
+                edition = _latest_edition(book)
+                if edition is None:
+                    raise CatalogError(
+                        "لا توجد طبعة لهذا الكتاب بعد. أنشئ طبعة قبل حفظ بيانات الطبع.",
+                        code="edition_missing",
+                        field="edition",
+                    )
+                catalog.update_edition(
+                    session,
+                    edition,
+                    edition_number=body.edition.edition_number,
+                    price_centimes=body.edition.price_centimes,
+                    print_date=body.edition.print_date,
+                    stock_state=body.edition.stock_state,
+                    isbn=body.edition.isbn,
+                    page_count=body.edition.page_count,
+                    width_mm=body.edition.width_mm,
+                    height_mm=body.edition.height_mm,
+                    actor_id=account.id,
+                )
+        except CatalogError as exc:
+            # Atomic form save: one bad field never half-writes the book.
+            session.rollback()
+            return _catalog_error(exc)
+
+        payload = admin_catalog.book_detail(session, book_id)
+    return JSONResponse(payload)
+
+
+@router.post("/editions/{edition_id}/publish")
+def publish(
+    request: Request,
+    edition_id: int,
+    account: CurrentStaff,
+) -> JSONResponse:
+    with session_scope_for(request.app.state.settings) as session:
+        edition = session.get(Edition, edition_id)
+        if edition is None:
+            raise _missing_edition()
+        try:
+            catalog.publish_edition(session, edition, actor_id=account.id)
+            # A book with no current edition would stay invisible in the
+            # catalog grid despite being published; the first published
+            # edition becomes the public truth. Successors are Story 2.4's job.
+            has_current = session.scalar(
+                select(Edition.id).where(
+                    Edition.book_id == edition.book_id, Edition.is_current.is_(True)
+                )
+            )
+            if has_current is None:
+                catalog.set_current_edition(session, edition, actor_id=account.id)
+        except CatalogError as exc:
+            session.rollback()
+            return _catalog_error(exc)
+        payload = admin_catalog.book_detail(session, edition.book_id)
+    return JSONResponse(payload)
+
+
+@router.post("/editions/{edition_id}/unpublish")
+def unpublish(
+    request: Request,
+    edition_id: int,
+    account: CurrentStaff,
+) -> JSONResponse:
+    with session_scope_for(request.app.state.settings) as session:
+        edition = session.get(Edition, edition_id)
+        if edition is None:
+            raise _missing_edition()
+        catalog.unpublish_edition(session, edition, actor_id=account.id)
+        payload = admin_catalog.book_detail(session, edition.book_id)
     return JSONResponse(payload)

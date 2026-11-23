@@ -17,8 +17,8 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models.catalog import Author, Book, Edition
-from app.models.enums import StockState
+from app.models.catalog import Author, Book, Category, Edition
+from app.models.enums import AttributionKind, LegalRole, StockState
 
 PER_PAGE = 25
 MAX_QUERY_LENGTH = 120
@@ -130,4 +130,83 @@ def books_page(
         "totalItems": total_items,
         "totalPages": total_pages,
         "query": (query or "").strip()[:MAX_QUERY_LENGTH],
+    }
+
+
+def _edition_detail(edition: Edition) -> dict[str, Any]:
+    return {
+        "id": edition.id,
+        "slug": edition.slug,
+        "editionNumber": edition.edition_number,
+        "printDate": edition.print_date.isoformat() if edition.print_date else None,
+        "priceCentimes": edition.price_centimes,
+        "stockState": StockState(edition.stock_state).value,
+        "isbn": edition.isbn,
+        "pageCount": edition.page_count,
+        "widthMm": edition.width_mm,
+        "heightMm": edition.height_mm,
+        "isPublished": bool(edition.is_published),
+        "isCurrent": bool(edition.is_current),
+    }
+
+
+def book_detail(session: Session, book_id: int) -> dict[str, Any] | None:
+    """One book in editor shape — the latest edition is the one staff edit."""
+    book = session.scalar(
+        select(Book)
+        .where(Book.id == book_id)
+        .options(
+            joinedload(Book.category),
+            selectinload(Book.authors),
+            selectinload(Book.editions),
+        )
+    )
+    if book is None:
+        return None
+
+    edition = _latest_edition(book)
+    return {
+        "id": book.id,
+        "titleAr": book.title_ar,
+        "titleFr": book.title_fr,
+        "description": book.description or "",
+        "categoryId": book.category_id,
+        "categoryName": book.category.name_ar if book.category is not None else None,
+        "authors": [
+            {"id": author.id, "nameAr": author.name_ar, "nameFr": author.name_fr}
+            for author in book.authors
+        ],
+        "attributionKind": AttributionKind(book.attribution_kind).value,
+        "attributionName": book.attribution_name,
+        "legalRole": LegalRole(book.legal_role).value,
+        "edition": _edition_detail(edition) if edition is not None else None,
+        "editionCount": len(book.editions),
+    }
+
+
+def options(session: Session) -> dict[str, Any]:
+    """Picker options for the editor — autocomplete-first, never a create dialog.
+
+    The shop's roster is small (tens of authors, twelve categories), so one
+    bounded read per editor load is cheaper and more predictable than a
+    per-keystroke round trip. New entities are a separate, deliberate flow
+    (Story 2.6/2.3's rule), not a side effect of picking an existing one.
+    """
+    authors = session.scalars(select(Author).order_by(Author.name_ar.asc())).all()
+    categories = session.scalars(
+        select(Category).order_by(Category.sort_order.asc(), Category.name_ar.asc())
+    ).all()
+    return {
+        "authors": [
+            {"id": author.id, "nameAr": author.name_ar, "nameFr": author.name_fr}
+            for author in authors
+        ],
+        "categories": [
+            {
+                "id": category.id,
+                "nameAr": category.name_ar,
+                "nameFr": category.name_fr,
+            }
+            for category in categories
+        ],
     }

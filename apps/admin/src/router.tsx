@@ -51,6 +51,20 @@ export const router = createBrowserRouter(
           HydrateFallback: BooksHydrateFallback,
         },
         {
+          path: "books/:bookId",
+          // The editor carries React Aria + react-hook-form; keep them out of
+          // the login/list first load on the counter tablet.
+          lazy: async () => {
+            const module = await import("./routes/book-editor");
+            return {
+              Component: module.default,
+              loader: module.bookEditorLoader,
+              ErrorBoundary: module.BookEditorRouteBoundary,
+              HydrateFallback: module.EditorHydrateFallback,
+            };
+          },
+        },
+        {
           path: "logout",
           loader: logout.loader,
           action: logout.action,

@@ -356,6 +356,38 @@ pnpm --filter admin build     # dist/ → mount with DALFK_ADMIN_ROOT=apps/admin
 - **No dashboard cosplay** — no charts, widgets, counters, or RBAC trees
   anywhere in the admin.
 
+## Book/Edition Editor (Story 2.3)
+
+`/admin/books/:id` edits the work and its latest edition in one atomic save.
+The route is lazy-loaded so React Aria + react-hook-form stay out of the
+login/list first load.
+
+- **Endpoints** — `GET /api/admin/books/{id}`, `GET /api/admin/options`
+  (authors + categories for autocomplete), `PUT /api/admin/books/{id}` (book +
+  edition in one transaction), `POST /api/admin/editions/{id}/publish` and
+  `/unpublish`. All ride `current_staff`; every write passes `actor_id`.
+- **Atomic form save** — `services/catalog.update_book` and `update_edition`
+  validate before assigning; the router rolls the session back on any
+  `CatalogError`, so a bad edition field never half-writes the book. Errors
+  return `{detail, code, fields: {snake_case: message}}`; the SPA maps those to
+  react-hook-form field paths and renders them beneath the control. A save
+  with no changes writes no log row.
+- **Field rules** — Arabic fields default `dir="rtl"`; French title, ISBN and
+  dates carry `dir="ltr"` on their own element. Attribution name is required
+  only for `distributed_for` / `co_published`. Pickers are autocomplete-first;
+  no create-entity dialog exists mid-selection.
+- **Stock + publish truth** — an edition cannot be published while its stock
+  is `unknown`, and a published edition cannot be set back to `unknown`
+  (FR-12's honesty). Publishing writes `edition_published` and, when the work
+  has no current edition, sets the newly published one current. Unpublishing
+  clears `is_current` so the draft disappears publicly, reversibly.
+- **Rebuild** — every catalog mutation writes `change_log`; the builder polls
+  `/api/internal/rebuild-state`, so publish/stock changes reach the public
+  pages through the same debounced rebuild (~1–3 min). The UI states this.
+- **UI copy** — `editorStrings` in `src/strings.ts`; pure form conversion
+  (`toFormValues`, `buildUpdatePayload`, `SERVER_FIELD_TO_FORM`) lives in
+  `src/lib/editor-form.ts` and is unit-tested without a DOM.
+
 
 
 ## Key Learnings

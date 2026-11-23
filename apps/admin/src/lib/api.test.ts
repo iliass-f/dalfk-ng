@@ -68,8 +68,29 @@ describe("apiFetch", () => {
     });
   });
 
-  it("answers a network failure in Arabic, not a browser exception", async () => {
+  it("carries the editor's per-field Arabic errors for setError", async () => {
     vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            detail: "أدخل عنوان الكتاب بالعربية.",
+            code: "title_required",
+            fields: { title_ar: "أدخل عنوان الكتاب بالعربية." },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    await expect(apiFetch("/api/admin/books/1")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 400,
+      fields: { title_ar: "أدخل عنوان الكتاب بالعربية." },
+    });
+  });
+
+  it("answers a network failure in Arabic, not a browser exception", async () => {    vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
         throw new TypeError("Failed to fetch");

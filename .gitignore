@@ -1,3 +1,5 @@
+.ralph/.claude_session_id
+.ralph/.quality_gate_results
 .ralph/logs/
 .ralph/.call_count
 .ralph/.circuit_breaker_*

@@ -111,7 +111,7 @@
   > AC: Given navigation, When a surface's epic has not shipped (ledger, stats), Then no dead links render — nav entries appear only as their stories land
   > AC: Given an API error, When one arrives, Then the envelope's Arabic plain-language message renders — never a raw code or stack trace
   > Spec: specs/planning-artifacts/epics.md#story-2-2
-- [ ] Story 2.3: Book/Edition Editor — RTL Forms, Stock States & Publish
+- [x] Story 2.3: Book/Edition Editor — RTL Forms, Stock States & Publish
   > As a **staff member**
   > I want **to edit a book in Arabic-first RTL forms with autocomplete-first pickers and honest stock states**
   > So that **catalog work takes minutes, not ceremony, and the public page never lies**.

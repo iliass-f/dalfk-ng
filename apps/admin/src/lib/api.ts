@@ -16,12 +16,20 @@ export class ApiError extends Error {
   readonly code: string;
   /** HTTP status, or 0 when the request never reached the server. */
   readonly status: number;
+  /** Server-marked form fields, ready for react-hook-form's setError. */
+  readonly fields: Record<string, string>;
 
-  constructor(messageAr: string, code: string, status: number) {
+  constructor(
+    messageAr: string,
+    code: string,
+    status: number,
+    fields: Record<string, string> = {},
+  ) {
     super(messageAr);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
+    this.fields = fields;
   }
 }
 
@@ -67,6 +75,22 @@ export function errorMessageFromPayload(payload: unknown): NormalizedError {
   return { messageAr: GENERIC_MESSAGE, code: "api_error" };
 }
 
+/** Pull per-field server messages out of the editor's error envelope. */
+export function fieldErrorsFromPayload(
+  payload: unknown,
+): Record<string, string> {
+  if (!isRecord(payload) || !isRecord(payload.fields)) {
+    return {};
+  }
+  const errors: Record<string, string> = {};
+  for (const [field, message] of Object.entries(payload.fields)) {
+    if (typeof message === "string" && message.trim() !== "") {
+      errors[field] = message;
+    }
+  }
+  return errors;
+}
+
 async function readBody(response: Response): Promise<unknown> {
   try {
     return await response.json();
@@ -99,10 +123,14 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
-    const { messageAr, code } = errorMessageFromPayload(
-      await readBody(response),
+    const payload = await readBody(response);
+    const { messageAr, code } = errorMessageFromPayload(payload);
+    throw new ApiError(
+      messageAr,
+      code,
+      response.status,
+      fieldErrorsFromPayload(payload),
     );
-    throw new ApiError(messageAr, code, response.status);
   }
 
   if (response.status === 204) {

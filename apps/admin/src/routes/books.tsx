@@ -9,51 +9,20 @@ import {
 import { cx } from "@dalfk/ui";
 
 import { ApiError, apiFetch } from "../lib/api";
+import type {
+  AdminBookRow,
+  AdminBooksPage,
+  StockStateKey,
+} from "../lib/admin-types";
 import { ErrorPanel } from "./root";
-import { adminStrings } from "../strings";
-
-export type StockStateKey =
-  | "available"
-  | "on_order"
-  | "out_of_print"
-  | "unknown";
-
-export interface AdminEditionSummary {
-  id: number;
-  slug: string;
-  editionNumber: number;
-  stockState: StockStateKey;
-  isPublished: boolean;
-  priceCentimes: number;
-  printYear: number | null;
-}
-
-export interface AdminBookRow {
-  id: number;
-  titleAr: string;
-  titleFr: string | null;
-  authorLine: string;
-  categoryName: string | null;
-  editionCount: number;
-  edition: AdminEditionSummary | null;
-  updatedAt: string | null;
-}
-
-export interface AdminBooksPage {
-  items: AdminBookRow[];
-  page: number;
-  perPage: number;
-  totalItems: number;
-  totalPages: number;
-  query: string;
-}
+import { adminStrings, editorStrings } from "../strings";
 
 /**
  * The one row geometry. The skeleton and the real row share it verbatim, so a
  * load can never shift the list: same min height, same grid, same gaps.
  */
 export const BOOK_ROW_CLASS =
-  "grid min-h-[88px] grid-cols-1 content-center gap-1 border-b border-frame px-3 py-3 md:grid-cols-[minmax(0,1fr)_9rem_10rem_9rem] md:items-center md:gap-4";
+  "grid min-h-[88px] grid-cols-1 content-center gap-1 border-b border-frame px-3 py-3 hover:bg-paper-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:grid-cols-[minmax(0,1fr)_9rem_10rem_9rem] md:items-center md:gap-4";
 
 const STOCK_LABELS: Record<StockStateKey, string> = {
   available: adminStrings.stockAvailable,
@@ -139,40 +108,48 @@ function PublicationBadge({ published }: { published: boolean }) {
 
 function BookRowView({ book }: { book: AdminBookRow }) {
   return (
-    <li className={BOOK_ROW_CLASS}>
-      <div className="min-w-0">
-        <p className="font-naskh text-h3 font-bold text-ink">{book.titleAr}</p>
-        {book.titleFr && (
-          <p
-            lang="fr"
-            dir="ltr"
-            className="mt-1 font-sans-latin text-meta text-ink-muted"
-          >
-            {book.titleFr}
+    <li>
+      <Link
+        to={`/books/${book.id}`}
+        aria-label={`${editorStrings.editBook}: ${book.titleAr}`}
+        className={BOOK_ROW_CLASS}
+      >
+        <div className="min-w-0">
+          <p className="font-naskh text-h3 font-bold text-ink">{book.titleAr}</p>
+          {book.titleFr && (
+            <p
+              lang="fr"
+              dir="ltr"
+              className="mt-1 font-sans-latin text-meta text-ink-muted"
+            >
+              {book.titleFr}
+            </p>
+          )}
+          <p className="mt-1 font-sans-ar text-meta text-ink-muted">
+            {book.authorLine || adminStrings.noAuthor}
           </p>
-        )}
-        <p className="mt-1 font-sans-ar text-meta text-ink-muted">
-          {book.authorLine || adminStrings.noAuthor}
+        </div>
+
+        <p className="font-sans-ar text-meta text-ink-muted">
+          <span className="font-semibold text-ink">
+            {adminStrings.category}:{" "}
+          </span>
+          {book.categoryName ?? adminStrings.noCategory}
         </p>
-      </div>
 
-      <p className="font-sans-ar text-meta text-ink-muted">
-        <span className="font-semibold text-ink">{adminStrings.category}: </span>
-        {book.categoryName ?? adminStrings.noCategory}
-      </p>
+        <p className="font-sans-ar text-meta text-ink">
+          {book.edition
+            ? `${adminStrings.edition} ${book.edition.editionNumber}${
+                book.edition.printYear ? ` · ${book.edition.printYear}` : ""
+              }`
+            : adminStrings.noEdition}
+        </p>
 
-      <p className="font-sans-ar text-meta text-ink">
-        {book.edition
-          ? `${adminStrings.edition} ${book.edition.editionNumber}${
-              book.edition.printYear ? ` · ${book.edition.printYear}` : ""
-            }`
-          : adminStrings.noEdition}
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {book.edition && <StockBadge state={book.edition.stockState} />}
-        <PublicationBadge published={book.edition?.isPublished ?? false} />
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {book.edition && <StockBadge state={book.edition.stockState} />}
+          <PublicationBadge published={book.edition?.isPublished ?? false} />
+        </div>
+      </Link>
     </li>
   );
 }

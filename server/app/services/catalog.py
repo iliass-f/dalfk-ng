@@ -29,12 +29,24 @@ _MEDIA_COLUMNS: dict[MediaKind, str] = {
 
 
 class CatalogError(Exception):
-    """A rejected catalog save, carrying the Arabic message shown to staff."""
+    """A rejected catalog save, carrying the Arabic message shown to staff.
 
-    def __init__(self, message_ar: str, *, code: str = "catalog_error") -> None:
+    ``field`` names the form control the message belongs beneath (Story 2.3's
+    UX rule: errors render at the field, not in a distant banner). It stays
+    optional because non-form callers (seed, media) have no field to mark.
+    """
+
+    def __init__(
+        self,
+        message_ar: str,
+        *,
+        code: str = "catalog_error",
+        field: str | None = None,
+    ) -> None:
         super().__init__(message_ar)
         self.message_ar = message_ar
         self.code = code
+        self.field = field
 
 
 def _require_persisted(record: Book | Edition | Author | Category) -> int:
@@ -46,22 +58,27 @@ def _require_persisted(record: Book | Edition | Author | Category) -> int:
     return record.id
 
 
-def _validate_price(price_centimes: int) -> int:
+def _validate_price(price_centimes: int, *, field: str | None = None) -> int:
     if isinstance(price_centimes, bool) or not isinstance(price_centimes, int):
         raise CatalogError(
             "السعر يجب أن يُخزَّن بالدرهم الكامل (سنتيم صحيح). أدخل رقمًا صحيحًا.",
             code="price_not_integer",
+            field=field,
         )
     if price_centimes < 0:
         raise CatalogError(
             "السعر لا يمكن أن يكون سالبًا. أدخل سعرًا صحيحًا.",
             code="price_negative",
+            field=field,
         )
     return price_centimes
 
 
 def _validate_attribution(
-    kind: AttributionKind, attribution_name: str | None
+    kind: AttributionKind,
+    attribution_name: str | None,
+    *,
+    field: str | None = None,
 ) -> None:
     if kind in (AttributionKind.DISTRIBUTED_FOR, AttributionKind.CO_PUBLISHED) and (
         not attribution_name or not attribution_name.strip()
@@ -69,6 +86,7 @@ def _validate_attribution(
         raise CatalogError(
             "النشر لحساب جهة أخرى يتطلب ذكر اسمها. أدخل اسم الجهة.",
             code="attribution_name_required",
+            field=field,
         )
 
 
@@ -218,6 +236,250 @@ def create_edition(
     return edition
 
 
+def update_book(
+    session: Session,
+    book: Book,
+    *,
+    title_ar: str,
+    title_fr: str | None = None,
+    description: str | None = None,
+    category: Category | None = None,
+    authors: Iterable[Author] = (),
+    attribution_kind: AttributionKind | str = AttributionKind.PUBLISHED_BY,
+    attribution_name: str | None = None,
+    legal_role: LegalRole | str = LegalRole.DOCTRINE,
+    actor_id: int | None = None,
+) -> Book:
+    """Edit the work's catalog fields in place (Story 2.3).
+
+    Validation runs before any assignment, so a rejected save leaves the
+    session exactly as it was — including no log row. Only fields that truly
+    changed are named in the flat ``book_updated`` payload.
+    """
+    book_id = _require_persisted(book)
+
+    title = title_ar.strip()
+    if not title:
+        raise CatalogError(
+            "أدخل عنوان الكتاب بالعربية.",
+            code="title_required",
+            field="title_ar",
+        )
+    if len(title) > 300:
+        raise CatalogError(
+            "عنوان الكتاب طويل جدًا. اختصره إلى 300 حرف أو أقل.",
+            code="title_too_long",
+            field="title_ar",
+        )
+
+    french = title_fr.strip() if title_fr and title_fr.strip() else None
+    if french is not None and len(french) > 300:
+        raise CatalogError(
+            "العنوان الفرنسي طويل جدًا. اختصره إلى 300 حرف أو أقل.",
+            code="title_fr_too_long",
+            field="title_fr",
+        )
+
+    try:
+        kind = AttributionKind(attribution_kind)
+    except ValueError as exc:
+        raise CatalogError(
+            "جهة النشر غير معروفة. اختر: صدر عن دار الأفق، نُشر لجهة، أو نشر مشترك.",
+            code="attribution_kind_invalid",
+            field="attribution_kind",
+        ) from exc
+    _validate_attribution(kind, attribution_name, field="attribution_name")
+    name = attribution_name.strip() if attribution_name else None
+    if name is not None and len(name) > 200:
+        raise CatalogError(
+            "اسم الجهة طويل جدًا. اختصره إلى 200 حرف أو أقل.",
+            code="attribution_name_too_long",
+            field="attribution_name",
+        )
+
+    try:
+        role = LegalRole(legal_role)
+    except ValueError as exc:
+        raise CatalogError(
+            "الدور القانوني غير معروف. اختر: القانون، شرح، أو مؤلف فقهي.",
+            code="legal_role_invalid",
+            field="legal_role",
+        ) from exc
+
+    body = description.strip() if description and description.strip() else None
+    author_list = list(authors)
+    author_ids = [author.id for author in author_list]
+
+    changed: list[str] = []
+    if book.title_ar != title:
+        book.title_ar = title
+        changed.append("title_ar")
+    if book.title_fr != french:
+        book.title_fr = french
+        changed.append("title_fr")
+    if book.description != body:
+        book.description = body
+        changed.append("description")
+    if book.category_id != (category.id if category else None):
+        book.category_id = category.id if category else None
+        changed.append("category_id")
+    if [author.id for author in book.authors] != author_ids:
+        book.authors = author_list
+        changed.append("author_ids")
+    if AttributionKind(book.attribution_kind) != kind:
+        book.attribution_kind = kind
+        changed.append("attribution_kind")
+    if book.attribution_name != name:
+        book.attribution_name = name
+        changed.append("attribution_name")
+    if LegalRole(book.legal_role) != role:
+        book.legal_role = role
+        changed.append("legal_role")
+
+    if not changed:
+        return book
+
+    session.flush()
+    change_log.append(
+        session,
+        "book_updated",
+        actor_id=actor_id,
+        book_id=book_id,
+        payload={"fields": ",".join(changed)},
+    )
+    return book
+
+
+def update_edition(
+    session: Session,
+    edition: Edition,
+    *,
+    edition_number: int,
+    price_centimes: int,
+    print_date: date | None = None,
+    stock_state: StockState | str = StockState.UNKNOWN,
+    isbn: str | None = None,
+    page_count: int | None = None,
+    width_mm: int | None = None,
+    height_mm: int | None = None,
+    actor_id: int | None = None,
+) -> Edition:
+    """Edit one printing's facts (Story 2.3), logging only what changed.
+
+    Stock goes through :func:`set_stock_state` so the one honest transition
+    path (and its ``stock_changed`` row) is never bypassed by a form save.
+    """
+    edition_id = _require_persisted(edition)
+
+    if isinstance(edition_number, bool) or not isinstance(edition_number, int):
+        raise CatalogError(
+            "رقم الطبعة يجب أن يكون رقمًا صحيحًا.",
+            code="edition_number_invalid",
+            field="edition_number",
+        )
+    if edition_number < 1:
+        raise CatalogError(
+            "رقم الطبعة يجب أن يكون 1 أو أكثر. أدخل رقم الطبعة الصحيح.",
+            code="edition_number_invalid",
+            field="edition_number",
+        )
+
+    _validate_price(price_centimes, field="price_centimes")
+
+    if page_count is not None and (
+        isinstance(page_count, bool) or not isinstance(page_count, int) or page_count <= 0
+    ):
+        raise CatalogError(
+            "عدد الصفحات يجب أن يكون رقمًا أكبر من صفر.",
+            code="page_count_invalid",
+            field="page_count",
+        )
+    for label, value, field, code in (
+        ("العرض", width_mm, "width_mm", "width_invalid"),
+        ("الارتفاع", height_mm, "height_mm", "height_invalid"),
+    ):
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, int) or value <= 0
+        ):
+            raise CatalogError(
+                f"{label} يجب أن يكون رقمًا أكبر من صفر.",
+                code=code,
+                field=field,
+            )
+
+    clean_isbn = isbn.strip() if isbn and isbn.strip() else None
+    if clean_isbn is not None and len(clean_isbn) > 20:
+        raise CatalogError(
+            "رقم ISBN طويل جدًا. تحقّق من الرقم وأعد إدخاله.",
+            code="isbn_too_long",
+            field="isbn",
+        )
+
+    if print_date is not None and not isinstance(print_date, date):
+        raise CatalogError(
+            "تاريخ الطباعة غير صالح. اختر تاريخًا صحيحًا.",
+            code="print_date_invalid",
+            field="print_date",
+        )
+
+    try:
+        new_stock = StockState(stock_state)
+    except ValueError as exc:
+        raise CatalogError(
+            "حالة المخزون غير معروفة. اختر: متوفر، متوفر طلبًا، نفدت، أو غير محدّث.",
+            code="stock_state_invalid",
+            field="stock_state",
+        ) from exc
+
+    if edition.is_published and new_stock == StockState.UNKNOWN:
+        raise CatalogError(
+            "الطبعة منشورة للزوار، لذا يجب أن تكون حالتها: متوفر، متوفر طلبًا، أو نفدت.",
+            code="published_stock_unknown",
+            field="stock_state",
+        )
+
+    changed: list[str] = []
+    if edition.edition_number != edition_number:
+        edition.edition_number = edition_number
+        changed.append("edition_number")
+    if edition.price_centimes != price_centimes:
+        edition.price_centimes = price_centimes
+        changed.append("price_centimes")
+    if edition.print_date != print_date:
+        edition.print_date = print_date
+        changed.append("print_date")
+    if edition.isbn != clean_isbn:
+        edition.isbn = clean_isbn
+        changed.append("isbn")
+    if edition.page_count != page_count:
+        edition.page_count = page_count
+        changed.append("page_count")
+    if edition.width_mm != width_mm:
+        edition.width_mm = width_mm
+        changed.append("width_mm")
+    if edition.height_mm != height_mm:
+        edition.height_mm = height_mm
+        changed.append("height_mm")
+
+    # Runs before the other fields are flushed so an invalid stock rejection
+    # leaves no partial edition_updated row in the transaction.
+    set_stock_state(session, edition, new_stock, actor_id=actor_id)
+
+    if not changed:
+        return edition
+
+    session.flush()
+    change_log.append(
+        session,
+        "edition_updated",
+        actor_id=actor_id,
+        book_id=edition.book_id,
+        edition_id=edition_id,
+        payload={"fields": ",".join(changed)},
+    )
+    return edition
+
+
 def set_media_path(
     session: Session,
     edition: Edition,
@@ -270,6 +532,14 @@ def publish_edition(
     edition_id = _require_persisted(edition)
     if edition.is_published:
         return edition
+    # The neutral draft state is not an honest public claim (FR-12). Staff must
+    # confirm the stock before the edition can appear on the catalog.
+    if StockState(edition.stock_state) == StockState.UNKNOWN:
+        raise CatalogError(
+            "حدّد حالة المخزون قبل النشر: متوفر، متوفر طلبًا، أو نفدت.",
+            code="publish_stock_unknown",
+            field="stock_state",
+        )
 
     edition.is_published = True
     session.flush()
