@@ -391,6 +391,56 @@ no new API: the next page is the **existing prerendered `.data` payload**.
   and author listings; splitting "prerender paths" from "sitemap paths" is the
   follow-up that would enable filtered infinite scroll.
 
+## Observability & the Admin Stats Surface (Story 4.2)
+
+One self-hosted plane, no SaaS. The app exports OTLP to VictoriaMetrics and
+VictoriaLogs on the same VPS; Grafana reads both and alerts through ntfy + the
+shop's mailbox.
+
+- **Request log** — `app/observability.py`'s `RequestLogMiddleware` is pure
+  ASGI and always on (`DALFK_REQUEST_LOG_ENABLED`). Every HTTP request emits one
+  JSON line at `app.request` with `request_id`, `method`, `route`, `path`,
+  `status`, `severity`, `latency_ms`, and `error_stack` for exceptions. It
+  echoes `X-Request-ID` (validated, 8–64 `[A-Za-z0-9._-]`, generated otherwise)
+  and keeps `/api/health` at DEBUG so probes cannot flood the log store. A
+  logging filter tags every record with the active `request_id`.
+- **OTLP** — `configure_observability` builds a `MeterProvider` (periodic OTLP
+  HTTP reader) and a `LoggerProvider` (`LoggingHandler` on the root logger).
+  Settings: `DALFK_OTEL_METRICS_ENDPOINT`, `DALFK_OTEL_LOGS_ENDPOINT`,
+  `DALFK_OTEL_SERVICE_NAME`, `DALFK_OTEL_EXPORT_INTERVAL_SECONDS`. Empty
+  endpoints mean local-only; `deploy/compose.yaml` points them at
+  `http://victoriametrics:8428/opentelemetry` and
+  `http://victorialogs:9428/opentelemetry`. Export failures never block a
+  request.
+- **Metrics** — FastAPI instrumentation emits
+  `http_server_request_duration_seconds_{count,bucket}` with
+  `http_response_status_code`/`http_route`. Two observable gauges read the
+  shop's own table: `dalfk.ingest.jobs{status}` (zeroes included) and
+  `dalfk.ingest.oldest_pending_seconds`. A failed read logs a warning, never
+  breaks the app.
+- **Grafana** — `deploy/grafana/provisioning/` holds the datasources (UIDs
+  `victoriametrics` / `victorialogs`), the dashboard provider + `dalfk-health`
+  JSON (request rate, error rate, p95, ingest queue, severity-filtered logs),
+  and the alert rules (error rate >5%/5m, p95 >1s/10m, backup >36h, ingest
+  failures). The backup rule is `NoData = OK` until Story 4.3 emits
+  `dalfk_backup_last_success_timestamp_seconds`.
+- **Contact points** — `contact-points.yaml.j2` is rendered by the `stack` role
+  after `ntfy-provision.sh` issues the token: one `dalfk-alerts` contact point
+  with a webhook to `http://ntfy:80/orders` (Bearer token) and an email
+  receiver. Ansible then `--force-recreate`s Grafana. `ALERT_EMAIL` defaults to
+  `DALFK_SMTP_FROM`; Grafana's SMTP env comes from the shop's mailbox.
+- **Admin stats** — `GET /api/admin/stats` (session-gated) reads
+  `analytics_events` + `change_log` server-side and returns counts and last
+  occurrence per event, never payloads/paths. The SPA route `/admin/stats`
+  renders a calm Arabic-RTL table (no charts), maps known event names to Arabic
+  labels, and shows honest empty states. Events from later epics appear with no
+  schema change.
+- **Tests** — `server/tests/test_observability.py` (log fields, 5xx stack,
+  ID sanitization, OTLP endpoint wiring, ingest gauges),
+  `server/tests/test_admin_stats.py` (auth, empty/attribution state, counts,
+  no payload leak), `apps/admin/src/stats.test.tsx` (labels/empty state), and
+  the Grafana contract assertions in `test_production_deploy.py`.
+
 ## Production Platform & One-Command Deploy (Story 4.1)
 
 The droplet is provisioned, hardened and deployed by one owner command. Ansible

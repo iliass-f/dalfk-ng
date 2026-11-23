@@ -1074,7 +1074,7 @@ So that **the shop's server is mine to run, not a developer's to visit**.
 
 **Given** the DO API token the playbook consumes (guardrails, owner request 2026-11-23)
 **When** the playbook runs
-**Then** it acts create-only: the token contract is `droplet:create` + `droplet:read` + `ssh_key:read` — no delete/update scopes exist, so no existing droplet (including the legacy 9-year one) can ever be removed by automation; a droplet named `dalfk-ng` already existing aborts the run with a clear message instead of touching it; the created droplet is tagged `dalfk-ng` and only tagged resources are referenced; the token is revoked by the owner after cutover
+**Then** it acts create-only: the token contract is `droplet:create` + `droplet:read` + `ssh_key:read` + `firewall:read` (read-only, required by the community.digitalocean droplet module) — no delete/update scopes exist, so no existing droplet (including the legacy 9-year one) can ever be removed by automation; a droplet named `dalfk-ng` already existing aborts the run with a clear message instead of touching it; the created droplet is tagged `dalfk-ng` and only tagged resources are referenced; the token is revoked by the owner after cutover
 
 **Given** the ntfy service in the Compose stack
 **When** provisioned by the Ansible role

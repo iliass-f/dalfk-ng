@@ -1,6 +1,6 @@
 # Specs Index
 
-Generated: 2026-11-23T17:37:01.126Z
+Generated: 2026-11-23T18:35:45.349Z
 Total: 17 files (747 KB)
 
 ## Reading Order

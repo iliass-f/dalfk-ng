@@ -6,39 +6,301 @@
 > Goal: A visitor arriving from Google, a WhatsApp share, or a QR poster gets the complete answer on any book page — nine fields above the fold at 360×640 on weak 3G — and can browse the paginated catalog, follow one-tap edition links into the Edition Archive, look inside the watermarked summary, visit author pages, search grouped by legal structure, share links that unfurl cleanly, and browse the dated what's-new shelf. Story 1.1 is the mandated first implementation story. The epic carries the catalog schema + change-log substrate, the watermarking ingest pipeline, the design tokens + Phase 1–2 component kit, the event-triggered builder, and the blocking performance/a11y/no-JS gates. Developed against seed content; real catalog volume arrives with Epic 3.
 
 - [x] Story 1.1: Repository Initialization via the Starter Commands
+  > As a **developer on dalfk-ng**
+  > I want **the composite scaffold initialized exactly per the architecture's starter commands, with the workspace, tooling floors, and CI skeleton in place**
+  > So that **every subsequent story builds on the boring, documented foundation the Zero-Nephew future depends on**.
+  > AC: Given a fresh clone of the repository, When the architecture's initialization commands run (`pnpm create react-router@latest apps/web`; `pnpm create vite@latest apps/admin -- --template react-ts`; Tailwind v4 via `@tailwindcss/vite` into `packages/ui`; `uv init --python 3.13 server` with `fastapi[standard]`, `sqlalchemy>=2.1`, alembic, python-multipart, opentelemetry-instrumentation-fastapi, and dev pytest/httpx/ruff), Then the workspace matches the architecture's tree (`apps/web`, `apps/admin`, `packages/ui`, `server/`, `deploy/`) and both `pnpm install` and `uv sync` succeed
+  > AC: Given the public site app, When its build configuration is inspected, Then `react-router.config.ts` enables prerender with `ssr:false`, and Vite `build.target` is pinned to RRv7's documented browser floor (Chrome 71 / Safari 12.1 / iOS 12.2) — the Vite default is explicitly overridden, and admin builds inherit the same floor
+  > AC: Given the server package, When `uv run uvicorn` starts the app factory, Then it serves a health route, loads `pydantic-settings` configuration, and fails fast on missing required settings
+  > AC: Given `deploy/compose.dev.yaml`, When the local prod-like stack runs, Then app + Caddy + builder start together and serve a placeholder page over local TLS from the checked-in Caddyfile
+  > AC: Given a push to `main`, When CI runs, Then lint (ruff + oxlint/eslint) → typecheck (tsc + pyright) → unit tests → multi-stage Docker build (Node stage builds both frontends into a slim uv-based runtime) all execute and pass on the skeleton
+  > AC: Given `.env.example`, When read, Then every compose variable is documented with no secret committed, and the security-header set (HSTS, X-Content-Type-Options, Referrer-Policy, minimal Permissions-Policy, CSP, `X-Robots-Tag: noindex` on `/api` and `/admin`) is asserted by a CI test against the Caddyfile
+  > AC: Given the NFR-15 browser floor and the pinned Vite build target (which downlevels syntax only — it adds no API polyfills), When the app runtime's floor mechanism is decided, Then it is named on the record: plugin-legacy-class core-web polyfills for post-ES2018 APIs in the app bundle (the pdf.js leg already carries its own via the 2.16 legacy pin), or the deliberate "prerender-first, interactivity enhanced" stance if the reference-device pass shows the floor holding without them — a decision, not an accident; React 18 is the documented fallback if React 19's runtime floor proves higher
+  > Spec: specs/planning-artifacts/epics.md#story-1-1
 - [x] Story 1.2: Catalog Schema, Change-Log Substrate & Seed Fixtures
+  > As a **developer on dalfk-ng**
+  > I want **the catalog-domain schema (books, editions, authors M2M, categories) plus the append-only `change_log` and `analytics_events` tables, under the naming convention with the acyclic relation rule enforced at save**
+  > So that **every downstream capability — attribution, the what's-new shelf, Restock Radar, analytics — reads one substrate and nothing silently mutates**.
+  > AC: Given a fresh database, When `alembic upgrade head` runs, Then `books`, `editions`, `authors`, `book_authors` (M2M), `categories` + relations, `change_log`, and `analytics_events` exist under the architecture's convention (plural snake_case tables, snake_case columns, `<singular>_id` FKs, `ix_<table>_<column>` indexes, adjective booleans) — and no unrelated tables (orders/staff arrive with their own epics)
+  > AC: Given an edition's fixed retail price, When stored, Then it is integer centimes (7000 = 70.00 MAD); no float column exists anywhere near money
+  > AC: Given a superseding relation that would create a cycle (A supersedes B while B supersedes A), When the save is attempted through the catalog service, Then it is rejected with a plain-language error and no row is written — the relation graph is enforced acyclic (FR-3)
+  > AC: Given any catalog mutation through a service, When it commits, Then a `change_log` row exists with a past-tense event name (`edition_published`, `stock_changed`, …), `actor_id` (nullable until accounts exist; seed/automation writes as `system`), `occurred_at`, and a flat JSON payload — never embedded objects; a mutation without a log row is a test failure
+  > AC: Given the development environment, When the seed script runs, Then a representative catalog loads repeatably: ≥ 30 books across categories, mixed Arabic/French titles, edition chains with successor relations, and all three stock states represented — the fixture set downstream stories' tests build on
+  > Spec: specs/planning-artifacts/epics.md#story-1-2
 - [x] Story 1.3: Watermarking Media Ingest Pipeline & Monthly Audit
+  > As a **visitor**
+  > I want **every published scan watermarked at ingest — before storage, zero manual steps, no staff bypass**
+  > So that **the Filigrane Fortress holds from day one (DR-1) and the moat never leaks**.
+  > AC: Given an uploaded image (JPEG/PNG/WebP ≤ 15 MB), When ingested, Then magic-byte content validation passes, Pillow strips metadata, resizes to the UX breakpoints, applies the seal watermark, and stores WebP + JPEG variants hash-versioned under `/media/books/{book_id}/cover-front.{hash}.webp` (the hash is the cache-buster, never a query string)
+  > AC: Given an uploaded summary PDF (≤ 50 MB), When ingested, Then pikepdf parse-verification passes, the watermark is stamped on every page, the file is linearized, a Ghostscript downsampling pass brings served summaries toward the ≤ 5 MB median, and it is stored hash-versioned
+  > AC: Given a malicious, corrupted, or oversized upload, When content sniffing or limits fail, Then the job is rejected with the Arabic plain-language error envelope (cause + next step; never a code, stack trace, or «حدث خطأ») and nothing is stored (NFR-10)
+  > AC: Given an ingest job, When it runs, Then its status is visible in the `ingest_jobs` table (pending/processing/done/failed with retry), the runner process alone writes status while pool workers return results (one-writer discipline), and an interrupted job resumes or retries after restart without corrupting state
+  > AC: Given any successfully ingested asset, When inspected, Then a `change_log` audit row records the ingest and an automated per-ingest check verifies the watermark is present — 100% at ingest, not a sample (NFR-8)
+  > AC: Given the monthly audit job (`services/media/audit.py`), When its APScheduler trigger fires, Then a random 5% of published assets is checked for watermark presence and the result is logged for the admin status surface (Epics 2/4 consume it)
+  > AC: Given any code path that could store a published scan, When audited, Then no route bypasses the pipeline — it is the only writer of the media volume
+  > Spec: specs/planning-artifacts/epics.md#story-1-3
 - [x] Story 1.4: Design Tokens, RTL Root & the Phase 1 Component Kit
+  > As a **visitor**
+  > I want **the Dar Al Afak visual language — seal-sampled maroon tokens, scholarly Arabic type, RTL-native layout, and the eight contract components**
+  > So that **every page I open reads as a dignified official record and loads fast on my cracked Android**.
+  > AC: Given `packages/ui`, When the token layer is inspected, Then the brand scale (brand-50…900 from the sampled `#BE1348`), ink/paper neutrals (`frame` documented decorative-only), semantic tokens (`stock-available/on-order/out`, success/warning/danger, focus), the type scale (display → micro), and the 4px spacing base live in Tailwind v4 `@theme` CSS as the single source of truth — and no component hard-codes a hex (lint-enforced)
+  > AC: Given the root layout, When rendered, Then `<html lang="ar" dir="rtl">`, the skip-to-content link is the first focusable element, fonts are self-hosted subsets with `font-display: swap` and matched fallbacks, the decided preload set is named — Noto Naskh Arabic 700 (display title) + Noto Sans Arabic 600 (CTA/labels), with Naskh 400 and Sans 400 arriving via `swap` — and the measured compressed above-fold font payload is ≤ 45 KB; recorded fallback if measurement exceeds it: trim the preload set or explicitly re-baseline the sub-budget, with the ≤ 1 MB first-view gate (Story 1.11) always governing
+  > AC: Given each Phase 1 component — RecordBlock, StockChip, AttributionLine, PriceTag, Seal, EditionPassport, BookCard, ThumbBar, When rendered across its spec'd states and variants, Then anatomy and behavior match the UX spec (e.g., StockChip never renders color-only — always label + icon, and out-of-print always renders with its successor next step; ThumbBar is a `<nav aria-label>` with 56px targets, primary/secondary/tertiary hierarchy, and safe-area insets; EditionPassport renders all four states incl. `unlinked` — archive line without a broken anchor)
+  > AC: Given each component, When its source is inspected, Then a co-located `strings.ts` carries its Arabic strings — an inline Arabic literal fails the lint rule (NFR-18)
+  > AC: Given the component suite's CSS, When audited by the CI check, Then logical properties only — a physical-direction utility (`ml-`, `pr-`, `left-`) is a blocking failure
+  > AC: Given any token-dependent surface, When contrast is re-measured, Then the spec'd ratios hold: brand-500 on paper 6.22:1, ink 17.40:1, stock tokens ≥ 5.02:1, focus ring 2px `ink` with 2px offset — never the brand color alone
+  > Spec: specs/planning-artifacts/epics.md#story-1-4
 - [x] Story 1.5: Builder, Internal API & the Browsable Catalog
+  > As a **visitor**
+  > I want **catalog and category pages complete in the initial HTML — paginated, filterable by stock, indexable, fast**
+  > So that **I can browse the whole catalog on weak 3G and Google crawls everything**.
+  > AC: Given the builder container, When a catalog event lands (publish / unpublish / stock change / ingest complete), Then a debounced `react-router build` runs against the live DB through `/api/internal/*` (read-only, compose-network-only, never exposed by Caddy) and writes the static volume Caddy's `file_server` serves — the decided server of record for web-static and media; FastAPI stays API + admin only — one implementation of each query in Python, no TS-side SQL
+  > AC: Given catalog, category, and author listing pages, When rendered, Then each lists its books paginated ≤ 24/page as a BookCard grid — 2-up @360px, 3-up @640px (24px gutters), 4-up @1024px+ (12-column grid, 1200px content cap) — and the stock-state filter returns correct sets
+  > AC: Given any listing page, When loaded with JavaScript disabled, Then full content — cards, stock chips, prices, pagination links — is present in the initial HTML
+  > AC: Given rebuilt pages, When fetched, Then hashed assets carry immutable `Cache-Control`, HTML carries short-TTL/ETag, and a publish or stock event is reflected publicly within the rebuild window (~1–3 min at catalog size — FR-12's freshness contract)
+  > AC: Given the site root, When crawled, Then the XML sitemap lists canonical URLs, every public route carries a canonical link, and the legacy pink breadcrumb renders RTL-mirrored with the legacy path structure
+  > AC: Given an empty category, When visited, Then an honest empty state appears — a dated statement plus a browse CTA, never a blank area
+  > Spec: specs/planning-artifacts/epics.md#story-1-5
 - [x] Story 1.6: The Book Page — the FR-2 Contract & Edition Truth
+  > As a **visitor on a phone (Youssef on weak 3G / Maître Benkirane between meetings)**
+  > I want **the full answer — nine fields above the fold, edition truth one tap deep, and an honest order path**
+  > So that **I know what this book is, which edition is current, and how to get it — without scrolling or calling**.
+  > AC: Given a seeded book page at 360×640, When the fold-contract suite (`test_book_page_fold_contract_360x640`) runs a field-by-field check, Then all nine FR-2 fields — title, cover, author(s), edition number, print date, stock state, fixed retail price, publisher attribution, order path — sit above the fold, verified across the 50-title fixture set
+  > AC: Given the same page at every larger breakpoint (400px micro-grid → 1024px two-column with sticky action rail → 1280px content cap), When re-measured, Then the contract still holds — no breakpoint hides a fact the 360px view shows, and the DOM reading order is identical between mobile and desktop
+  > AC: Given a current edition's EditionPassport, When rendered, Then the seal badge «الطبعة الحالية» shows and no successor link appears
+  > AC: Given a superseded edition, When its page renders, Then the non-current badge «غير محدّثة», a working one-tap successor link, and the dated archive line («القانون كما كان عليه في [عام]») appear — it is never presented as current (FR-8)
+  > AC: Given a superseded edition whose successor relation is missing, When its page renders, Then the archive line renders without a link — never a broken anchor
+  > AC: Given the attribution field, When rendered, Then the AttributionLine distinguishes «صدر عن دار الأفق» from «نُشر لـ [X]» per the stored attribution kind
+  > AC: Given the ThumbBar in R1 (pre-cart), When used, Then the primary action presents the order path as a request — shop phone (`tel:`) and WhatsApp tap-to-chat — with plain "we confirm by phone/WhatsApp" framing (DR-4); no surface implies payment or instant fulfillment
+  > AC: Given a printed book page, When a staff member prints it, Then the print stylesheet renders the Edition Passport as a bordered monochrome record (seal black on white) with page chrome dropped
+  > Spec: specs/planning-artifacts/epics.md#story-1-6
 - [x] Story 1.7: Look Inside & the Inspectable Book
+  > As a **visitor**
+  > I want **to judge the physical book before deciding — flip the jacket, read the watermarked summary, and read the publisher's description properly typeset**
+  > So that **I never order a book I couldn't inspect**.
+  > AC: Given a book with a jacket pair, When the cover image is tapped, Then the JacketPairViewer opens full-screen (front / back / extra shots, swipe, pinch-zoom, counter «٢ / ٣»); Escape or close dismisses it and restores the exact scroll position and focus to the trigger; a failed image load keeps its fixed aspect ratio (no layout shift)
+  > AC: Given a book with a summary scan, When «انظر داخله» is tapped, Then the SummaryReader opens in-page — pdf.js 2.16.x legacy pin inside the sandboxed iframe (strict sandbox attributes + CSP), serving the already-watermarked PDF at page 1 — reachable in ≤ 2 taps from the book page, with a quieter second link at the end of the description
+  > AC: Given a book with no summary, When the page renders, Then the look-inside action is simply not rendered (no dead button); given a failing PDF, a plain-language error plus phone fallback appears
+  > AC: Given the DescriptionPanel, When the WYSIWYG description renders, Then it is sanitized server-side by nh3 against the allow-list (`p ul ol li strong em br a[href]`), scoped to `.book-description`, and the XSS-fixture suite (`test_description_sanitizer_xss_fixtures`) passes — `script`, `style`, event handlers, `iframe`, `object`, and inline `style` stripped (NFR-10)
+  > AC: Given the panel's typography, When read, Then it carries its own RTL type scale, a 60–70 character measure, correct-side list markers, and no mid-word-truncated French strings; absent description → no panel; plain text → a single styled paragraph
+  > AC: Given both full-screen overlays (JacketPairViewer and SummaryReader), When keyboard-tested, Then `role="dialog"`, `aria-modal`, focus trap, inert background, and focus/scroll restoration all pass — the WCAG 2.1 dialog pattern (the CartSheet in Story 5.4 will reuse this exact pattern)
+  > Spec: specs/planning-artifacts/epics.md#story-1-7
 - [x] Story 1.8: Author Pages & the Share/SEO Surfaces
+  > As a **law professor who shares links (and every visitor who forwards one)**
+  > I want **dignified author pages and links that unfurl beautifully in chat**
+  > So that **sharing becomes distribution and authors promote their own pages**.
+  > AC: Given an author with ≥ 1 book, When their page is visited, Then photo, bio, and all works with their editions are listed (BookCard grid with the same responsive discipline: 2-up / 3-up / 4-up) at a canonical shareable URL — every author in the catalog has a page (FR-5)
+  > AC: Given an author page, When loaded with JavaScript disabled, Then full content is present in the initial HTML
+  > AC: Given any book or author page, When its head is inspected, Then a unique Arabic title + meta description (server-derived plain-text excerpt — never raw WYSIWYG), `og:image` = the cover's JPEG variant (WhatsApp-safe), Twitter cards, and the Seal favicon render
+  > AC: Given a shared book link, When pasted into WhatsApp on the Android and iOS reference devices, Then the preview unfurls with cover + Arabic title + author on both platforms (FR-7 verified)
+  > AC: Given a book page, When its structured data is inspected, Then edition-aware schema (edition number, print date) is present for SERP snippets
+  > Spec: specs/planning-artifacts/epics.md#story-1-8
 - [x] Story 1.9: Legal-Structure Search
+  > As a **practitioner**
+  > I want **search results grouped the way the law is structured — the code, its commentaries, related doctrine**
+  > So that **I see the structure of the law, not a score**.
+  > AC: Given the FTS5 index, When built over the catalog, Then unicode61 tokenization + Arabic normalization (tashkeel stripped, alef forms folded) apply at both index and query time — «القانون» matches «القانونُ» and folded alef variants
+  > AC: Given an exact-match Arabic query for a code, When submitted through the header field (expanding full-width on tap on mobile; query in the URL, shareable and crawlable), Then `/api/search` returns results grouped by legal-structure facet with labeled sections + counts (the code, its commentaries, related doctrine) (FR-6)
+  > AC: Given the full migrated-scale catalog at 100 concurrent users, When the search path is load-tested, Then p95 ≤ 1 s (NFR-5 — measured result recorded as an Epic 4 launch-checklist item)
+  > AC: Given a query with no results, When the results page renders, Then the empty state echoes the query («لا نتائج لـ "…"»), offers 3 category links plus a browse CTA, and is announced via `role="status"`
+  > AC: Given the search rate limit, When 60 requests/min/IP is exceeded, Then excess requests are throttled gracefully, never a crash or a CAPTCHA
+  > Spec: specs/planning-artifacts/epics.md#story-1-9
 - [x] Story 1.10: The What's-New Shelf
+  > As a **returning bookshop owner (Haj Larbi)**
+  > I want **a dated what's-new listing of the latest editions and restocks — bounded, honest, always current**
+  > So that **I can plan a restock without an account or a phone call**.
+  > AC: Given `change_log` events (`edition_published` + `stock_changed` → available), When the shelf renders, Then entries are dated, newest first, bounded to the last 30 days, each showing the book's current honest stock state, each one tap from its book page
+  > AC: Given the home page, When visited, Then the shelf sits on it, prerendered and indexable like the rest of the catalog; given any catalog or category page, the shelf is reachable in one tap
+  > AC: Given a change older than 30 days, When the shelf renders, Then it is excluded — the window is honored (the R3 Restock Radar's full-history read is deliberately a different, later surface)
+  > AC: Given no changes within 30 days, When the shelf is visited, Then the honest empty state («لا إصدارات جديدة في الثلاثين يومًا الأخيرة») plus a browse CTA appears
+  > AC: Given desktop breakpoints, When the shelf renders at 640px / 1024px+, Then it follows the grid discipline (3-up / 4-up) within the home layout
+  > AC: Given a new edition publish or a stock return to available, When the debounced rebuild completes, Then the shelf reflects it in the same freshness window as the catalog
+  > Spec: specs/planning-artifacts/epics.md#story-1-10
 - [x] Story 1.11: Performance, Accessibility & No-JS Gate Hardening
+  > As a **visitor on a cracked 2016-era Android — including screen-reader users**
+  > I want **every public page fast, accessible, and complete without JavaScript — enforced as a blocking gate**
+  > So that **dignity holds on my device, whatever it is**.
+  > AC: Given a pull request touching public surfaces, When CI runs, Then the blocking gates pass or the merge is refused: Lighthouse mobile ≥ 90 (home, catalog, and the 10 most-visited book-page fixtures), LCP ≤ 2.5 s under simulated mobile throttling, and a ≤ 1 MB compressed first-view network capture on those pages (NFR-1/2/3 as mechanical law)
+  > AC: Given all public routes, When the axe-core Playwright suite runs, Then zero critical violations (NFR-14 automated gate)
+  > AC: Given the 100 most-visited seeded URLs, When the scripted no-JS crawl runs, Then complete HTML — title, cover, stock, edition fields — is present on every URL (NFR-16 launch evidence; the crawl is scheduled monthly from here)
+  > AC: Given the fold-contract suite, When run at 360×640 and at every larger breakpoint, Then the FR-2 field check passes at all sizes — the contract never regresses on the way up
+  > AC: Given the three reference devices (2016-era Android, modern Android, recent iPhone) on a throttled-3G profile, When the manual pass runs, Then pages are fully functional and the field check passes on-device — including an explicit hydration smoke check on the iOS 12 reference device: the app's interactivity (cart badge, overlay open, search field) comes alive after the prerendered paint — the checklist is recorded for release sign-off (NFR-15)
+  > AC: Given the Arabic screen-reader pass, When VoiceOver (iOS Safari) and TalkBack (Android Chrome) traverse home, book, and author pages, Then interactive elements announce outcome-named Arabic labels, the StockChip announces its full state («نفدت — طبعة 2024 متوفرة»), the Edition Passport reads as one coherent lineage string, and focus order follows the RTL reading order
+  > AC: Given reflow and forced-colors checks, When run at 320px width, 200% zoom, and Windows High Contrast, Then no horizontal scrolling and no meaning lost — labels and icons carry every state independently
+  > Spec: specs/planning-artifacts/epics.md#story-1-11
 - [x] Story 1.12: CSP & Hydration Repair
+  > > **Added 2026-11-23 — sprint change proposal** (owner-discovered blocker: Caddy's CSP blocked RR7's inline hydration scripts site-wide; see sprint-change-proposal-2026-11-23.md).
+  > HARD GATE: lands before any interactive public story (1.15/1.16), before Epic 5, and before the flip (Story 4.6).
+  > As a **visitor on any device**
+  > AC: Given the amended architecture decision (Transport & security headers, 2026-11-23), When the Caddy CSP is emitted in `deploy/compose.dev.yaml` and the production config templates, Then `script-src` carries `'unsafe-inline'` beside `'self'` with a dated justification comment, and every other directive is byte-identical to today's
+  > AC: Given the Story-1.1 CI security-header test, When it runs, Then it asserts the amended policy set — the assertion is updated, never deleted
+  > AC: Given the dev stack with real Caddy, When the headless probe (Playwright, the existing local pattern) loads `/search/?q=القانون`, Then book-result links render (> 0), the console records zero CSP violations, the mobile menu toggles, and the JacketPairViewer opens showing the back cover
+  > AC: Given any prerendered public page, When hydration completes, Then interactivity works (overlay open, search focus, menu)
+  > AC: Given the admin SPA served through Caddy under the amended policy, When the owner signs in and navigates, Then no new console errors appear
+  > Spec: specs/planning-artifacts/epics.md#story-1-12
 - [x] Story 1.13: Compose-Smoke E2E Through Real Caddy
+  > > **Added 2026-11-23 — sprint change proposal.** Closes the CI-blindness class (three strikes: Docker pair, 301 pattern, CSP — each passed CI while broken behind Caddy).
+  > As a **the team**
+  > I want **CI to test through the real Caddy stack**
+  > AC: Given `deploy/scripts/compose-smoke.sh`, When run, Then it boots the real Compose stack (Caddy + app + builder) against a seeded data volume and executes the Playwright hydration probe of Story 1.12 (search links > 0, zero CSP errors, jacket viewer, mobile menu), exiting non-zero with the console log attached on failure
+  > AC: Given CI, When the workflow runs, Then a blocking job executes compose-smoke against built images — a Caddy regression fails the build
+  > AC: Given the script header, When read, Then it names the three strike-class bugs it exists to catch (the validate-against-the-real-stack lesson made mechanical)
+  > AC: Given the runtime budget, When measured, Then the smoke completes in ≤ 5 minutes
+  > Spec: specs/planning-artifacts/epics.md#story-1-13
 - [x] Story 1.14: Author Photos & Bios
+  > > **Added 2026-11-23 — sprint change proposal** (Ledger ④; verified scope: 70/989 photos — all 70 files present in `legacy_backup/media/` — and 493/989 non-empty bios).
+  > As a **visitor and a sharing author**
+  > I want **author pages carrying the photos and bios the legacy site already had**
+  > AC: Given the importer, When it runs against the dump, Then `photo` and `description` map to the author's `photo_path` and `bio`; the 70 referenced photo files are verified to exist before ingest — a missing file is reported, never silent
+  > AC: Given author portraits are not covers, When they enter the media pipeline, Then they flow through the ONE pipeline's validation + resize stages as a distinct media kind without the seal watermark, with audit rows written (DR-1's one-pipeline invariant preserved; only the watermark stage is skipped by kind)
+  > AC: Given the run report, When reconciliation prints, Then 70/70 photos and 493/493 non-empty bios reconcile 1:1; empty legacy values stay empty in the data
+  > AC: Given legacy bios may carry legacy markup, When stored, Then they are nh3-sanitized against the description allow-list
+  > AC: Given an author page, When rendered, Then the photo shows at fixed aspect (lazy-loaded) and the bio in the description typography; the 919 photo-less authors keep the existing placeholder behavior
+  > AC: Given the NFR-8 audit, When it runs over the migrated set + 70 new assets, Then 0 missing / 0 unwatermarked-cover exceptions
+  > Spec: specs/planning-artifacts/epics.md#story-1-14
 - [x] Story 1.15: Infinite Scroll
+  > > **Added 2026-11-23 — sprint change proposal** (Ledger ⑤; depends on Story 1.12).
+  > As a **visitor browsing the catalog on a phone**
+  > I want **long listings to keep loading as I scroll**
+  > AC: Given a catalog/category/author listing, When the sentinel enters the viewport, Then the next page is fetched from the existing pagination data and appended as BookCards with an honest loading indicator, and the URL updates via `pushState`
+  > AC: Given JavaScript disabled, When any listing is crawled, Then pagination links remain complete in the initial HTML (NFR-16 unaffected — this is an enhancement, not a replacement)
+  > AC: Given appended results, When a screen reader listens, Then an `aria-live` region announces the addition politely; focus order and scroll restoration on Back remain correct
+  > AC: Given the performance gates, When compose-smoke + Lighthouse run, Then LCP/p95 budgets still pass
+  > Spec: specs/planning-artifacts/epics.md#story-1-15
 - [x] Story 1.16: Search Autocomplete
+  > > **Added 2026-11-23 — sprint change proposal** (Ledger ⑥; depends on Story 1.12).
+  > As a **practitioner who types a few letters and expects the book**
+  > I want **suggestions as I type**
+  > AC: Given `GET /api/suggest?q=…`, When queried, Then it returns top 5 books + 3 authors with the same Arabic normalization as search; p95 ≤ 100 ms measured
+  > AC: Given typing in the search box, When requests fire, Then they are debounced (~250 ms) and superseded requests are aborted via `AbortController` — no zombie UI updates
+  > AC: Given the suggestion popup, When used, Then it implements the RTL WCAG combobox pattern (`aria-expanded`, `aria-activedescendant`, arrow keys, Escape closes, focus returns to the input)
+  > AC: Given Enter or a tapped suggestion, When activated, Then navigation goes to `/search/?q=…` (book suggestion → book page); with JS disabled, Enter still submits the search form
+  > AC: Given the anti-abuse table, When tuned, Then `/api/suggest` gets its own 300/min/IP limit (60/min/IP is too tight for typing); `/api/search` keeps 60/min/IP
+  > Spec: specs/planning-artifacts/epics.md#story-1-16
 - [x] Story 1.17: The About Page — the Company's Own Trust Surface
+  > > **Added 2026-11-23 — owner request during the pre-Epic-4 accompaniment session.** > No FR in the PRD covers it (the gap that let it slip); the legacy `daralafak.com/about` > is a ranking, trust-bearing page the Story-3.1 301 map does **not** cover (that map is > book URLs only).
+  > Complementary, not duplicative, with FR-30 (Epic 6): the > Publish-With-Us inquiry path links to this page instead of re-explaining the company.
+  > As a **visitor who has never heard of دار الآفاق المغربية**
+  > AC: Given `GET /about` with JS disabled, When the page serves, Then it carries the legacy content ground-truthed against `daralafak.com/about` (Lesson E: the legacy page is the authority, never memory) — the company description (founded 1990), رؤيتنا, رسالتنا, خدماتنا, قيمنا — complete in the initial HTML, Arabic RTL, WCAG AA
+  > AC: Given the public chrome, When any public page renders, Then the main nav offers «عن الدار» one tap away and the footer links /about alongside the other surfaces
+  > AC: Given SEO preservation, When the builder runs, Then /about is prerendered and listed in the sitemap (canonical `/about`, own title + Arabic meta description) — the legacy URL survives the 4.6 cutover with no redirect needed
+  > AC: Given the legacy page's images (the books photo), When migrated, Then they flow through the media pipeline like every other asset (watermark invariant is for book assets; the brand photo keeps its pipeline provenance)
+  > AC: Given the standing gates, When CI runs, Then the page passes the same no-JS, a11y and performance-budget gates as every public route (it adds no JS; it ships no new fonts)
+  > Spec: specs/planning-artifacts/epics.md#story-1-17
 ### The Five-Minute Edition — Frictionless Admin & Named Staff Accounts
 > Goal: Chafika or Mohcine signs in as themselves with a 6-digit authenticator code and gets a new edition live in one sitting — clone the previous edition, shoot the jacket pair on the office phone, drop the summary scan into the Scanner Bridge, review the watermarked preview, publish — every change attributed, every form Arabic-first RTL, every stock state honest. The boss and the uncle manage helper accounts through a single `can_manage_users` flag; every lockout recovers self-serve with zero developer involvement. FR-13 is split into three stories: sign-in (2.1), account management (2.6), recovery (2.7).
 
 - [x] Story 2.1: Named Staff Accounts & TOTP-Only Sign-In
+  > As a **staff member (Chafika or Mohcine)**
+  > I want **to sign in to the admin as myself with just my account name and a 6-digit Google Authenticator code**
+  > So that **I never memorize or write down a password, and every change I make is attributed to me**.
+  > AC: Given the Alembic migration for this story, When it runs, Then `staff_accounts` exists (account name, TOTP secret, `is_active`, `can_manage_users`, and — for the owner only — an Argon2id password hash); no roles/permissions table exists anywhere in the schema
+  > AC: Given a new staff account, When it is created, Then pyotp issues a per-account TOTP secret and `qrcode` renders the enrollment QR for Google Authenticator; no staff password field is settable anywhere
+  > AC: Given the login form, When a staff member submits account name + current 6-digit code, Then pyotp verifies within the accepted window and a server-side-signed session cookie is issued (HttpOnly, `Secure`, `SameSite=Strict`, ~12 h sliding expiry); no staff password prompt exists on any route; no JWT is used anywhere
+  > AC: Given 10 consecutive failed attempts on one account, When the next attempt arrives, Then the account is locked for 5 minutes with a plain Arabic message, independent of the login rate limit (5/min/IP via slowapi)
+  > AC: Given the owner bootstrap script, When run once on a fresh deployment, Then the boss account exists with an Argon2id password + `can_manage_users`, optionally TOTP-enrolled; he signs in with password (+ code if enrolled)
+  > AC: Given any authenticated mutation through a service, When it commits, Then `change_log.actor` carries the acting account — verified by an automated test on a representative mutation; a mutation without an attributed row is a test failure (FR-13's attribution clause, wired from day one)
+  > Spec: specs/planning-artifacts/epics.md#story-2-1
 - [x] Story 2.2: Admin Framework & Arabic RTL Shell
+  > As a **staff member**
+  > I want **a calm Arabic-RTL admin home with the catalog list — big targets, stable geometry, no dashboard cosplay**
+  > So that **I can work the catalog on the counter tablet in my own language**.
+  > AC: Given the admin SPA (react-router declarative mode, served at `/admin/`), When an unauthenticated user opens a protected route, Then they are redirected to the login route; authenticated routes render the RTL shell
+  > AC: Given the books list, When it loads, Then server state flows through router loaders / explicit fetch hooks — never copied into Zustand (architecture law) — and skeleton loading states match final geometry exactly (no layout jump; a refresh never flashes loading over existing rows)
+  > AC: Given the shell, When inspected, Then admin landmarks and Arabic labels render RTL, interactive targets are ≥ 56px per the UX spec, and no charts, widgets, or RBAC trees exist anywhere (anti-pattern guard)
+  > AC: Given navigation, When a surface's epic has not shipped (ledger, stats), Then no dead links render — nav entries appear only as their stories land
+  > AC: Given an API error, When one arrives, Then the envelope's Arabic plain-language message renders — never a raw code or stack trace
+  > Spec: specs/planning-artifacts/epics.md#story-2-2
 - [x] Story 2.3: Book/Edition Editor — RTL Forms, Stock States & Publish
+  > As a **staff member**
+  > I want **to edit a book in Arabic-first RTL forms with autocomplete-first pickers and honest stock states**
+  > So that **catalog work takes minutes, not ceremony, and the public page never lies**.
+  > AC: Given the editor form (react-hook-form wrapping React Aria fields), When an Arabic field takes focus, Then it defaults RTL; French/Latin catalog fields carry `dir="ltr"` on their own element, never truncated mid-word
+  > AC: Given the author / category / relation pickers, When an existing entity is selected, Then no create-entity dialog opens — autocomplete-first (FR-11); creating a brand-new entity is a deliberate, separate affordance never required mid-selection
+  > AC: Given the stock control, When a state is set (available / out of stock / out of print), Then the public page reflects it on next load within the rebuild window, and an out-of-print page shows its successor link when one exists (FR-12)
+  > AC: Given the publish action, When a draft is published, Then the event writes `change_log` (actor + `edition_published`) and triggers the debounced rebuild; unpublish returns the book to draft, reversibly
+  > AC: Given any editor mutation, When committed, Then attribution and audit rows exist per the 2.1 spine
+  > AC: Given a failed save, When validation errors render, Then every field is preserved, errors appear beneath their fields in Arabic per the UX form rules, and submit is re-enabled (never stuck disabled)
+  > Spec: specs/planning-artifacts/epics.md#story-2-3
 - [x] Story 2.4: Clone-to-New-Edition
+  > As a **staff member (a new edition just arrived from the printer)**
+  > I want **to clone the previous edition into a new draft carrying everything that stays true**
+  > So that **a new edition is live in minutes — nothing orphaned, nothing wrongly inherited**.
+  > AC: Given a published book, When «نسخة جديدة» (clone) is invoked, Then a draft edition is created carrying authors, category, dimensions, and relation context for editing — zero orphan fields (FR-9)
+  > AC: Given the fresh clone, When inspected, Then its stock state is neutral («غير محدّث») — never the old edition's availability
+  > AC: Given publication of the clone, When it commits, Then the relation graph is recomputed: the new edition inherits the predecessor and the old edition is marked superseded — never the reverse — and the acyclic rule holds (Story 1.2's enforcement)
+  > AC: Given the old edition's public page, When the rebuild completes, Then it shows the non-current badge and the one-tap successor link (composing Story 1.6's behavior)
+  > AC: Given the clone flow, When run end-to-end with 2.5's capture and ingest, Then the combined path meets SC-3's < 5-minute bar, timed per NFR-12's protocol in Story 2.5
+  > Spec: specs/planning-artifacts/epics.md#story-2-4
 - [x] Story 2.5: Scanner Bridge Ingest UI & Jacket-Pair Capture
+  > As a **staff member**
+  > I want **to shoot the front and back covers on the office phone and drop the summary scan into the Scanner Bridge — with the watermark applied before my eyes**
+  > So that **ingest is one gesture, the moat is sealed with zero manual steps, and I can see the watermark before publishing**.
+  > AC: Given the admin open in the office phone's browser, When the jacket-pair capture is used, Then front and back covers shoot one screen each (point, confirm, done — like adding a photo to a chat) and upload through the Epic-1 ingest pipeline
+  > AC: Given the Scanner Bridge drop-zone, When a summary scan is dropped, Then the job enters `ingest_jobs`, progress shows «جارٍ المعالجة…», and completion shows the watermarked preview — the watermark is visible before publish (FR-10)
+  > AC: Given a rejected upload (oversize, wrong type, or corrupt), When it fails, Then the Arabic error states cause and next step («الملف أكبر من 15 ميغابايت. صوّره من جديد أو اختر ملفًا أصغر.»); the staff member's work is preserved and no stack trace appears (NFR-10)
+  > AC: Given the ingest jobs surface in the admin, When jobs run, Then status and retry state are visible per job, restart-safe per Story 1.3
+  > AC: Given the full new-edition journey (clone → capture → ingest → review → publish), When timed per NFR-12's protocol — each staff member, 3 editions, Then every trial completes in < 5 minutes with zero developer steps (SC-3; evidence recorded for R1 sign-off)
+  > Spec: specs/planning-artifacts/epics.md#story-2-5
 - [x] Story 2.6: Account Management via the Manager Flag
+  > As a **flagged manager (the boss or the uncle)**
+  > I want **to add helper accounts, deactivate them, and re-issue authenticator QRs when phones are lost**
+  > So that **delegation is explicit and every account action is on the record — with no permission machinery anywhere**.
+  > AC: Given an account holding `can_manage_users` (the boss and the uncle per FR-13), When the user-management screen opens, Then accounts can be created (name + enrollment QR rendered at creation) and deactivated
+  > AC: Given a non-flagged staff account, When the user-management route is attempted, Then it is unavailable — the flag is the only gate; an automated UI-absence test verifies no roles/permissions UI exists anywhere in the product
+  > AC: Given a staff member's lost phone, When a manager re-issues the enrollment QR for that account, Then the old secret is invalidated (the old 6-digit code no longer verifies) and the action is logged (`user_created` / `user_deactivated` / `totp_re_issued` with the acting manager as actor)
+  > AC: Given any account-management mutation, When committed, Then `change_log.actor` records the acting manager (FR-13's attribution on account actions)
+  > AC: Given helper accounts created later (e.g., new back-office help), When they sign in, Then they hold identical working permissions minus the flag — the named roster scales exactly as FR-13 specifies
+  > Spec: specs/planning-artifacts/epics.md#story-2-6
 - [x] Story 2.7: Self-Serve Recovery — Magic Link & SSH Fallback
+  > As a **the owner (or a staff member who lost a phone)**
+  > I want **every lockout recoverable without a developer — the owner via email or one command, staff via a manager's QR**
+  > So that **access never depends on anyone outside the shop**.
+  > AC: Given a locked-out owner, When he requests recovery from the login screen, Then a single-use, short-lived magic link is emailed and signing in through it restores access — no developer involved
+  > AC: Given the SSH fallback, When the documented one-command script in `deploy/scripts/` is run on the server per the bilingual runbook, Then the owner's credential is reset — script and documentation live in the repo (the PRD's documented one-command fallback)
+  > AC: Given SMTP configuration, When set via pydantic-settings (`.env`), Then the email service sends through the shop's existing mailbox with retry via the jobs table — the same service Epic 5's parrot email leg reuses, built once here
+  > AC: Given a locked-out staff member (attempt lock or lost phone), When the lockout message displays, Then it states the self-serve path in Arabic: ask a manager to re-issue the QR (Story 2.6) — no email dependency, no developer vocabulary
+  > AC: Given all recovery paths, When exercised in acceptance tests, Then each completes owner-run: magic link, SSH script, and manager QR re-issue — SC-4's zero-developer bar holds
+  > Spec: specs/planning-artifacts/epics.md#story-2-7
 ### The Seamless Inheritance — Legacy Migration & SEO Preservation
 > Goal: The owner moves the legacy Django catalog into the new system without losing a record, a media asset, or a Google ranking: the import remaps books-as-unique-editions with 100% record-count reconciliation and a dry-run report that lists every skipped row; every cover and summary migrates through the watermarking ingest pipeline; a validated single-hop 301 map covers every legacy book URL; and the cutover runbook is scripted, checklisted, and rehearsed end-to-end before the live execution in Epic 4.
 
 - [x] Story 3.1: Legacy Data Import Pipeline
+  > As a **the owner (J-9, migration cutover)**
+  > I want **the legacy SQL dump remapped into the new books-as-editions schema with a dry-run report that hides nothing**
+  > So that **I can prove nothing was lost before anything goes live**.
+  > AC: Given the legacy Django 2.0 SQL dump, When the import pipeline runs in dry-run mode, Then it remaps books as unique editions, authors (M2M), categories, dimensions, and stock states into the Story-1.2 schema without writing production tables, and the run is one-shot and re-runnable (FR-14)
+  > AC: Given the dry-run report, When a row cannot be remapped, Then it appears in the report with a reason — nothing is silently dropped; an empty skip-list is an explicit, visible result
+  > AC: Given the import's reconciliation step, When it completes, Then record counts reconcile 100% for active books, authors, and categories between the legacy dump and the new database (SC-6's evidence), and a field-level spot check passes on 50 sampled books (title, author relations, category, stock state, price)
+  > AC: Given mixed Arabic/French legacy titles and free-text attribution, When remapped, Then titles survive intact (no mid-word truncation) and attribution kinds are normalized into the `published-by` / `distributed-for` / `co-published` model from Story 1.4
+  > Spec: specs/planning-artifacts/epics.md#story-3-1
 - [x] Story 3.2: Legacy Media Migration
+  > As a **the owner**
+  > I want **every legacy cover and summary to migrate as a watermarked, hash-versioned asset — through the same pipeline staff uploads use**
+  > So that **the moat is protected from the first migrated byte and no asset silently disappears**.
+  > AC: Given the imported book records, When media migration runs, Then front cover, back cover, and summary PDF per book flow through the Epic-1 ingest pipeline (validate → Pillow → pikepdf watermark → Ghostscript downsample → hash-versioned store) — the same path as Scanner Bridge uploads, no parallel route (FR-15, DR-1)
+  > AC: Given a book whose source media is missing, When the migration reaches it, Then the asset is reported in the dry-run report — never silently dropped — and the book page renders with a fixed-aspect placeholder cover (no layout hole)
+  > AC: Given the migrated library, When the NFR-8 checks run, Then 100% of migrated summary scans carry the watermark (per-ingest check + the Story-1.3 audit job over the full set once), and served summaries meet the ≤ 5 MB median
+  > AC: Given the reconciliation, When it completes, Then every migrated book has all source-present assets as jacket pairs + summaries, and the media count reconciles against the legacy media table (SC-5/SC-6 evidence)
+  > Spec: specs/planning-artifacts/epics.md#story-3-2
 - [x] Story 3.3: 301 Redirect Map & Canonical Validation
+  > As a **a returning visitor from a years-old Google link**
+  > I want **every legacy book URL to land me on the right new page in a single hop**
+  > So that **the link still works and the rankings it carries survive**.
+  > AC: Given the imported catalog and the legacy URL list, When `redirects_map.py` generates the map, Then every legacy book URL maps to exactly one canonical new URL (`/books/{slug}`) — single hop by construction
+  > AC: Given the redirect engine, When a legacy URL is requested, Then it returns a single-hop 301 to the new URL; the map is served by the app/Caddy configuration checked into `deploy/`
+  > AC: Given the full legacy URL list, When the validation crawl runs, Then 0 × 404, 0 × 410, and 0 redirect chains — every legacy URL resolves in one hop (FR-16's acceptance)
+  > AC: Given the new pages, When canonicals are inspected, Then each book and author page carries exactly one canonical URL, with the sitemap and structured data agreeing with it (composing Story 1.5/1.8 surfaces)
+  > Spec: specs/planning-artifacts/epics.md#story-3-3
 - [x] Story 3.4: Cutover Runbook — Scripted & Rehearsed
+  > As a **the owner (the night of the flip)**
+  > I want **the cutover as a checklisted, re-runnable script — rehearsed against a copy of the dump before the real flip**
+  > So that **launch night is a procedure, not an adventure**.
+  > AC: Given `deploy/scripts/cutover.sh` and its checklist, When read, Then the runbook covers the architecture's sequence: Search Console baseline capture (pre-flip, on the legacy site) → admin freeze → final legacy import → 301 map activation → DNS flip → post-cutover crawl validation — each step checklisted and individually re-runnable
+  > AC: Given a copy of the legacy dump in the dev environment, When the rehearsal runs, Then final import + 301 activation + post-cutover crawl all execute cleanly end-to-end (the flip itself is Epic 4's live story; its machinery is proven here)
+  > AC: Given a failed step mid-runbook, When it occurs, Then the runbook halts at the failed checklist item with its state visible — never continues silently, and the admin freeze releases cleanly
+  > AC: Given the rehearsal output, When R1 sign-off reviews it, Then the reconciliation counts (3.1), media report (3.2), and 301 crawl (3.3) are attached as launch evidence for the Epic 4 gate
+  > Spec: specs/planning-artifacts/epics.md#story-3-4
 ### The Zero-Nephew Launch — Production Platform & Owner-Run Operations
 > Goal: The shop goes live on a single droplet the owner controls without a developer: one-command deploy and restore, daily backups with a weekly automated restore test and admin-visible status, self-hosted dashboards plus a free external uptime probe, blocking performance gates proven under load — and the cutover executed per the rehearsed runbook with Google rankings preserved. No new FRs: this epic executes FR-14..16's live cutover and owns the operational NFRs (SC-4/NFR-13's home).
 
@@ -47,7 +309,7 @@
   > I want **a fresh VPS turned into the serving site by one documented command — and redeployment to stay one command forever**
   > So that **the shop's server is mine to run, not a developer's to visit**.
   > AC: Given a fresh 1 GB DigitalOcean droplet on a Debian 13 host (owner decision C, provisioned by the playbook from the DO API token), When the Ansible playbook runs (`provision → harden → docker → stack → seed-restore`), Then SSH is hardened, the firewall is up, and the full Compose stack serves the site: app + Caddy 2.11 + builder + VictoriaMetrics + VictoriaLogs + Grafana + ntfy, with SQLite, media, and telemetry as volumes
-  > AC: Given the DO API token the playbook consumes (guardrails, owner request 2026-11-23), When the playbook runs, Then it acts create-only: the token contract is `droplet:create` + `droplet:read` + `ssh_key:read` — no delete/update scopes exist, so no existing droplet (including the legacy 9-year one) can ever be removed by automation; a droplet named `dalfk-ng` already existing aborts the run with a clear message instead of touching it; the created droplet is tagged `dalfk-ng` and only tagged resources are referenced; the token is revoked by the owner after cutover
+  > AC: Given the DO API token the playbook consumes (guardrails, owner request 2026-11-23), When the playbook runs, Then it acts create-only: the token contract is `droplet:create` + `droplet:read` + `ssh_key:read` + `firewall:read` (read-only, required by the community.digitalocean droplet module) — no delete/update scopes exist, so no existing droplet (including the legacy 9-year one) can ever be removed by automation; a droplet named `dalfk-ng` already existing aborts the run with a clear message instead of touching it; the created droplet is tagged `dalfk-ng` and only tagged resources are referenced; the token is revoked by the owner after cutover
   > AC: Given the ntfy service in the Compose stack, When provisioned by the Ansible role, Then its auth configuration (user/token database backing the orders-topic ACL) is provisioned, and Caddy exposes the ntfy endpoints only as required for authenticated device subscribe/publish — Story 5.3's protected topic has its enforcement home here (DR-3's perimeter holds on the notification plane)
   > AC: Given the droplet's 1 GB memory envelope (owner decision C, 2026-11-23 — budget-first sizing on a Debian 13 host, with Story 4.5 as the measuring instrument and a pre-authorized 2 GB bump at the flip gate), When the Compose stack is inspected, Then per-service `mem_limit`s are set (the app's limit sized above the ingest spike), a ≥ 4 GB swap file is provisioned by the Ansible role and is load-bearing at this envelope, and the builder runs under a tightened Node heap cap (`--max-old-space-size`); the builder defers while ingest jobs are processing, and the documented fallback is the pre-authorized vertical bump to 2 GB at the Story-4.6 flip gate if measurement demands
   > AC: Given Caddy in front, When the site is served, Then Caddy's `file_server` is the server of record for web-static and media — the NFR-4 concurrency decision, consistent with Story 1.5 — with TLS issued and auto-renewed (NFR-9 by configuration), security headers + CSP set once at the proxy for all responses (CI-asserted since Story 1.1), media long-cache versioned URLs, HTML short-TTL/ETag, and `/api` + `/admin` carrying `X-Robots-Tag: noindex`; FastAPI serves the API and the admin SPA only
