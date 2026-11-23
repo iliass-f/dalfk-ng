@@ -2,7 +2,6 @@
 # issues and renews the public certificate through ACME (NFR-9 by config).
 # The site directives — headers/CSP, 301s, API fence, caching — are shared
 # byte-for-byte with dev via site.caddy, so the two edges cannot drift.
-
 {
 	admin off
 	email {$ACME_EMAIL}

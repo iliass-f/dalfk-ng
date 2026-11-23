@@ -127,11 +127,14 @@
     chdir: /srv/dalfk
   changed_when: true
 
-- name: Reload Caddy without downtime when its config changed
+- name: Restart Caddy when its config changed
   # The Caddyfile is a read-only bind mount: compose up -d never picks up
-  # content changes, so an edited edge config would silently stay stale.
+  # content changes. `caddy reload` is not an option — the global block
+  # deliberately disables the admin API (`admin off`), so the reload's
+  # POST to localhost:2019 is refused. A container restart (~1 s) is the
+  # honest mechanism for this edge.
   ansible.builtin.command:
-    cmd: docker compose -f {{ dalfk_compose_file }} exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+    cmd: docker compose -f {{ dalfk_compose_file }} restart caddy
     chdir: /srv/dalfk
   when: dalfk_stack_files.changed
   changed_when: true
