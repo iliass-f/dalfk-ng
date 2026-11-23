@@ -243,6 +243,40 @@ pnpm --filter web test
 
 
 
+## Search Autocomplete (Story 1.16)
+
+`GET /api/suggest?q=…` returns the top **5 books + 3 authors** for the typed
+text, using the same `normalize_arabic` folding as search (tashkeel/tatweel
+stripped, alef/ى/ة folded, punctuation flattened).
+
+- **Books** — the existing FTS5 index with a safe prefix query
+  (`title:<token>*` for every normalized token, ANDed). No FTS operator can
+  reach SQL; prefix matching is what makes «قانون الشغ» suggest «قانون الشغل».
+- **Authors** — a small in-process scan over the 989 author rows with the same
+  normalization; prefix matches rank before word-prefix before mid-name.
+  **No second index exists to drift.**
+- **Limits** — its own `SlidingWindowLimiter(limit=300)` on
+  `app.state.suggest_rate_limiter`; `/api/search` keeps 60. Exceeding the
+  window is a 429 with the Arabic «اقتراحات كثيرة…» and `Retry-After`.
+- **Measured** — seed-scale p95 2.65 ms over HTTP (200 requests, warm index);
+  the test asserts the 100 ms p95 budget.
+- **Combobox** — `apps/web/app/components/search-combobox.tsx` is shared by
+  the header `<details>` field and the search page form. It is a
+  `role="combobox"` input with `aria-expanded`, `aria-controls`,
+  `aria-autocomplete="list"`, `aria-activedescendant`, and a `role="listbox"`;
+  ArrowUp/Down move the active option, Enter opens it, Escape closes and the
+  input keeps focus. Options never take focus (`mousedown` prevented).
+- **Request discipline** — typing is debounced 250 ms; every query change
+  aborts the previous `AbortController`, and a late response is ignored. The
+  E2E suite delays a stale response and proves it cannot overwrite the list.
+- **Destinations** — a book option opens `/books/{slug}`, an author option
+  `/authors/{slug}`; Enter with no active option submits the surrounding GET
+  to `/search?q=…`, which still works with JavaScript disabled.
+- **Tests** — `server/tests/test_suggest.py` (shape, normalization, budget,
+  300/min window) and `apps/web/tests/e2e/search-suggest.spec.ts` (keyboard,
+  tap, Escape/focus, abort, debounce, header). 2026-11-23: 236 Playwright tests
+  pass; Lighthouse remains 100 / LCP ≤ 1.36 s; compose-smoke 19 s.
+
 ## The What's-New Shelf (Story 1.10)
 
 - **Server** — `listing.whats_new` reads `change_log` for `edition_published`

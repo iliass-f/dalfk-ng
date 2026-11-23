@@ -15,6 +15,15 @@ test.describe("no-JavaScript crawl", () => {
     expect(books.length).toBeLessThanOrEqual(100);
   });
 
+  test("the search form submits without JavaScript", async ({ page }) => {
+    await page.goto("/search", { waitUntil: "domcontentloaded" });
+    const input = page.locator("#search-page-q");
+    await expect(input).toHaveAttribute("name", "q");
+    await input.fill("القانون");
+    await input.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=/);
+  });
+
   test("the catalog keeps complete pagination without JavaScript", async ({
     page,
   }) => {

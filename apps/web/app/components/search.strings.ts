@@ -21,6 +21,13 @@ export const searchStrings = {
   noResults: (query: string) => `لا نتائج لـ «${query}»`,
   noResultsHint: "جرّب صياغة أخرى، أو ابدأ من إحدى هذه الفئات:",
   browse: "تصفّح كل الكتب",
+  // Story 1.16 — the type-ahead combobox.
+  suggestionsLabel: "اقتراحات البحث",
+  suggestLoading: "جارٍ البحث…",
+  suggestEmpty: "لا اقتراحات مطابقة.",
+  suggestError: "تعذّر جلب الاقتراحات الآن.",
+  suggestBookType: "كتاب",
+  suggestAuthorType: "مؤلف",
   suggestedLabel: "فئات مقترحة",
   groupLabels: {
     code: "النصوص القانونية",

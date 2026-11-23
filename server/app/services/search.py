@@ -22,7 +22,7 @@ from typing import Any
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models.catalog import Book, Edition
+from app.models.catalog import Author, Book, Edition
 from app.models.change_log import ChangeLog
 from app.models.enums import LegalRole, StockState
 from app.services import description as description_service
@@ -34,6 +34,8 @@ ROLE_ORDER: tuple[LegalRole, ...] = (
     LegalRole.DOCTRINE,
 )
 PER_ROLE_LIMIT = 24
+SUGGEST_BOOK_LIMIT = 5
+SUGGEST_AUTHOR_LIMIT = 3
 
 # Arabic tashkeel, Quranic marks and the tatweel elongation character.
 _DIACRITICS = re.compile(r"[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]")
@@ -199,6 +201,101 @@ def ensure_index(session: Session) -> None:
     _ensure_schema(session)
     if _indexed_revision(session) < _latest_revision(session):
         rebuild_index(session)
+
+
+def _suggest_fts_query(value: str) -> str | None:
+    """A safe FTS5 prefix query on the title column (Story 1.16).
+
+    Normalization has already removed punctuation and FTS operators. Every
+    token gets a trailing ``*``, so «قانون الشغ» matches «قانون الشغل» while
+    the typed text can never become an operator.
+    """
+    normalized = normalize_arabic(value)
+    tokens = [token for token in normalized.split() if token]
+    if not tokens:
+        return None
+    return " AND ".join(f"title:{token}*" for token in tokens)
+
+
+def suggest_catalog(
+    session: Session,
+    query: str,
+    *,
+    book_limit: int = SUGGEST_BOOK_LIMIT,
+    author_limit: int = SUGGEST_AUTHOR_LIMIT,
+) -> dict[str, Any]:
+    """Top books and authors for the header combobox (Story 1.16).
+
+    Books use the same FTS index and Arabic normalization as search; authors
+    are a small in-process scan (989 rows at full scale) normalized identically,
+    so no second index can drift. Prefix matches rank before word-prefix and
+    mid-name matches.
+    """
+    cleaned = query.strip()
+    empty = {"query": cleaned, "books": [], "authors": []}
+    match = _suggest_fts_query(cleaned)
+    if match is None:
+        return empty
+
+    ensure_index(session)
+    book_ids = [
+        int(book_id)
+        for (book_id,) in session.execute(
+            text(
+                """
+                SELECT book_id
+                FROM search_books
+                WHERE search_books MATCH :match
+                ORDER BY bm25(search_books, 0.0, 10.0, 8.0, 6.0, 1.0, 0.1)
+                LIMIT :limit
+                """
+            ),
+            {"match": match, "limit": book_limit},
+        ).all()
+    ]
+    cards = listing.book_cards_by_id(session, set(book_ids))
+    books = [
+        {
+            "slug": cards[book_id]["slug"],
+            "url": cards[book_id]["url"],
+            "titleAr": cards[book_id]["titleAr"],
+            "authorLine": cards[book_id]["authorLine"],
+            "coverUrl": cards[book_id]["coverUrl"],
+        }
+        for book_id in book_ids
+        if book_id in cards
+    ]
+
+    normalized = normalize_arabic(cleaned)
+    ranked: list[tuple[int, str, Author]] = []
+    if normalized:
+        for author in session.scalars(select(Author).order_by(Author.name_ar)):
+            haystack = normalize_arabic(
+                f"{author.name_ar} {author.name_fr or ''}"
+            )
+            if normalized not in haystack:
+                continue
+            words = haystack.split()
+            rank = (
+                0
+                if haystack.startswith(normalized)
+                else 1
+                if any(word.startswith(normalized) for word in words)
+                else 2
+            )
+            ranked.append((rank, author.name_ar, author))
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    authors = [
+        {
+            "slug": author.slug,
+            "url": f"/authors/{author.slug}",
+            "nameAr": author.name_ar,
+            "nameFr": author.name_fr,
+        }
+        for _rank, _name, author in ranked[:author_limit]
+    ]
+
+    return {"query": cleaned, "books": books, "authors": authors}
 
 
 def search_catalog(

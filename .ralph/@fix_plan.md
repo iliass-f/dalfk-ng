@@ -20,15 +20,7 @@
 - [x] Story 1.13: Compose-Smoke E2E Through Real Caddy
 - [x] Story 1.14: Author Photos & Bios
 - [x] Story 1.15: Infinite Scroll
-  > > **Added 2026-11-23 — sprint change proposal** (Ledger ⑤; depends on Story 1.12).
-  > As a **visitor browsing the catalog on a phone**
-  > I want **long listings to keep loading as I scroll**
-  > AC: Given a catalog/category/author listing, When the sentinel enters the viewport, Then the next page is fetched from the existing pagination data and appended as BookCards with an honest loading indicator, and the URL updates via `pushState`
-  > AC: Given JavaScript disabled, When any listing is crawled, Then pagination links remain complete in the initial HTML (NFR-16 unaffected — this is an enhancement, not a replacement)
-  > AC: Given appended results, When a screen reader listens, Then an `aria-live` region announces the addition politely; focus order and scroll restoration on Back remain correct
-  > AC: Given the performance gates, When compose-smoke + Lighthouse run, Then LCP/p95 budgets still pass
-  > Spec: specs/planning-artifacts/epics.md#story-1-15
-- [ ] Story 1.16: Search Autocomplete
+- [x] Story 1.16: Search Autocomplete
   > > **Added 2026-11-23 — sprint change proposal** (Ledger ⑥; depends on Story 1.12).
   > As a **practitioner who types a few letters and expects the book**
   > I want **suggestions as I type**

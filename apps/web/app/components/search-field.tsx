@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 
+import { SearchCombobox } from "./search-combobox";
 import { searchStrings } from "./search.strings";
 
 /**
@@ -54,15 +55,11 @@ export function SearchField() {
           {searchStrings.label}
         </label>
         <div className="flex items-stretch gap-2">
-          <input
-            ref={inputRef}
-            id={inputId}
-            name="q"
-            type="search"
-            dir="auto"
-            enterKeyHint="search"
+          <SearchCombobox
+            inputId={inputId}
+            inputRef={inputRef}
             placeholder={searchStrings.placeholder}
-            className="min-h-11 w-full min-w-0 border border-frame bg-paper px-3 font-sans-ar text-body text-ink placeholder:text-ink-faint"
+            inputClassName="min-h-11 w-full min-w-0 border border-frame bg-paper px-3 font-sans-ar text-body text-ink placeholder:text-ink-faint"
           />
           <button
             type="submit"

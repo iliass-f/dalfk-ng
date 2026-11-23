@@ -61,5 +61,10 @@ export default defineConfig({
       testMatch: /infinite-scroll\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
+    {
+      name: "suggest",
+      testMatch: /search-suggest\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+    },
   ],
 });

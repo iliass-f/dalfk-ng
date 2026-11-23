@@ -136,6 +136,28 @@ export interface AuthorDetailPayload extends AuthorPayload {
   ogImageUrl: string | null;
 }
 
+/** Story 1.16's type-ahead payload (books + authors, same normalization). */
+export interface SuggestBookPayload {
+  slug: string;
+  url: string;
+  titleAr: string;
+  authorLine: string;
+  coverUrl: string | null;
+}
+
+export interface SuggestAuthorPayload {
+  slug: string;
+  url: string;
+  nameAr: string;
+  nameFr: string | null;
+}
+
+export interface SuggestPayload {
+  query: string;
+  books: SuggestBookPayload[];
+  authors: SuggestAuthorPayload[];
+}
+
 export interface SitemapPayload {
   generatedAt: string;
   paths: string[];

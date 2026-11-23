@@ -21,7 +21,7 @@ from starlette.types import Scope
 from app import __version__
 from app.config import Settings, get_settings
 from app.db import session_scope_for
-from app.routers import admin, auth, health, internal, search
+from app.routers import admin, auth, health, internal, search, suggest
 from app.services import notify
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
@@ -103,6 +103,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # One window per app instance: tests can reset it without leaking counts
     # into another deployment of the same process.
     app.state.search_rate_limiter = SlidingWindowLimiter()
+    # Type-ahead needs a wider window than a committed search (Story 1.16).
+    app.state.suggest_rate_limiter = SlidingWindowLimiter(limit=suggest.SUGGEST_RATE_LIMIT)
     app.state.limiter = auth.limiter
     app.add_exception_handler(RateLimitExceeded, auth.rate_limit_handler)
 
@@ -112,6 +114,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router, prefix="/api")
     # Public exact-match search, grouped by legal role.
     app.include_router(search.router, prefix="/api")
+    # Public type-ahead suggestions (same normalization, wider rate window).
+    app.include_router(suggest.router, prefix="/api")
     # Session-gated admin reads (Story 2.2); the SPA is the only client.
     app.include_router(admin.router, prefix="/api")
     # Read-only window for the builder. Caddy blocks the prefix publicly; the

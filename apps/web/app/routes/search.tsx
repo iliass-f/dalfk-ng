@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { ReactNode } from "react";
 
 import { BookGrid } from "~/components/book-grid";
+import { SearchCombobox } from "~/components/search-combobox";
 import { searchStrings } from "~/components/search.strings";
 import { publicOrigin } from "~/lib/internal-api.server";
 import type {
@@ -228,15 +229,11 @@ function SearchShell({ q, children }: { q: string; children: ReactNode }) {
         <label htmlFor="search-page-q" className="sr-only">
           {searchStrings.label}
         </label>
-        <input
-          id="search-page-q"
-          name="q"
-          type="search"
-          dir="auto"
-          enterKeyHint="search"
-          defaultValue={q}
+        <SearchCombobox
+          inputId="search-page-q"
+          initialValue={q}
           placeholder={searchStrings.placeholder}
-          className="min-h-12 w-full min-w-0 border border-frame bg-paper px-3 font-sans-ar text-body text-ink placeholder:text-ink-faint"
+          inputClassName="min-h-12 w-full min-w-0 border border-frame bg-paper px-3 font-sans-ar text-body text-ink placeholder:text-ink-faint"
         />
         <button
           type="submit"
