@@ -62,7 +62,11 @@ jobs:
           mkdir -p data
           uv run --directory server alembic upgrade head
           uv run --directory server python -m app.seed
-          nohup uv run --directory server uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/dalfk-api.log 2>&1 &
+          # Launch from the venv binary, NOT `uv run`: the API lives for the
+          # rest of the job, and a `uv run` parent holds uv's cache lock,
+          # which makes the post-run `uv cache prune --ci` time out and fail
+          # the job (first run 2026-11-23: 300 s lock timeout, exit 2).
+          (cd server && nohup .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/dalfk-api.log 2>&1 &)
           for i in $(seq 1 30); do
             curl -sf http://127.0.0.1:8000/api/health && break
             sleep 1
