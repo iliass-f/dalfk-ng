@@ -174,7 +174,7 @@
   > AC: Given the import's reconciliation step, When it completes, Then record counts reconcile 100% for active books, authors, and categories between the legacy dump and the new database (SC-6's evidence), and a field-level spot check passes on 50 sampled books (title, author relations, category, stock state, price)
   > AC: Given mixed Arabic/French legacy titles and free-text attribution, When remapped, Then titles survive intact (no mid-word truncation) and attribution kinds are normalized into the `published-by` / `distributed-for` / `co-published` model from Story 1.4
   > Spec: specs/planning-artifacts/epics.md#story-3-1
-- [ ] Story 3.2: Legacy Media Migration
+- [x] Story 3.2: Legacy Media Migration
   > As a **the owner**
   > I want **every legacy cover and summary to migrate as a watermarked, hash-versioned asset — through the same pipeline staff uploads use**
   > So that **the moat is protected from the first migrated byte and no asset silently disappears**.

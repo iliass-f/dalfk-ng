@@ -710,3 +710,37 @@ uv run --directory server python -m migration.import_legacy \
   306 categories, 100% reconciliation, 50/50 spot checks.
 - Media stays Story 3.2 and canonical 301s Story 3.3; nothing in this pipeline
   copies media paths or fabricates URLs.
+
+## Legacy Media Migration (Story 3.2)
+
+`server/migration/import_media.py` walks the legacy dump's media fields
+(`front_image`, `back_image`, `summary`) and feeds every file through the same
+`services/media/jobs.ingest_media` path as the Scanner Bridge — validate →
+watermark → hash-versioned store — never a parallel copy.
+
+```bash
+# Requires Story 3.1's catalog import first (editions keyed legacy-<id>).
+uv run --directory server python -m migration.import_media \
+  --dump ../legacy_backup/daralafak_2026_11_22_21_35_27.sql \
+  --legacy-media ../legacy_backup/media --report /tmp/media-dry-run.json
+
+# Full migration; add --limit N for a rehearsal (partial runs report a gap).
+uv run --directory server python -m migration.import_media \
+  --dump ../legacy_backup/daralafak_2026_11_22_21_35_27.sql \
+  --legacy-media ../legacy_backup/media --apply
+```
+
+- **Dry run** (default) touches neither the DB nor the media volume. It reports
+  source-present counts, every missing/unsafe/non-PDF asset with a reason, and
+  planned per-kind totals. A full dry run of the real dump reports 2,100 front
+  covers, 2,100 back covers, 1,257 summaries (3 are JPEGs, reported).
+- **Apply** resolves each `legacy-<id>` edition, skips already-attached assets
+  (idempotent re-runs), and records Arabic pipeline failures as skipped assets —
+  never a stack trace. Missing catalog editions are reported by name.
+- **Evidence** — reconciliation is per kind (`source == migrated +
+  alreadyPresent + skipped`), `watermarksVerified` counts per-ingest checks, and
+  a 100 % `audit.run_audit` sweep runs after apply. The report also carries the
+  median stored summary size and fails the CLI when it exceeds 5 MB.
+- **Real assets sanity** — a real-dump rehearsal (3 assets) stored watermarked
+  files and passed the audit 3/3; the full-suite tests cover missing files,
+  non-PDF summaries, unsafe paths, idempotent re-runs, NFR-8 and reconciliation.

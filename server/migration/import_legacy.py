@@ -203,7 +203,7 @@ def _author_slug(legacy_id: int, name: str) -> str:
     return f"legacy-author-{legacy_id}" + (f"-{suffix}" if suffix else "")
 
 
-def _edition_slug(legacy_id: int, title: str) -> str:
+def edition_slug(legacy_id: int, title: str) -> str:
     suffix = _ascii_slug(title)
     return f"legacy-{legacy_id}" + (f"-{suffix}" if suffix else "")
 
@@ -408,7 +408,7 @@ def _build_plans(
                 page_count=page_count if page_count and page_count > 0 else None,
                 width_mm=_dimension_mm(_int(row, "x_dimension")),
                 height_mm=_dimension_mm(_int(row, "y_dimension")),
-                slug=_edition_slug(legacy_id, title),
+                slug=edition_slug(legacy_id, title),
             )
         )
 
