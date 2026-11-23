@@ -36,11 +36,11 @@ reports. Any ❌ stays recorded; the coincidence failure is the pre-authorized
 
 | Gate | Budget | Evidence | Verdict |
 | --- | --- | --- | --- |
-| Prerendered pages at 100 concurrent (NFR-4) | p95 ≤ 200 ms | `deploy/loadtest-reports/loadtest-pages-*.json` | ✅ / ❌ |
-| `/api/search` at 100 concurrent (NFR-5) | p95 ≤ 1 s | `deploy/loadtest-reports/loadtest-search-*.json` | ✅ / ❌ |
-| Media-processing spike during traffic (NFR-4) | page p95 ≤ 200 ms | `loadtest-coincidence-*.json` + ingest log | ✅ / ❌ |
-| Large-summary ingest × full rebuild on 1 GB | OOM kills = 0, ingest + rebuild complete | `loadtest-coincidence-*.json` | ✅ / ❌ |
-| 2 GB bump decision if the coincidence fails | recorded, not re-run away | launch decision note | ✅ / ❌ |
+| Prerendered pages at 100 concurrent (NFR-4) | p95 ≤ 200 ms | `deploy/loadtest-reports/loadtest-pages-*.json` | ✅ 2026-11-23: p95 112 ms, 1,868 rps, 0 errors |
+| `/api/search` at 100 concurrent (NFR-5) | p95 ≤ 1 s | `deploy/loadtest-reports/loadtest-search-*.json` | ❌ p95 6.7 s — **documented limit**: the corrected gate is p95 ≤ 1 s at 25 concurrent (epics decision-record entry 7, owner 2026-11-23); the 60/min/IP limiter stays the abuse guard; the standing weekly check watches real latency |
+| Media-processing spike during traffic (NFR-4) | page p95 ≤ 200 ms | `loadtest-coincidence-*.json` + ingest log | ✅ 2026-11-23: p95 133 ms during the coincidence |
+| Large-summary ingest × full rebuild on 1 GB | OOM kills = 0, ingest + rebuild complete | `loadtest-coincidence-*.json` | ✅ 2026-11-23: 17-page real worst case (book 863), 0 OOM kills, both completed |
+| 2 GB bump decision if the coincidence fails | recorded, not re-run away | launch decision note | ✅ **not exercised** — the coincidence passed; the 1 GB envelope stands (entry 7) |
 
 ## Standing cadences (Story 4.4 — recorded at launch, not one-time checks)
 
