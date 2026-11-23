@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -22,10 +22,15 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import session_scope_for
 from app.models.catalog import Author, Book, Category, Edition
+from app.models.enums import MediaKind
 from app.models.staff import StaffAccount
 from app.routers.auth import current_staff
 from app.services import admin_catalog, catalog
 from app.services.catalog import CatalogError
+from app.services.media import errors as media_errors
+from app.services.media import jobs as media_jobs
+from app.services.media import validation as media_validation
+from app.services.media.errors import MediaError
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -67,6 +72,28 @@ def _catalog_error(exc: CatalogError) -> JSONResponse:
         },
         status_code=400,
     )
+
+
+def _media_error(exc: MediaError) -> JSONResponse:
+    """The pipeline's Arabic cause + next step, verbatim (NFR-10).
+
+    Nothing about the file's internals, a stack trace, or a bare code leaks;
+    ``cause_ar`` / ``next_step_ar`` let the Scanner Bridge render two lines.
+    """
+    return JSONResponse(exc.envelope(), status_code=400)
+
+
+def _edition_media_payload(session: Session, edition: Edition) -> dict[str, object]:
+    """Current watermarked assets plus the edition's recent ingest jobs."""
+    return {
+        "editionId": edition.id,
+        "media": {
+            "coverFront": edition.cover_front_path,
+            "coverBack": edition.cover_back_path,
+            "summary": edition.summary_path,
+        },
+        "jobs": media_jobs.list_statuses(session, edition_id=edition.id, limit=20),
+    }
 
 
 def _missing_book() -> HTTPException:
@@ -281,3 +308,120 @@ def unpublish(
         catalog.unpublish_edition(session, edition, actor_id=account.id)
         payload = admin_catalog.book_detail(session, edition.book_id)
     return JSONResponse(payload)
+
+
+@router.get("/editions/{edition_id}/media")
+def get_edition_media(
+    request: Request,
+    edition_id: int,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """The Scanner Bridge's state: current assets + this edition's jobs."""
+    with session_scope_for(request.app.state.settings) as session:
+        edition = session.get(Edition, edition_id)
+        if edition is None:
+            raise _missing_edition()
+        return JSONResponse(_edition_media_payload(session, edition))
+
+
+@router.post("/editions/{edition_id}/media/{media_kind}", status_code=202)
+async def upload_edition_media(
+    request: Request,
+    edition_id: int,
+    media_kind: str,
+    file: Annotated[UploadFile, File()],
+    account: CurrentStaff,
+) -> JSONResponse:
+    """Accept one jacket image or the summary scan into ``ingest_jobs``.
+
+    The pipeline validates the bytes by content (never filename/MIME), stages
+    them outside the served volume, and the background runner watermarks them;
+    this route only enqueues. A rejected file stores nothing and answers with
+    the Arabic cause + next step.
+    """
+    try:
+        kind = MediaKind(media_kind)
+    except ValueError:
+        return JSONResponse(
+            {
+                "detail": "نوع الأصل غير معروف. اختر غلافًا أماميًا أو خلفيًا أو ملخّصًا.",
+                "code": "media_kind_invalid",
+            },
+            status_code=400,
+        )
+
+    # Read one byte past the limit: an oversized body is rejected without
+    # pulling the whole upload into memory (NFR-10's size gate).
+    limit = (
+        media_validation.MAX_PDF_BYTES
+        if kind is MediaKind.SUMMARY
+        else media_validation.MAX_IMAGE_BYTES
+    )
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        return _media_error(
+            media_errors.PDF_TOO_LARGE
+            if kind is MediaKind.SUMMARY
+            else media_errors.IMAGE_TOO_LARGE
+        )
+
+    with session_scope_for(request.app.state.settings) as session:
+        edition = session.get(Edition, edition_id)
+        if edition is None:
+            raise _missing_edition()
+        try:
+            job = media_jobs.submit_ingest_job(
+                session,
+                edition=edition,
+                media_kind=kind,
+                filename=file.filename or f"upload-{kind.value}",
+                data=data,
+                actor_id=account.id,
+                settings=request.app.state.settings,
+            )
+        except MediaError as exc:
+            return _media_error(exc)
+        except CatalogError as exc:
+            return _catalog_error(exc)
+        return JSONResponse(media_jobs.job_status(job), status_code=202)
+
+
+@router.get("/ingest/jobs")
+def list_ingest_jobs(
+    request: Request,
+    account: CurrentStaff,
+    edition_id: int | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> JSONResponse:
+    """Recent ingest jobs, newest first; optionally scoped to one edition."""
+    with session_scope_for(request.app.state.settings) as session:
+        return JSONResponse(
+            {
+                "items": media_jobs.list_statuses(
+                    session, edition_id=edition_id, limit=limit
+                )
+            }
+        )
+
+
+@router.post("/ingest/jobs/{job_id}/retry")
+def retry_ingest_job(
+    request: Request,
+    job_id: int,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """Return a failed job to the queue (the staged source is reused)."""
+    with session_scope_for(request.app.state.settings) as session:
+        try:
+            payload = media_jobs.retry_job_by_id(
+                session, job_id, actor_id=account.id
+            )
+        except MediaError as exc:
+            session.rollback()
+            return _media_error(exc)
+        if payload is None:
+            raise HTTPException(
+                status_code=404,
+                detail="مهمة المعالجة غير موجودة. أعد تحميل الصفحة.",
+            )
+        return JSONResponse(payload)

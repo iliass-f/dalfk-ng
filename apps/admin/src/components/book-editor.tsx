@@ -21,6 +21,7 @@ import {
 import { cx } from "@dalfk/ui";
 
 import { ApiError, apiFetch } from "../lib/api";
+import { MediaIngestPanel } from "./media-ingest-panel";
 import type {
   AdminBookDetail,
   AdminOptions,
@@ -938,6 +939,8 @@ export function BookEditor({ book, options }: BookEditorProps) {
           )}
         </div>
       </form>
+
+      {edition && <MediaIngestPanel key={edition.id} editionId={edition.id} />}
 
       {edition && (
         <section className="mt-8 border border-frame bg-paper-tint p-4 md:p-6">

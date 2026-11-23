@@ -20,6 +20,7 @@ pnpm --filter admin test
 | `src/routes/books.tsx` | catalog list: search, pagination, shared-geometry skeletons |
 | `src/routes/book-editor.tsx` | lazy-loaded editor route (book + latest edition) |
 | `src/components/book-editor.tsx` | Arabic-first RTL form (React Aria + react-hook-form) |
+| `src/components/media-ingest-panel.tsx` | Scanner Bridge: jacket capture, summary drop, job polling |
 | `src/lib/editor-form.ts` | pure form ⇄ API conversion, server-field mapping |
 | `src/lib/api.ts` | the one HTTP door; normalizes Arabic error envelopes |
 | `src/shell.tsx` | header/nav/main landmarks, 56px targets |

@@ -18,18 +18,24 @@ export class ApiError extends Error {
   readonly status: number;
   /** Server-marked form fields, ready for react-hook-form's setError. */
   readonly fields: Record<string, string>;
+  /** The media pipeline's two-line failure, when it sent one. */
+  readonly causeAr: string | null;
+  readonly nextStepAr: string | null;
 
   constructor(
     messageAr: string,
     code: string,
     status: number,
     fields: Record<string, string> = {},
+    details: { causeAr?: string | null; nextStepAr?: string | null } = {},
   ) {
     super(messageAr);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
     this.fields = fields;
+    this.causeAr = details.causeAr ?? null;
+    this.nextStepAr = details.nextStepAr ?? null;
   }
 }
 
@@ -91,6 +97,24 @@ export function fieldErrorsFromPayload(
   return errors;
 }
 
+/** The media pipeline's cause/next-step pair (rendered as two lines). */
+export function mediaErrorDetails(payload: unknown): {
+  causeAr: string | null;
+  nextStepAr: string | null;
+} {
+  if (!isRecord(payload) || !isRecord(payload.error)) {
+    return { causeAr: null, nextStepAr: null };
+  }
+  return {
+    causeAr:
+      typeof payload.error.cause_ar === "string" ? payload.error.cause_ar : null,
+    nextStepAr:
+      typeof payload.error.next_step_ar === "string"
+        ? payload.error.next_step_ar
+        : null,
+  };
+}
+
 async function readBody(response: Response): Promise<unknown> {
   try {
     return await response.json();
@@ -130,6 +154,7 @@ export async function apiFetch<T>(
       code,
       response.status,
       fieldErrorsFromPayload(payload),
+      mediaErrorDetails(payload),
     );
   }
 

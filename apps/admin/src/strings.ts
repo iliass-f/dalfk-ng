@@ -127,6 +127,53 @@ export const editorStrings = {
   backToList: "عودة إلى الكتب",
 } as const;
 
+/** Story 2.5 — the Scanner Bridge / jacket capture panel. */
+export const mediaStrings = {
+  section: "أصول الطبعة والماسح الضوئي",
+  intro:
+    "صوّر الغلافين بهاتف المكتب، وأسقط مسح الملخّص. تُطبَّق علامة الحماية قبل النشر.",
+  front: "الغلاف الأمامي",
+  back: "الغلاف الخلفي",
+  summary: "ملخّص الطبعة",
+  captureFront: "صوّر الغلاف الأمامي",
+  captureBack: "صوّر الغلاف الخلفي",
+  replaceFront: "أعد تصوير الغلاف الأمامي",
+  replaceBack: "أعد تصوير الغلاف الخلفي",
+  uploading: "جارٍ رفع الملف…",
+  queued: "وصل الملف وبدأت المعالجة.",
+  processing: "جارٍ المعالجة…",
+  done: "تمّت المعالجة",
+  failed: "تعذّرت المعالجة",
+  watermarkVerified: "علامة الحماية ظاهرة في الملف",
+  watermarkPending: "تُطبَّق علامة الحماية أثناء المعالجة…",
+  noImage: "لم تُرفع صورة بعد.",
+  dropTitle: "أسقط مسح الملخّص هنا",
+  dropHint:
+    "ملف PDF حتى 50 ميغابايت. لا يُعرض الملخّص لأي زائر قبل تطبيق علامة الحماية.",
+  choosePdf: "اختر ملف PDF",
+  replacePdf: "استبدل الملخّص",
+  previewSummary: "معاينة الملخّص المحمي",
+  openPreview: "افتح المعاينة في تبويب جديد",
+  noSummary: "لم يُرفع ملخّص بعد.",
+  jobsTitle: "مهام المعالجة",
+  emptyJobs: "لا مهام معالجة بعد.",
+  attempts: (attempts: number, max: number) =>
+    `المحاولة ${attempts} من ${max}`,
+  retry: "أعد المحاولة",
+  retrying: "جارٍ الإعادة…",
+  retryExhausted: "استُنفدت المحاولات. أعد رفع الملف من جديد.",
+  jobFront: "غلاف أمامي",
+  jobBack: "غلاف خلفي",
+  jobSummary: "ملخّص",
+  cause: "السبب:",
+  nextStep: "الخطوة التالية:",
+  loading: "جارٍ تحميل أصول الطبعة…",
+  retryQueued: "أُعيدت المهمة إلى قائمة المعالجة.",
+  reload: "أعد تحميل الأصول",
+  genericError: "تعذّر إكمال العملية. أعد المحاولة.",
+} as const;
+
+
 
 /** Only shipped surfaces may be navigable (Story 2.2 acceptance). */
 export const ADMIN_NAV_ITEMS = [

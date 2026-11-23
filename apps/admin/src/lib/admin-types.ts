@@ -111,3 +111,49 @@ export interface AdminBookUpdate {
     height_mm: number | null;
   } | null;
 }
+
+export type MediaKindKey = "cover_front" | "cover_back" | "summary";
+
+export type IngestStatusKey = "pending" | "processing" | "done" | "failed";
+
+export interface IngestJobError {
+  code: string;
+  message_ar: string;
+  cause_ar: string;
+  next_step_ar: string;
+}
+
+export interface IngestJobResult {
+  hash?: string | null;
+  primary_url?: string | null;
+  byte_size?: number | null;
+  width?: number | null;
+  height?: number | null;
+  page_count?: number | null;
+  watermark_verified?: boolean;
+}
+
+export interface IngestJob {
+  id: number;
+  edition_id: number | null;
+  media_kind: MediaKindKey;
+  status: IngestStatusKey;
+  attempts: number;
+  max_attempts: number;
+  can_retry: boolean;
+  watermark_verified: boolean;
+  error: IngestJobError | null;
+  result: IngestJobResult | null;
+  created_at: string | null;
+  finished_at: string | null;
+}
+
+export interface EditionMediaPayload {
+  editionId: number;
+  media: {
+    coverFront: string | null;
+    coverBack: string | null;
+    summary: string | null;
+  };
+  jobs: IngestJob[];
+}

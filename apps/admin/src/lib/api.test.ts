@@ -90,6 +90,31 @@ describe("apiFetch", () => {
     });
   });
 
+  it("carries the media pipeline's cause and next step", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "image_too_large",
+              message_ar: "الملف أكبر من 15 ميغابايت. صوّره من جديد.",
+              cause_ar: "الملف أكبر من 15 ميغابايت.",
+              next_step_ar: "صوّره من جديد أو اختر ملفًا أصغر.",
+            },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    await expect(apiFetch("/api/admin/editions/1/media/cover_front")).rejects.toMatchObject({
+      code: "image_too_large",
+      causeAr: "الملف أكبر من 15 ميغابايت.",
+      nextStepAr: "صوّره من جديد أو اختر ملفًا أصغر.",
+    });
+  });
+
   it("answers a network failure in Arabic, not a browser exception", async () => {    vi.stubGlobal(
       "fetch",
       vi.fn(async () => {

@@ -49,6 +49,8 @@ describe("editor smoke", () => {
     expect(html).toContain("احفظ التعديلات");
     // A published edition offers the Story 2.4 clone action.
     expect(html).toContain("نسخة جديدة");
+    // The Scanner Bridge section is present on an edition (Story 2.5).
+    expect(html).toContain("أصول الطبعة والماسح الضوئي");
     // Arabic fields are RTL; French/ISBN controls carry their own LTR.
     expect(html).toContain('dir="rtl"');
     expect(html).toContain('dir="ltr"');

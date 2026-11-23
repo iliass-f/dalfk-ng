@@ -413,6 +413,40 @@ reopens the same book on the clone.
 - **Stock honesty** — a fresh clone cannot be published until its stock is
   confirmed (the neutral state is never a public claim).
 
+## Scanner Bridge & Jacket Capture (Story 2.5)
+
+The book editor renders `MediaIngestPanel` for the selected edition: two phone
+camera slots (front/back) and a summary drop-zone, then the edition's job list.
+
+- **Endpoints** — `GET /api/admin/editions/{id}/media` (current watermarked
+  URLs + up to 20 job summaries), `POST /api/admin/editions/{id}/media/{kind}`
+  (multipart `file`, answers 202 with the queued job), `GET /api/admin/ingest/jobs`
+  and `POST /api/admin/ingest/jobs/{id}/retry`. All session-gated and
+  attributed; no route constructs or mutates a job row directly.
+- **Pipeline, not a parallel path** — uploads go through
+  `services/media/jobs.submit_ingest_job`: content sniffing (never filename or
+  MIME), size caps (images 15 MB, PDFs 50 MB), staging outside the served
+  volume, then the background runner validates/watermarks/stores and writes the
+  edition asset + `media_ingested`. The upload body is read one byte past the
+  cap so an oversized body never lands in memory.
+- **Failed uploads** — the pipeline's `{error: {code, message_ar, cause_ar,
+  next_step_ar}}` envelope is returned verbatim; the SPA renders cause and next
+  step and stores nothing. A failed *job* keeps its staged source, so
+  «أعد المحاولة» requeues it without a re-upload (`media_ingest_retried`).
+- **Preview before publish** — the panel polls only while a job is pending or
+  processing; when done it shows the already-watermarked asset
+  (`ingest_jobs.result.primary_url`) with the watermark-verified badge. PDFs
+  preview in an iframe (`frame-src 'self'` in Caddy's CSP).
+- **Capture UX** — `<input type="file" capture="environment">` behind a 56px
+  label for each jacket, so the phone opens the camera on one screen and the
+  upload starts the moment the shot is confirmed.
+- **SC-3 evidence** — the timing protocol and blank sign-off table live in
+  `docs/runbooks/sc3-new-edition-timing.md`; the automated suites prove the
+  machinery, a human trial proves the < 5-minute bar.
+- **Tests** — worker machinery is disabled in `DALFK_ENVIRONMENT=test`, so
+  `tests/test_admin_media.py` enqueues through the API and then drives
+  `process_job` explicitly.
+
 
 
 ## Key Learnings

@@ -132,7 +132,7 @@
   > AC: Given the old edition's public page, When the rebuild completes, Then it shows the non-current badge and the one-tap successor link (composing Story 1.6's behavior)
   > AC: Given the clone flow, When run end-to-end with 2.5's capture and ingest, Then the combined path meets SC-3's < 5-minute bar, timed per NFR-12's protocol in Story 2.5
   > Spec: specs/planning-artifacts/epics.md#story-2-4
-- [ ] Story 2.5: Scanner Bridge Ingest UI & Jacket-Pair Capture
+- [x] Story 2.5: Scanner Bridge Ingest UI & Jacket-Pair Capture
   > As a **staff member**
   > I want **to shoot the front and back covers on the office phone and drop the summary scan into the Scanner Bridge — with the watermark applied before my eyes**
   > So that **ingest is one gesture, the moat is sealed with zero manual steps, and I can see the watermark before publishing**.

@@ -526,6 +526,39 @@ def job_status(job: IngestJob) -> dict[str, Any]:
     }
 
 
+def list_statuses(
+    session: Session,
+    *,
+    edition_id: int | None = None,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    """Admin-ready job summaries, newest first (Story 2.5's jobs surface)."""
+    statement = (
+        select(IngestJob).order_by(IngestJob.id.desc()).limit(max(1, limit))
+    )
+    if edition_id is not None:
+        statement = statement.where(IngestJob.edition_id == edition_id)
+    return [job_status(job) for job in session.scalars(statement).all()]
+
+
+def retry_job_by_id(
+    session: Session,
+    job_id: int,
+    *,
+    actor_id: int | None = None,
+) -> dict[str, Any] | None:
+    """Requeue one failed job; ``None`` means the id does not exist.
+
+    The router cannot hold a job row (only this module owns ingest state), so
+    this is the one door the admin's retry button uses.
+    """
+    job = session.get(IngestJob, job_id)
+    if job is None:
+        return None
+    retry_job(session, job, actor_id=actor_id)
+    return job_status(job)
+
+
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
