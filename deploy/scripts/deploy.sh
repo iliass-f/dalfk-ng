@@ -35,6 +35,12 @@ if [ -n "${DEPLOY_SSH_PRIVATE_KEY_FILE:-}" ]; then
   export ANSIBLE_PRIVATE_KEY_FILE="$DEPLOY_SSH_PRIVATE_KEY_FILE"
 fi
 
+# Make the repo's ansible.cfg authoritative regardless of the caller's CWD
+# (the one-command wrapper is CWD-independent). Its host_key_checking=False
+# is deliberate: the first connection is to a droplet this playbook itself
+# just created (TOFU), and batch-mode SSH cannot answer a host-key prompt.
+export ANSIBLE_CONFIG="$ROOT/deploy/ansible/ansible.cfg"
+
 if ! command -v ansible-playbook >/dev/null 2>&1; then
   echo "[deploy] ansible-playbook is not installed." >&2
   echo "[deploy] Install it first: python3 -m pip install --user ansible" >&2
