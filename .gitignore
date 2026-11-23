@@ -8,6 +8,9 @@
 .ralph/live.log
 .ralph/progress.json
 .ralph/status.json
+.ralph/.last_output_length
+.ralph/.ralph_session_history
+.ralph/.response_analysis
 .DS_Store
 
 # Legacy site backup (real business data — 950 MB, never commit)
