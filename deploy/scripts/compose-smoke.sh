@@ -57,6 +57,10 @@ mkdir -p "$EVIDENCE_DIR"
 
 log() { printf '[compose-smoke] %s\n' "$*"; }
 
+# Step timings make a budget failure diagnosable (the run is normally ~20 s;
+# a slow Docker daemon should name the phase that stalled, not just the total).
+step() { log "$* [t+$(( $(date +%s) - SMOKE_START ))s]"; }
+
 compose() {
   docker compose \
     --project-name "$PROJECT" \
@@ -203,24 +207,27 @@ fi
 BUILD_SECONDS=$(( $(date +%s) - BUILD_START ))
 
 SMOKE_START="$(date +%s)"
-log "removing any previous $PROJECT state"
+step "removing any previous $PROJECT state"
 compose down -v --remove-orphans >/dev/null 2>&1 || true
 
 # Migrate + seed before the app starts: its startup queries the schema (the
 # ingest runner recovers interrupted jobs), and the builder must see the
 # seeded catalog on its very first prerender. One-off containers share the
 # same data/media volumes as the services.
-log "migrating and seeding the catalog on a fresh data volume"
+step "migrating and seeding the catalog on a fresh data volume"
 compose run --rm --no-deps -T app uv run --no-sync alembic upgrade head
 compose run --rm --no-deps -T app uv run --no-sync python -m app.seed
 compose run --rm --no-deps -T app uv run --no-sync python -m app.seed_demo_media
+step "catalog seeded"
 
-log "starting Caddy, the app and the builder"
+step "starting Caddy, the app and the builder"
 compose up -d
 wait_for_http || fail "Caddy did not answer $BASE_URL/api/health within ${HEALTH_TIMEOUT}s"
+step "Caddy is answering"
 wait_for_build || fail "the builder did not finish a prerender within ${BUILD_TIMEOUT}s"
+step "builder prerender complete"
 
-log "running the Story-1.12 hydration probe through Caddy"
+step "running the Story-1.12 hydration probe through Caddy"
 PROBE_LOG="$EVIDENCE_DIR/probe.log"
 if ! DALFK_PROBE_BASE_URL="$BASE_URL" \
   DALFK_PROBE_EVIDENCE="$EVIDENCE_DIR/probe-evidence.json" \
