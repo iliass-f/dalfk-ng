@@ -51,6 +51,6 @@ ansible-galaxy collection install -r "$ROOT/deploy/ansible/requirements.yml"
 
 # shellcheck disable=SC2086
 exec ansible-playbook \
-  -i localhost, \
+  -i "$ROOT/deploy/ansible/inventory.ini" \
   "$ROOT/deploy/ansible/site.yml" \
   ${DEPLOY_EXTRA_ARGS:-}
