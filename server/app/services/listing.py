@@ -25,6 +25,7 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.config import get_settings
 from app.models.catalog import Author, Book, Category, Edition, book_authors
 from app.models.change_log import ChangeLog
 from app.models.enums import AttributionKind, StockState
@@ -111,14 +112,30 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def _variant_or_canonical(relative: str, width: int) -> str:
+    """Prefer the ``.w{width}`` sibling when it exists on disk.
+
+    The ingest pipeline writes breakpoint variants only for sources at least
+    as wide as the breakpoint (a 209px legacy scan is stored as its own
+    primary — never upscaled), so a blindly derived sibling URL can 404.
+    Falling back to the canonical asset keeps every card and page image live;
+    a stat per image is nothing next to serving the bytes.
+    """
+    variant = media_storage.variant_relative_path(relative, width)
+    try:
+        if media_storage.absolute_path(get_settings().media_root, variant).exists():
+            return variant
+    except (OSError, ValueError):
+        pass
+    return relative
+
+
 def _cover_url(edition: Edition, *, width: int = 360) -> str | None:
     if not edition.cover_front_path:
         return None
     try:
         relative = media_storage.url_to_relative(edition.cover_front_path)
-        return media_storage.public_url(
-            media_storage.variant_relative_path(relative, width)
-        )
+        return media_storage.public_url(_variant_or_canonical(relative, width))
     except ValueError:
         # A corrupt path must never break a build; fall back to the original
         # asset exactly as stored (still a versioned media URL).
@@ -132,7 +149,7 @@ def _media_url(path: str | None, *, width: int | None = None) -> str | None:
     try:
         relative = media_storage.url_to_relative(path)
         if width is not None:
-            relative = media_storage.variant_relative_path(relative, width)
+            relative = _variant_or_canonical(relative, width)
         return media_storage.public_url(relative)
     except ValueError:
         return path

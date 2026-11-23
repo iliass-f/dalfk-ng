@@ -24,8 +24,15 @@ from sqlalchemy.orm import Session, sessionmaker
 
 
 @pytest.fixture
-def catalog_app(tmp_path) -> Iterator[tuple[TestClient, sessionmaker[Session], Settings]]:
+def catalog_app(tmp_path, monkeypatch) -> Iterator[tuple[TestClient, sessionmaker[Session], Settings]]:
     url = f"sqlite:///{tmp_path / 'catalog.db'}"
+    # Media-root override for the existence-checked variant fallback: the
+    # cached settings must be rebuilt AFTER the env change and again after
+    # the fixture tears down.
+    monkeypatch.setenv("DALFK_MEDIA_ROOT", str(tmp_path / "media"))
+    get_settings.cache_clear()
+    media_root = tmp_path / "media"
+    media_root.mkdir(exist_ok=True)
     engine = create_db_engine(url)
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
@@ -44,6 +51,7 @@ def catalog_app(tmp_path) -> Iterator[tuple[TestClient, sessionmaker[Session], S
     )
     yield TestClient(create_app(settings)), factory, settings
     engine.dispose()
+    get_settings.cache_clear()
 
 
 def test_catalog_is_paginated_at_24_per_page(catalog_app) -> None:
@@ -422,6 +430,18 @@ def test_book_page_description_and_inspection_assets(catalog_app) -> None:
     finally:
         session.close()
 
+    # Breakpoint siblings exist on disk only when the source scan was at least
+    # that wide (the ingest never upscales). Create them so the width-variant
+    # URL assertions hold; the fallback case is asserted further below.
+    hash_dir = get_settings().media_root / f"books/{edition.id}"
+    hash_dir.mkdir(parents=True, exist_ok=True)
+    for filename in (
+        f"cover-front.{hash_value}.w640.webp",
+        f"cover-back.{hash_value}.w640.webp",
+        f"cover-front.{hash_value}.w1024.webp",
+        f"cover-back.{hash_value}.w1024.webp",
+    ):
+        (hash_dir / filename).write_bytes(b"")
     inspected = client.get("/api/internal/books/code-civil-marocain-2024").json()
     assert inspected["summaryUrl"].endswith(".pdf")
     assert len(inspected["jacketShots"]) == 2
