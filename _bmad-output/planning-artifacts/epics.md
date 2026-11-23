@@ -719,6 +719,29 @@ So that **I reach the right book without formulating a full query**.
 
 **Given** the anti-abuse table, **When** tuned, **Then** `/api/suggest` gets its own 300/min/IP limit (60/min/IP is too tight for typing); `/api/search` keeps 60/min/IP
 
+### Story 1.17: The About Page — the Company's Own Trust Surface
+> **Added 2026-11-23 — owner request during the pre-Epic-4 accompaniment session.**
+> No FR in the PRD covers it (the gap that let it slip); the legacy `daralafak.com/about`
+> is a ranking, trust-bearing page the Story-3.1 301 map does **not** cover (that map is
+> book URLs only). Complementary, not duplicative, with FR-30 (Epic 6): the
+> Publish-With-Us inquiry path links to this page instead of re-explaining the company.
+
+As a **visitor who has never heard of دار الآفاق المغربية**,
+I want **the company's own page — who they are, since when, what they do, and what they stand for**,
+So that **I trust the publisher behind the catalog before ordering by phone or WhatsApp**.
+
+**Acceptance Criteria:**
+
+**Given** `GET /about` with JS disabled, **When** the page serves, **Then** it carries the legacy content ground-truthed against `daralafak.com/about` (Lesson E: the legacy page is the authority, never memory) — the company description (founded 1990), رؤيتنا, رسالتنا, خدماتنا, قيمنا — complete in the initial HTML, Arabic RTL, WCAG AA
+
+**Given** the public chrome, **When** any public page renders, **Then** the main nav offers «عن الدار» one tap away and the footer links /about alongside the other surfaces
+
+**Given** SEO preservation, **When** the builder runs, **Then** /about is prerendered and listed in the sitemap (canonical `/about`, own title + Arabic meta description) — the legacy URL survives the 4.6 cutover with **no redirect needed**
+
+**Given** the legacy page's images (the books photo), **When** migrated, **Then** they flow through the media pipeline like every other asset (watermark invariant is for book assets; the brand photo keeps its pipeline provenance)
+
+**Given** the standing gates, **When** CI runs, **Then** the page passes the same no-JS, a11y and performance-budget gates as every public route (it adds no JS; it ships no new fonts)
+
 <!-- Epic 1 stories complete -->
 
 ## Epic 2: The Five-Minute Edition — Frictionless Admin & Named Staff Accounts
