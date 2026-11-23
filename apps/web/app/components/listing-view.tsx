@@ -1,5 +1,13 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
+import { useFetcher, useInRouterContext } from "react-router";
+
 import { formatArabicDate } from "~/lib/format";
-import type { ListingPayload, StockFilter } from "~/lib/listing-types";
+import type {
+  BookCardPayload,
+  ListingPayload,
+  StockFilter,
+} from "~/lib/listing-types";
 import { BookGrid } from "./book-grid";
 import { Pagination } from "./pagination";
 import { filterStrings, listingStrings } from "./pagination.strings";
@@ -20,6 +28,21 @@ export interface ListingViewProps {
   headingLevel?: 1 | 2;
 }
 
+interface ListingFetcherData {
+  listing: ListingPayload;
+}
+
+interface ListingBodyProps extends ListingViewProps {
+  items: BookCardPayload[];
+  latestPage: number;
+  canLoadMore: boolean;
+  loading?: boolean;
+  loadError?: boolean;
+  announcement?: string;
+  sentinelRef?: RefObject<HTMLDivElement | null>;
+  onRetry?: () => void;
+}
+
 const FILTER_LABELS: Array<[StockFilter | null, string]> = [
   [null, filterStrings.all],
   ["available", filterStrings.available],
@@ -28,11 +51,138 @@ const FILTER_LABELS: Array<[StockFilter | null, string]> = [
 ];
 
 /**
- * One listing surface shared by the catalog, category and author pages:
- * stock filter, the BookCard grid, an honest dated empty state, and plain
- * anchor pagination. All of it is server-rendered — nothing here needs JS.
+ * One listing surface shared by the catalog, category and author pages.
+ *
+ * The initial HTML is complete on its own: the BookCards, stock filters and
+ * plain anchor pagination are server-rendered. Inside the hydrated router the
+ * component additionally appends the next page when a sentinel reaches the
+ * viewport (Story 1.15), fetching the **existing** prerendered `.data` payload
+ * — there is no new API and no replacement for the pagination links.
  */
-export function ListingView({
+export function ListingView(props: ListingViewProps) {
+  // Outside a data router (unit tests render static markup) there is nothing
+  // to fetch; keep the complete no-JS body and skip the fetcher entirely.
+  const inRouter = useInRouterContext();
+  if (!inRouter) {
+    return (
+      <ListingBody
+        {...props}
+        items={props.listing.items}
+        latestPage={props.listing.page}
+        canLoadMore={false}
+      />
+    );
+  }
+  return <InteractiveListingView {...props} />;
+}
+
+function InteractiveListingView(props: ListingViewProps) {
+  const { listing, hrefForPage } = props;
+  const fetcher = useFetcher<ListingFetcherData>();
+  const [items, setItems] = useState<BookCardPayload[]>(listing.items);
+  const [latestPage, setLatestPage] = useState(listing.page);
+  const [announcement, setAnnouncement] = useState("");
+  const [loadError, setLoadError] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const pendingPage = useRef<number | null>(null);
+  const loading = fetcher.state !== "idle";
+  const canLoadMore = latestPage < listing.totalPages;
+
+  // A client navigation to another listing page (or filter) replaces the
+  // route loader data; start that view at its own first page.
+  useEffect(() => {
+    setItems(listing.items);
+    setLatestPage(listing.page);
+    setAnnouncement("");
+    setLoadError(false);
+    pendingPage.current = null;
+  }, [listing.page, listing.items]);
+
+  const loadNext = useCallback(() => {
+    if (loading || latestPage >= listing.totalPages) return;
+    const page = latestPage + 1;
+    pendingPage.current = page;
+    setLoadError(false);
+    void fetcher
+      .load(hrefForPage(page))
+      .catch(() => setLoadError(true));
+  }, [fetcher, hrefForPage, latestPage, listing.totalPages, loading]);
+
+  // The fetcher returns exactly the loader data the prerender emitted for
+  // that page. Append it, dedupe defensively, and record the URL entry.
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data) return;
+    const incoming = fetcher.data.listing;
+    if (!incoming || incoming.page !== pendingPage.current) return;
+    pendingPage.current = null;
+
+    setItems((current) => {
+      const seen = new Set(current.map((item) => item.slug));
+      return [
+        ...current,
+        ...incoming.items.filter((item) => !seen.has(item.slug)),
+      ];
+    });
+    setLatestPage(
+      incoming.items.length === 0 ? listing.totalPages : incoming.page,
+    );
+    setAnnouncement(
+      incoming.items.length === 0
+        ? ""
+        : listingStrings.moreLoaded(incoming.items.length, incoming.page),
+    );
+    setLoadError(false);
+
+    const nextHref = hrefForPage(incoming.page);
+    window.history.pushState(
+      {
+        ...window.history.state,
+        dalfkInfinitePage: incoming.page,
+      },
+      "",
+      nextHref,
+    );
+  }, [fetcher.state, fetcher.data, hrefForPage, listing.totalPages]);
+
+  // A fetcher request that settles without the expected page is a real
+  // failure (a stale static build, a dropped network). Keep the next step
+  // visible and retryable; never silently stop.
+  useEffect(() => {
+    if (fetcher.state === "idle" && pendingPage.current !== null) {
+      pendingPage.current = null;
+      setLoadError(true);
+    }
+  }, [fetcher.state, fetcher.data]);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !canLoadMore || loadError) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadNext();
+      },
+      { rootMargin: "320px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [canLoadMore, loadError, loadNext]);
+
+  return (
+    <ListingBody
+      {...props}
+      items={items}
+      latestPage={latestPage}
+      canLoadMore={canLoadMore}
+      loading={loading}
+      loadError={loadError}
+      announcement={announcement}
+      sentinelRef={sentinelRef}
+      onRetry={loadNext}
+    />
+  );
+}
+
+function ListingBody({
   heading,
   headingId,
   intro,
@@ -43,11 +193,19 @@ export function ListingView({
   showFilters = true,
   showEditions = false,
   headingLevel = 1,
-}: ListingViewProps) {
+  items,
+  latestPage,
+  canLoadMore,
+  loading = false,
+  loadError = false,
+  announcement = "",
+  sentinelRef,
+  onRetry,
+}: ListingBodyProps) {
   const generated = formatArabicDate(listing.generatedAt);
-  const isEmpty = listing.items.length === 0;
+  const isEmpty = items.length === 0;
   const from = (listing.page - 1) * listing.perPage + 1;
-  const to = Math.min(listing.page * listing.perPage, listing.totalItems);
+  const to = Math.min(from + items.length - 1, listing.totalItems);
   const Heading = headingLevel === 2 ? "h2" : "h1";
 
   return (
@@ -133,13 +291,62 @@ export function ListingView({
           </p>
           <div className="mt-4">
             <BookGrid
-              items={listing.items}
+              items={items}
               priorityCount={4}
               showEditions={showEditions}
             />
           </div>
+
+          {canLoadMore && (
+            <div
+              ref={sentinelRef}
+              data-infinite-sentinel
+              aria-hidden="true"
+              className="h-px w-full"
+            />
+          )}
+
+          {loading && (
+            <p
+              data-infinite-loading
+              role="status"
+              aria-live="polite"
+              className="mt-6 text-center font-sans-ar text-label text-ink-muted"
+            >
+              {listingStrings.loadingMore}
+            </p>
+          )}
+
+          {loadError && (
+            <div
+              role="alert"
+              className="mt-6 border border-frame bg-paper-tint p-4 text-center"
+            >
+              <p className="font-sans-ar text-label text-ink">
+                {listingStrings.loadMoreFailed}
+              </p>
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mt-3 inline-flex min-h-11 items-center border border-brand-700 px-4 font-sans-ar text-label font-semibold text-brand-700 hover:bg-brand-50"
+                >
+                  {listingStrings.retryLoad}
+                </button>
+              )}
+            </div>
+          )}
+
+          <div
+            data-infinite-announcement
+            aria-live="polite"
+            className="sr-only"
+          >
+            {announcement}
+          </div>
+
           <Pagination
-            page={listing.page}
+            page={latestPage}
             totalPages={listing.totalPages}
             hrefFor={hrefForPage}
           />

@@ -15,6 +15,21 @@ test.describe("no-JavaScript crawl", () => {
     expect(books.length).toBeLessThanOrEqual(100);
   });
 
+  test("the catalog keeps complete pagination without JavaScript", async ({
+    page,
+  }) => {
+    await page.goto("/catalog", { waitUntil: "domcontentloaded" });
+
+    const pagination = page.locator('nav[aria-label="تصفّح الصفحات"]');
+    await expect(pagination).toBeVisible();
+    await expect(pagination.locator('a[rel="next"]')).toHaveAttribute(
+      "href",
+      "/catalog/page/2",
+    );
+    await expect(pagination.locator('a[href="/catalog/page/3"]')).toHaveCount(1);
+    await expect(page.locator("main article")).toHaveCount(24);
+  });
+
   for (const path of books) {
     test(`complete HTML: ${path}`, async ({ page }) => {
       await page.goto(path, { waitUntil: "domcontentloaded" });

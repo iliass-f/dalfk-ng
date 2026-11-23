@@ -19,17 +19,7 @@
 - [x] Story 1.12: CSP & Hydration Repair
 - [x] Story 1.13: Compose-Smoke E2E Through Real Caddy
 - [x] Story 1.14: Author Photos & Bios
-  > > **Added 2026-11-23 — sprint change proposal** (Ledger ④; verified scope: 70/989 photos — all 70 files present in `legacy_backup/media/` — and 493/989 non-empty bios).
-  > As a **visitor and a sharing author**
-  > I want **author pages carrying the photos and bios the legacy site already had**
-  > AC: Given the importer, When it runs against the dump, Then `photo` and `description` map to the author's `photo_path` and `bio`; the 70 referenced photo files are verified to exist before ingest — a missing file is reported, never silent
-  > AC: Given author portraits are not covers, When they enter the media pipeline, Then they flow through the ONE pipeline's validation + resize stages as a distinct media kind without the seal watermark, with audit rows written (DR-1's one-pipeline invariant preserved; only the watermark stage is skipped by kind)
-  > AC: Given the run report, When reconciliation prints, Then 70/70 photos and 493/493 non-empty bios reconcile 1:1; empty legacy values stay empty in the data
-  > AC: Given legacy bios may carry legacy markup, When stored, Then they are nh3-sanitized against the description allow-list
-  > AC: Given an author page, When rendered, Then the photo shows at fixed aspect (lazy-loaded) and the bio in the description typography; the 919 photo-less authors keep the existing placeholder behavior
-  > AC: Given the NFR-8 audit, When it runs over the migrated set + 70 new assets, Then 0 missing / 0 unwatermarked-cover exceptions
-  > Spec: specs/planning-artifacts/epics.md#story-1-14
-- [ ] Story 1.15: Infinite Scroll
+- [x] Story 1.15: Infinite Scroll
   > > **Added 2026-11-23 — sprint change proposal** (Ledger ⑤; depends on Story 1.12).
   > As a **visitor browsing the catalog on a phone**
   > I want **long listings to keep loading as I scroll**

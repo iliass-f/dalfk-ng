@@ -26,4 +26,12 @@ export const listingStrings = {
   updated: (date: string) => `آخر تحديث: ${date}`,
   showing: (from: number, to: number, total: number) =>
     `عرض ${from}–${to} من ${total}`,
+  // Story 1.15 — progressive enhancement; pagination stays in the HTML.
+  loadingMore: "جارٍ تحميل المزيد…",
+  loadMoreFailed: "تعذّر تحميل المزيد الآن. يمكنك متابعة التصفّح عبر روابط الصفحات.",
+  retryLoad: "أعد المحاولة",
+  moreLoaded: (count: number, page: number) =>
+    count === 1
+      ? `أُضيفت نتيجة جديدة — الصفحة ${page}`
+      : `أُضيفت ${count} نتيجة جديدة — الصفحة ${page}`,
 } as const;

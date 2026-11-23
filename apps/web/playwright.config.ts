@@ -56,5 +56,10 @@ export default defineConfig({
       testMatch: /hydration\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 360, height: 640 } },
     },
+    {
+      name: "infinite",
+      testMatch: /infinite-scroll\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+    },
   ],
 });

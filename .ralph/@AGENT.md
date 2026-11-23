@@ -289,6 +289,39 @@ The public release is blocked by mechanical gates, not review notes:
 
 
 
+## Infinite Scroll (Story 1.15)
+
+Listings are complete without JavaScript and enhanced when hydrated. There is
+no new API: the next page is the **existing prerendered `.data` payload**.
+
+- **Component** — `apps/web/app/components/listing-view.tsx` renders a static
+  body when outside a data router (`useInRouterContext` false) and an
+  interactive body inside it. The interactive body observes a
+  `[data-infinite-sentinel]`, calls `useFetcher().load(hrefForPage(next))`,
+  appends the page's `listing.items` (deduped by slug), and updates the URL with
+  `history.pushState(..., hrefForPage(page))`.
+- **Feedback** — `[data-infinite-loading]` is an honest `role="status"`
+  «جارٍ تحميل المزيد…»; a failed request shows an Arabic retry alert; the
+  `[data-infinite-announcement]` polite live region says how many results were
+  added. The sentinel is `aria-hidden` and focus is never stolen.
+- **No-JS** — the full anchor pagination and every BookCard remain in the HTML.
+  `Pagination` is never removed; `no-js.spec.ts` asserts the catalog's page 2/3
+  links without JavaScript.
+- **Back** — pushState entries preserve React Router's history state; the
+  appended DOM stays mounted, so browser scroll restoration on Back works.
+  `infinite-scroll.spec.ts` measures it (scroll restored, URL back on page 2).
+- **Performance** — appended cards are below the initial four priority cards;
+  the initial HTML grows by two empty nodes. Lighthouse 2026-11-23: 12 pages,
+  score 100, LCP 1.05–1.36 s, 502–556 kB.
+- **Tests** — `apps/web/tests/infinite-scroll.test.tsx` (static fallback) and
+  `apps/web/tests/e2e/infinite-scroll.spec.ts` (append, loading, URL, live
+  region, Back). Full Playwright suite: 230 passed.
+- **Known gap (pre-existing)** — stock-filter URLs (`/catalog/stock/…`) are
+  canonicalised out of the sitemap and are not in the prerender path set, so
+  they have no `.data` payload to append. Story 1.15 covers catalog, category
+  and author listings; splitting "prerender paths" from "sitemap paths" is the
+  follow-up that would enable filtered infinite scroll.
+
 ## CSP & Hydration (Story 1.12)
 
 React Router 7's prerender ships per-page hydration data as inline `<script>`s.
@@ -574,6 +607,11 @@ Arabic 403.
 - The app's startup queries `ingest_jobs`, so a fresh Compose volume cannot
   start the app before `alembic upgrade head`. Run migrations (and seeding) in
   one-off `compose run --rm --no-deps app …` containers before `up`.
+- In this `ssr:false` build, `useFetcher().load("/catalog/page/2")` requests
+  the existing `/catalog/page/2.data` payload (with `?_routes=…`); Caddy/the
+  gate server ignore the query and serve the file. Unit tests that render a
+  listing outside a router must not call `useFetcher` — `useInRouterContext`
+  gates the interactive body and keeps the static fallback testable.
 - `MediaKind` values are CHECK-constrained in SQLite. Adding `author_photo`
   required a batch table rebuild (Alembic `recreate="always"` + `op.f()` for
   final constraint names); a plain `ALTER` fails. Author photos share the
