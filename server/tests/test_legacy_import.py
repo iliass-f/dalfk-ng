@@ -5,11 +5,21 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+import pytest
 from app.models.catalog import Author, Category, Edition
 from app.models.enums import AttributionKind, StockState
 from migration.import_legacy import parse_dump, run_import
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+
+# The real legacy dump is a gitignored local artifact (see .gitignore); CI
+# checkouts do not have it, so the real-dump tests skip there instead of
+# failing. Locally (where the dump exists) they still run for real.
+LEGACY_DUMP = Path(__file__).resolve().parents[2] / "legacy_backup" / "daralafak_2026_11_22_21_35_27.sql"
+requires_legacy_dump = pytest.mark.skipif(
+    not LEGACY_DUMP.exists(),
+    reason="real legacy dump not present in this checkout (skipped on CI)",
+)
 
 CATEGORIES = """COPY public.categories_category (id, name) FROM stdin;
 1\tالقانون المدني
@@ -177,10 +187,9 @@ def test_unmappable_rows_are_reported_with_reasons(
     assert report.reconciliation["activeBooks"]["ok"] is False
 
 
+@requires_legacy_dump
 def test_real_dump_is_dry_run_safe() -> None:
-    root = Path(__file__).resolve().parents[2]
-    dump = root / "legacy_backup" / "daralafak_2026_11_22_21_35_27.sql"
-    report = run_import(dump, dry_run=True)
+    report = run_import(LEGACY_DUMP, dry_run=True)
     assert report.source_counts["books"] > 2000
     assert report.source_counts["authors"] > 900
     assert report.source_counts["categories"] > 200
@@ -188,12 +197,11 @@ def test_real_dump_is_dry_run_safe() -> None:
     assert report.planned_books == report.source_counts["books"]
 
 
+@requires_legacy_dump
 def test_real_dump_apply_reconciles_and_passes_50_book_spot_check(
     db_session: Session,
 ) -> None:
-    root = Path(__file__).resolve().parents[2]
-    dump = root / "legacy_backup" / "daralafak_2026_11_22_21_35_27.sql"
-    report = run_import(dump, session=db_session, dry_run=False, sample_size=50)
+    report = run_import(LEGACY_DUMP, session=db_session, dry_run=False, sample_size=50)
     db_session.commit()
 
     assert report.imported["books"] == report.source_counts["books"]

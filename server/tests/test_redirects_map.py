@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import pytest
 from migration.import_legacy import run_import
 from migration.redirects_map import (
     caddy_fragment,
@@ -17,6 +18,14 @@ from migration.redirects_map import (
     write_artifacts,
 )
 from sqlalchemy.orm import Session
+
+# The real legacy dump is a gitignored local artifact; skip (don't fail) when
+# it is absent, e.g. in CI checkouts. Locally it still runs for real.
+LEGACY_DUMP = Path(__file__).resolve().parents[2] / "legacy_backup" / "daralafak_2026_11_22_21_35_27.sql"
+requires_legacy_dump = pytest.mark.skipif(
+    not LEGACY_DUMP.exists(),
+    reason="real legacy dump not present in this checkout (skipped on CI)",
+)
 
 CATEGORIES = """COPY public.categories_category (id, name) FROM stdin;
 1\tالقانون المدني
@@ -196,14 +205,14 @@ def test_crawl_accepts_exact_301_and_reports_failures() -> None:
     assert "redirect chain" in reasons["/books/2/"]
 
 
+@requires_legacy_dump
 def test_committed_deploy_artifacts_match_the_dump_and_wire_caddy() -> None:
     root = Path(__file__).resolve().parents[2]
-    dump = root / "legacy_backup" / "daralafak_2026_11_22_21_35_27.sql"
     json_path = root / "deploy" / "redirects" / "legacy-301.json"
     caddy_path = root / "deploy" / "redirects" / "legacy-301.caddy"
 
     committed = json.loads(json_path.read_text(encoding="utf-8"))
-    generated = generate_map(dump)
+    generated = generate_map(LEGACY_DUMP)
     assert committed["redirects"] == generated.redirects
     assert committed["count"] == generated.total_urls == 2088
     assert committed["skipped"] == []
