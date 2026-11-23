@@ -47,15 +47,6 @@
 - [x] Story 4.3: Backups, One-Command Restore & Weekly Verification
 - [x] Story 4.4: Uptime Probe — External + On-Box
 - [x] Story 4.5: Pre-Launch Load Tests
-  > As a **a visitor on launch day (spike traffic)**
-  > I want **the single-server shape proven at load before the flip**
-  > So that **relaunch day doesn't become outage day**.
-  > AC: Given the production-shaped stack (Compose, full migrated-scale catalog), When the load test drives 100 concurrent users at prerendered pages, Then p95 server response ≤ 200 ms (NFR-4) — cache-first serving holds under the spike, results documented
-  > AC: Given the same load against `/api/search` on the full catalog, When measured, Then p95 ≤ 1 s (NFR-5) — composing Story 1.9's measurement into launch evidence
-  > AC: Given a media-processing spike during load, When ingest jobs run concurrently with traffic, Then page serving stays within budget (CPU-bound media work stays off the request path per the architecture)
-  > AC: Given the dangerous coincidence — a full Node rebuild triggered during a large-summary ingest, When both run concurrently on the 1 GB droplet (owner decision C, 2026-11-23; swap made load-bearing), Then no OOM kills occur and page serving stays within budget — Story 4.1's memory controls (per-service mem_limits, the swap file, the builder heap cap, the builder-defers-while-ingesting rule) hold under exactly this scenario; if it cannot hold at 1 GB, the pre-authorized 2 GB bump at the flip gate fires
-  > AC: Given the results, When recorded, Then they attach to the launch checklist (Story 4.6) as pass/fail gates, not informational notes
-  > Spec: specs/planning-artifacts/epics.md#story-4-5
 - [ ] Story 4.6: Launch — Execute the Cutover & Verify
   > As a **the owner (launch night) and every visitor arriving from an old Google link**
   > I want **the rehearsed cutover executed live and the aftermath verified**
