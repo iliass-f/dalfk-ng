@@ -9,6 +9,7 @@
 
 dalfk_seed_enabled: true
 dalfk_compose_file: /srv/dalfk/compose.yaml
+dalfk_media_archive: /tmp/dalfk-seed-media.tar.gz
 
 legacy_dump_path: >-
   {{

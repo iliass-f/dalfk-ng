@@ -45,14 +45,38 @@
         group: root
         mode: "0644"
 
-    - name: Copy the legacy media tree
-      ansible.posix.synchronize:
-        src: "{{ dalfk_media_source }}"
-        dest: /srv/dalfk/seed/media/
-        mode: push
-        delete: false
-        rsync_opts:
-          - "--partial"
+    - name: Pack the media tree into one archive (control machine)
+      # One tar.gz stream beats per-file rsync for ~10k small files, and
+      # filenames never travel through Ansible's JSON deserialization
+      # (the synchronize module refused a legacy media name as invalid
+      # UTF-8). Extracted server-side by GNU tar, which reads macOS
+      # bsdtar's pax UTF-8 names byte-perfectly (verified round-trip).
+      ansible.builtin.command:
+        cmd: >-
+          tar -czf {{ dalfk_media_archive }}
+          -C {{ dalfk_media_source | dirname }}
+          {{ dalfk_media_source | basename }}
+      delegate_to: localhost
+      become: false
+      changed_when: true
+
+    - name: Upload the media archive
+      ansible.builtin.copy:
+        src: "{{ dalfk_media_archive }}"
+        dest: /srv/dalfk/seed/media.tar.gz
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Extract the media archive on the droplet
+      ansible.builtin.command:
+        cmd: tar -xzf /srv/dalfk/seed/media.tar.gz -C /srv/dalfk/seed/
+      changed_when: true
+
+    - name: Remove the uploaded archive (free the disk)
+      ansible.builtin.file:
+        path: /srv/dalfk/seed/media.tar.gz
+        state: absent
 
     - name: Import the legacy catalog (Story 3.1)
       ansible.builtin.command:
