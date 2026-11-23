@@ -59,6 +59,16 @@ and the Story-4.5 load gates are recorded.** Ralph is PAUSED after Story 4.5
 - **Circuit breaker lesson**: it tripped on repeated benign "error" strings
   in Ralph's own TDD logs (transient lint noise it self-fixed). Harness
   internals untouched (rule); fix belongs to a fresh-session lane.
+- **Post-handoff course-correct (owner, 2026-11-23 late)**: sequencing
+  flipped — **Epic 5 (R2) stories now build pre-launch on the dev stack**;
+  Story 4.6 launch night is owner-scheduled ("I'll say when": re-provision →
+  one-shot deploy.sh → NEW IP → owner's GoDaddy flip; strip the inert
+  `test.daralafak.com` block from prod.caddy at the re-provision). Recorded
+  as **epics decision-record entry 8**; the fix-plan queue is reordered
+  (Epic 5 first, 4.6 behind it, Epic 6 behind 4.6 — 4.6 stays
+  owner-supervised, never autonomous). sprint-status.yaml synced to the
+  reconciled state (33/50; epic-1 done, epic-4/5 in-progress). Ralph
+  restarted on Story 5.1 (Order Ledger Core).
 
 ## The path (owner-approved shape)
 

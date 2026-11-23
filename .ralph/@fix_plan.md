@@ -39,26 +39,6 @@
 - [x] Story 3.2: Legacy Media Migration
 - [x] Story 3.3: 301 Redirect Map & Canonical Validation
 - [x] Story 3.4: Cutover Runbook — Scripted & Rehearsed
-### The Zero-Nephew Launch — Production Platform & Owner-Run Operations
-> Goal: The shop goes live on a single droplet the owner controls without a developer: one-command deploy and restore, daily backups with a weekly automated restore test and admin-visible status, self-hosted dashboards plus a free external uptime probe, blocking performance gates proven under load — and the cutover executed per the rehearsed runbook with Google rankings preserved. No new FRs: this epic executes FR-14..16's live cutover and owns the operational NFRs (SC-4/NFR-13's home).
-
-- [x] Story 4.1: Production Deployment Platform
-- [x] Story 4.2: Self-Hosted Observability Plane
-- [x] Story 4.3: Backups, One-Command Restore & Weekly Verification
-- [x] Story 4.4: Uptime Probe — External + On-Box
-- [x] Story 4.5: Pre-Launch Load Tests
-- [ ] Story 4.6: Launch — Execute the Cutover & Verify
-  > As a **the owner (launch night) and every visitor arriving from an old Google link**
-  > I want **the rehearsed cutover executed live and the aftermath verified**
-  > So that **the shop wakes up on its new site with rankings, content, and dignity intact**.
-  > AC: Given Epics 1–3 complete, the ops plane green (4.1–4.5), and the CSP-hydration verification green (Story 1.12 probe re-run + Story 1.13 compose-smoke through the production-shaped stack) — flip gate added 2026-11-23, sprint change proposal, When launch night arrives, Then the rehearsed runbook executes live in order: Search Console baseline captured on the legacy site → admin freeze → final legacy import → 301 map activation → DNS flip → post-cutover crawl
-  > AC: Given the two unused GoDaddy CNAMEs (`gestion`, `logs` — legacy-box services the owner confirmed unused on 2026-11-23), When the DNS flip edits the apex A record, Then no runbook step depends on them; they resolve to the new droplet and break harmlessly (nothing consumes them), and deleting the two records is the owner's optional post-launch tidy-up
-  > AC: Given the post-cutover crawl, When it completes, Then every legacy book URL returns a single-hop 301 with 0 × 404/410 (FR-16's live completion; SC-6 sign-off with the reconciliation counts attached)
-  > AC: Given the new site at launch, When verification runs, Then the no-JS crawl of the 100 most-visited URLs passes, production Lighthouse ≥ 90 holds on home/catalog/top book pages, the external TLS scan grades A, and the standing cadences from Story 4.4 (weekly production Lighthouse, post-renewal TLS scan, pdf.js pin-review) are recorded on the launch checklist
-  > AC: Given the first month after relaunch, When staff publish real editions, Then NFR-12's timing is re-verified on 3 real editions (SC-3's month-1 clause), and the owner's help-request count for routine ops reads zero (SC-4)
-  > AC: Given Search Console, When monitored monthly against the captured baseline, Then impressions/clicks are tracked toward parity within 3 months (SC-2's measurement begins here — evidence for the R1→R2 decision gate)
-  > AC: Given Search Console image-query data for the 4–6 weeks after cutover, When the owner reviews legacy `/media/*` traffic, Then the accept-the-loss decision (owner, 2026-11-23) is revisited only if the image-query collapse is material — legacy media remains in `legacy_backup/` so a media URL map can still be built later without re-import
-  > Spec: specs/planning-artifacts/epics.md#story-4-6
 ### Orders Without Ceremony — Release 2
 > Goal: Gated by the R1 decision gate (catalog relaunched, rankings intact, team confident) and the owner's completed CNDP prior declaration: a customer gathers books into an account-free cart that survives reloads and computes totals from fixed prices, then checks out in one screen or sends the order as a prefilled WhatsApp message; every order — web automatic, WhatsApp and phone staff-entered in ≤ 30 seconds — lands in one Order Ledger that sounds on the tablet, pushes through self-hosted ntfy, and emails within 60 seconds; the shop closes each order with three taps of truth, recognizes returning customers by phone number, prints packing slips carrying the computed total, and serves Gulf buyers the welcome mat. Customer data stays minimal — deletable in one action, anonymized after 24 months, with deletion propagating to backups.
 
@@ -158,6 +138,26 @@
   > AC: Given reflow and forced-colors checks, When run at 320px width, 200% zoom, and Windows High Contrast, Then the checkout form and the Ledger hold without horizontal scroll and lose no meaning — labels and icons carry every state independently (UX-DR19)
   > AC: Given the R2 launch checklist, When compiled, Then this story's evidence attaches beside the CNDP prior declaration and the 10-order parrot measurement — R2 does not ship without it
   > Spec: specs/planning-artifacts/epics.md#story-5-10
+### The Zero-Nephew Launch — Production Platform & Owner-Run Operations
+> Goal: The shop goes live on a single droplet the owner controls without a developer: one-command deploy and restore, daily backups with a weekly automated restore test and admin-visible status, self-hosted dashboards plus a free external uptime probe, blocking performance gates proven under load — and the cutover executed per the rehearsed runbook with Google rankings preserved. No new FRs: this epic executes FR-14..16's live cutover and owns the operational NFRs (SC-4/NFR-13's home).
+
+- [x] Story 4.1: Production Deployment Platform
+- [x] Story 4.2: Self-Hosted Observability Plane
+- [x] Story 4.3: Backups, One-Command Restore & Weekly Verification
+- [x] Story 4.4: Uptime Probe — External + On-Box
+- [x] Story 4.5: Pre-Launch Load Tests
+- [ ] Story 4.6: Launch — Execute the Cutover & Verify
+  > As a **the owner (launch night) and every visitor arriving from an old Google link**
+  > I want **the rehearsed cutover executed live and the aftermath verified**
+  > So that **the shop wakes up on its new site with rankings, content, and dignity intact**.
+  > AC: Given Epics 1–3 complete, the ops plane green (4.1–4.5), and the CSP-hydration verification green (Story 1.12 probe re-run + Story 1.13 compose-smoke through the production-shaped stack) — flip gate added 2026-11-23, sprint change proposal, When launch night arrives, Then the rehearsed runbook executes live in order: Search Console baseline captured on the legacy site → admin freeze → final legacy import → 301 map activation → DNS flip → post-cutover crawl
+  > AC: Given the two unused GoDaddy CNAMEs (`gestion`, `logs` — legacy-box services the owner confirmed unused on 2026-11-23), When the DNS flip edits the apex A record, Then no runbook step depends on them; they resolve to the new droplet and break harmlessly (nothing consumes them), and deleting the two records is the owner's optional post-launch tidy-up
+  > AC: Given the post-cutover crawl, When it completes, Then every legacy book URL returns a single-hop 301 with 0 × 404/410 (FR-16's live completion; SC-6 sign-off with the reconciliation counts attached)
+  > AC: Given the new site at launch, When verification runs, Then the no-JS crawl of the 100 most-visited URLs passes, production Lighthouse ≥ 90 holds on home/catalog/top book pages, the external TLS scan grades A, and the standing cadences from Story 4.4 (weekly production Lighthouse, post-renewal TLS scan, pdf.js pin-review) are recorded on the launch checklist
+  > AC: Given the first month after relaunch, When staff publish real editions, Then NFR-12's timing is re-verified on 3 real editions (SC-3's month-1 clause), and the owner's help-request count for routine ops reads zero (SC-4)
+  > AC: Given Search Console, When monitored monthly against the captured baseline, Then impressions/clicks are tracked toward parity within 3 months (SC-2's measurement begins here — evidence for the R1→R2 decision gate)
+  > AC: Given Search Console image-query data for the 4–6 weeks after cutover, When the owner reviews legacy `/media/*` traffic, Then the accept-the-loss decision (owner, 2026-11-23) is revisited only if the image-query collapse is material — legacy media remains in `legacy_backup/` so a media URL map can still be built later without re-import
+  > Spec: specs/planning-artifacts/epics.md#story-4-6
 ### Demand Creation & the Moat — Release 3
 > Goal: Gated by R2 metrics proving the team trusts the order pipeline: returning visitors see "new since your last visit" — the full change log since their last visit, not the shelf's 30-day window — without an account; every published book generates its social post in one tap; stand QR posters and Meta ad campaigns land on tracked URLs reported per event and per campaign; after the 50-book pilot meets its exit criterion, search-inside answers page-level queries over the summary corpus and opens the watermarked PDF without raw text ever reaching the browser; and prospective authors take the Publish-With-Us path into a WhatsApp inquiry.
 
@@ -220,3 +220,4 @@
 - Follow TDD methodology (red-green-refactor)
 - One story per Ralph loop iteration
 - Update this file after completing each story
+- 2026-11-23 (owner decision, epics decision-record entry 8): Epic 4's section moved after Epic 5's — the queue now works 5.1→5.10 (R2, dev stack on the Mac) before reaching Story 4.6. **Story 4.6 (launch night) is DEFERRED to an explicit owner signal and is owner-supervised ONLY — never execute it autonomously; if the loop reaches it with no owner go-ahead, STOP and wait.** Story work runs against `deploy/compose.dev.yaml`; no production box exists until the owner-scheduled re-provision (fresh droplet → one-shot deploy.sh → NEW IP → owner's GoDaddy flip; strip the inert `test.daralafak.com` Caddy block at the re-provision).
