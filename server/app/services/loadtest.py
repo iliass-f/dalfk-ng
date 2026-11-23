@@ -15,8 +15,12 @@ block attached to Story 4.6's checklist.
 
 from __future__ import annotations
 
+import contextlib
+import http.client
 import math
+import threading
 import time
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -174,23 +178,81 @@ def _urllib_fetch(url: str, timeout: float) -> int:
         return int(response.status)
 
 
+class _KeepAliveHTTPSClient:
+    """One persistent TLS connection per driver thread.
+
+    A fresh TCP+TLS handshake per request is not how visitors browse:
+    browsers reuse connections, and the per-request handshake CPU on both
+    sides (client and edge) serializes a 100-worker driver long before the
+    server under test is the bottleneck. This client keeps one
+    ``http.client.HTTPSConnection`` alive per thread and reconnects only
+    when the server closed it.
+    """
+
+    def __init__(self) -> None:
+        self._local = threading.local()
+
+    def fetch(self, url: str, timeout: float) -> int:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme != "https":
+            raise LoadTestError("the keep-alive driver speaks https only")
+        host = parsed.hostname or ""
+        port = parsed.port or 443
+        conn: http.client.HTTPSConnection | None = getattr(
+            self._local, "conn", None
+        )
+        if conn is None or conn.host != host or conn.port != port:
+            conn = http.client.HTTPSConnection(host, port, timeout=timeout)
+            self._local.conn = conn
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
+        try:
+            conn.request(
+                "GET",
+                path,
+                headers={
+                    "User-Agent": "dalfk-ng-loadtest/1.0",
+                    "Accept-Encoding": "gzip",
+                    "Connection": "keep-alive",
+                },
+            )
+            response = conn.getresponse()
+            status = int(response.status)
+            response.read()
+            return status
+        except (http.client.HTTPException, OSError):
+            # The server may close an idle keep-alive connection between
+            # requests; reconnect once and let the retry surface real
+            # failures instead of masking them.
+            with contextlib.suppress(Exception):
+                conn.close()
+            self._local.conn = None
+            raise
+
+
 def run_http_load(
     urls: list[str],
     *,
     concurrency: int = 100,
     duration_seconds: float = 20.0,
     timeout: float = 10.0,
-    fetch: Fetch = _urllib_fetch,
+    fetch: Fetch | None = None,
 ) -> LoadResult:
     """Drive ``urls`` from ``concurrency`` workers until the deadline.
 
     Each worker owns its timings, so the sampler needs no lock; the combined
-    result is the same nearest-rank verdict the gate documents.
+    result is the same nearest-rank verdict the gate documents. The default
+    fetcher keeps one connection alive per worker (browsing-realistic); pass
+    ``fetch=_urllib_fetch`` for the fresh-connection-per-request driver.
     """
     if not urls:
         raise LoadTestError("no URLs to load")
     if concurrency < 1 or duration_seconds <= 0:
         raise LoadTestError("concurrency and duration must be positive")
+
+    if fetch is None:
+        fetch = _KeepAliveHTTPSClient().fetch
 
     started = time.monotonic()
     deadline = started + duration_seconds
