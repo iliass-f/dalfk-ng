@@ -25,18 +25,36 @@ from app.models.catalog import Author, Book, Category, Edition
 from app.models.enums import MediaKind
 from app.models.staff import StaffAccount
 from app.routers.auth import current_staff
-from app.services import admin_catalog, catalog
+from app.services import admin_catalog, catalog, staff
 from app.services.catalog import CatalogError
 from app.services.media import errors as media_errors
 from app.services.media import jobs as media_jobs
 from app.services.media import validation as media_validation
 from app.services.media.errors import MediaError
+from app.services.staff import StaffError
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 # FastAPI's Annotated form keeps the dependency out of a default value, which
 # is both the framework's modern style and lint-clean.
 CurrentStaff = Annotated[StaffAccount, Depends(current_staff)]
+
+
+def require_manager(account: CurrentStaff) -> StaffAccount:
+    """The single gate for account management: the ``can_manage_users`` flag.
+
+    There is no roles table and no permission tree; a non-flagged helper gets
+    an Arabic 403 and the SPA never renders the surface for them.
+    """
+    if not account.can_manage_users:
+        raise HTTPException(
+            status_code=403,
+            detail="إدارة الحسابات متاحة للمديرين فقط.",
+        )
+    return account
+
+
+Manager = Annotated[StaffAccount, Depends(require_manager)]
 
 
 class EditionUpdateBody(BaseModel):
@@ -48,6 +66,10 @@ class EditionUpdateBody(BaseModel):
     page_count: int | None = None
     width_mm: int | None = None
     height_mm: int | None = None
+
+
+class AccountCreateBody(BaseModel):
+    account_name: str
 
 
 class BookUpdateBody(BaseModel):
@@ -94,6 +116,38 @@ def _edition_media_payload(session: Session, edition: Edition) -> dict[str, obje
         },
         "jobs": media_jobs.list_statuses(session, edition_id=edition.id, limit=20),
     }
+
+
+def _staff_error(exc: StaffError) -> JSONResponse:
+    return JSONResponse(
+        {
+            "detail": exc.message_ar,
+            "code": exc.code,
+            "fields": {exc.field: exc.message_ar} if exc.field else {},
+        },
+        status_code=400,
+    )
+
+
+def _account_payload(account: StaffAccount) -> dict[str, object]:
+    """The manager screen's roster row — no roles, only the one flag."""
+    return {
+        "id": account.id,
+        "accountName": account.account_name,
+        "isActive": bool(account.is_active),
+        "canManageUsers": bool(account.can_manage_users),
+        "hasTotp": account.totp_secret is not None,
+        "lastLoginAt": (
+            account.last_login_at.isoformat() if account.last_login_at else None
+        ),
+    }
+
+
+def _missing_account() -> HTTPException:
+    return HTTPException(
+        status_code=404,
+        detail="الحساب غير موجود. أعد تحميل الصفحة.",
+    )
 
 
 def _missing_book() -> HTTPException:
@@ -425,3 +479,75 @@ def retry_ingest_job(
                 detail="مهمة المعالجة غير موجودة. أعد تحميل الصفحة.",
             )
         return JSONResponse(payload)
+
+
+@router.get("/accounts")
+def list_staff_accounts(
+    request: Request,
+    manager: Manager,
+) -> JSONResponse:
+    """The manager roster: every account, its state, and the single flag."""
+    del manager
+    with session_scope_for(request.app.state.settings) as session:
+        accounts = staff.list_accounts(session)
+        return JSONResponse({"items": [_account_payload(a) for a in accounts]})
+
+
+@router.post("/accounts", status_code=201)
+def create_staff_account(
+    request: Request,
+    body: AccountCreateBody,
+    manager: Manager,
+) -> JSONResponse:
+    """Create a TOTP-only helper and return the enrollment QR once."""
+    with session_scope_for(request.app.state.settings) as session:
+        try:
+            account, qr = staff.create_staff_account(
+                session,
+                body.account_name,
+                # The flag is bootstrapped by the owner script; the manager
+                # screen creates helpers, never new managers (no RBAC creep).
+                can_manage_users=False,
+                actor_id=manager.id,
+            )
+        except StaffError as exc:
+            session.rollback()
+            return _staff_error(exc)
+        return JSONResponse(
+            {"account": _account_payload(account), "qr": qr}, status_code=201
+        )
+
+
+@router.post("/accounts/{account_id}/deactivate")
+def deactivate_staff_account(
+    request: Request,
+    account_id: int,
+    manager: Manager,
+) -> JSONResponse:
+    with session_scope_for(request.app.state.settings) as session:
+        account = session.get(StaffAccount, account_id)
+        if account is None:
+            raise _missing_account()
+        try:
+            staff.deactivate_account(
+                session, account, actor_id=manager.id
+            )
+        except StaffError as exc:
+            session.rollback()
+            return _staff_error(exc)
+        return JSONResponse(_account_payload(account))
+
+
+@router.post("/accounts/{account_id}/reissue-totp")
+def reissue_staff_totp(
+    request: Request,
+    account_id: int,
+    manager: Manager,
+) -> JSONResponse:
+    """Invalidate the old authenticator secret and show a new QR once."""
+    with session_scope_for(request.app.state.settings) as session:
+        account = session.get(StaffAccount, account_id)
+        if account is None:
+            raise _missing_account()
+        qr = staff.reissue_totp(session, account, actor_id=manager.id)
+        return JSONResponse({"account": _account_payload(account), "qr": qr})

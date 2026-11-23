@@ -157,3 +157,22 @@ export interface EditionMediaPayload {
   };
   jobs: IngestJob[];
 }
+
+
+export interface StaffAccountSummary {
+  id: number;
+  accountName: string;
+  isActive: boolean;
+  canManageUsers: boolean;
+  hasTotp: boolean;
+  lastLoginAt: string | null;
+}
+
+export interface AccountsPayload {
+  items: StaffAccountSummary[];
+}
+
+export interface AccountQrPayload {
+  account: StaffAccountSummary;
+  qr: string;
+}

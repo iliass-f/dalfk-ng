@@ -12,6 +12,7 @@ export const adminStrings = {
   skipToContent: "تجاوز إلى المحتوى",
   primaryNav: "التنقل الرئيسي",
   booksNav: "الكتب",
+  accountsNav: "حسابات الفريق",
   signedInAs: "مسجّل باسم",
   logout: "تسجيل الخروج",
   loginTitle: "دخول فريق دار الأفق",
@@ -179,3 +180,50 @@ export const mediaStrings = {
 export const ADMIN_NAV_ITEMS = [
   { to: "/books", label: adminStrings.booksNav },
 ] as const;
+
+/** Manager-only entries; the shell renders these only with the flag. */
+export const ADMIN_MANAGER_NAV_ITEMS = [
+  { to: "/accounts", label: adminStrings.accountsNav },
+] as const;
+
+
+/** Story 2.6 — the manager roster. One flag, no access tree. */
+export const accountsStrings = {
+  title: "حسابات الفريق",
+  intro:
+    "أنشئ حسابات المساعدين وأوقفها، وأعد إصدار رمز الدخول عند فقدان الهاتف. كل إجراء يُسجَّل باسمك.",
+  createTitle: "حساب مساعد جديد",
+  nameLabel: "اسم الحساب",
+  namePlaceholder: "اكتب اسمًا واضحًا، مثل nadia",
+  create: "أنشئ الحساب",
+  creating: "جارٍ الإنشاء…",
+  listTitle: "الحسابات",
+  active: "نشط",
+  inactive: "موقوف",
+  managerBadge: "مدير",
+  youBadge: "أنت",
+  lastLogin: "آخر دخول:",
+  neverLoggedIn: "لم يدخل بعد.",
+  reissue: "أعد إصدار رمز الدخول",
+  reissuing: "جارٍ الإصدار…",
+  deactivate: "أوقف الحساب",
+  deactivating: "جارٍ الإيقاف…",
+  selfDeactivateHint: "لا يمكنك إيقاف حسابك أنت.",
+  confirmDeactivate: (name: string) =>
+    `إيقاف حساب ${name}؟ لن يستطيع الدخول بعد الآن، وستتوقف جلسته الحالية.`,
+  confirmReissue: (name: string) =>
+    `إعادة إصدار رمز ${name}؟ سيتوقف رمز الهاتف القديم فورًا.`,
+  confirm: "نعم، تابع",
+  cancel: "إلغاء",
+  qrTitle: "رمز التسجيل",
+  qrHint:
+    "امسح هذا الرمز في Google Authenticator على هاتف الموظف الآن. لن يُعرض مرة أخرى.",
+  qrAlt: (name: string) => `رمز تسجيل حساب ${name}`,
+  closeQr: "أغلق الرمز",
+  empty: "لا حسابات بعد.",
+  created: (name: string) => `أُنشئ حساب ${name}. امسح رمزه الآن.`,
+  deactivated: (name: string) => `أُوقف حساب ${name}.`,
+  reissued: (name: string) => `أُصدر رمز جديد لحساب ${name}.`,
+  errorGeneric: "تعذّر إتمام الطلب. أعد المحاولة.",
+  loading: "جارٍ تحميل الحسابات…",
+} as const;

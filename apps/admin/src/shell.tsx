@@ -4,15 +4,20 @@ import { Form, Link, NavLink } from "react-router";
 import { Seal, cx } from "@dalfk/ui";
 
 import type { StaffAccount } from "./lib/api";
-import { ADMIN_NAV_ITEMS, adminStrings } from "./strings";
+import {
+  ADMIN_MANAGER_NAV_ITEMS,
+  ADMIN_NAV_ITEMS,
+  adminStrings,
+} from "./strings";
 
 /**
  * The admin's RTL shell (Story 2.2).
  *
  * Landmarks are explicit (`header` → `nav` → `main`), every interactive target
  * is at least 56px (the counter-tablet floor), and there is deliberately no
- * dashboard furniture: no charts, widgets, counters or permission trees. The
- * nav renders only shipped surfaces via `ADMIN_NAV_ITEMS`.
+ * dashboard furniture: no charts, widgets, counters or access trees. The
+ * nav renders only shipped surfaces via `ADMIN_NAV_ITEMS`; manager surfaces
+ * are added only for an account holding the one flag.
  */
 
 const navItemClass = ({ isActive }: { isActive: boolean }) =>
@@ -54,11 +59,13 @@ export function AdminShell({ account, children }: AdminShellProps) {
             aria-label={adminStrings.primaryNav}
             className="flex items-stretch"
           >
-            {ADMIN_NAV_ITEMS.map((item) => (
-              <NavLink key={item.to} to={item.to} className={navItemClass}>
-                {item.label}
-              </NavLink>
-            ))}
+            {[...ADMIN_NAV_ITEMS, ...(account.can_manage_users ? ADMIN_MANAGER_NAV_ITEMS : [])].map(
+              (item) => (
+                <NavLink key={item.to} to={item.to} className={navItemClass}>
+                  {item.label}
+                </NavLink>
+              ),
+            )}
           </nav>
 
           <div className="ms-auto flex flex-wrap items-center gap-3">

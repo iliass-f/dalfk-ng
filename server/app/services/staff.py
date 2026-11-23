@@ -24,7 +24,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pyotp.totp import TOTP
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.responses import Response
 
@@ -41,12 +41,20 @@ _password_hasher = PasswordHasher()
 
 
 class StaffError(Exception):
-    """A rejected account action, carrying the Arabic message for staff."""
+    """A rejected account action, carrying the Arabic message for staff.
 
-    def __init__(self, message_ar: str, *, code: str) -> None:
+    ``field`` names the form control for the manager screen (Story 2.6), so a
+    duplicate or empty account name renders beneath the input rather than in a
+    distant banner. Non-form callers leave it None.
+    """
+
+    def __init__(
+        self, message_ar: str, *, code: str, field: str | None = None
+    ) -> None:
         super().__init__(message_ar)
         self.message_ar = message_ar
         self.code = code
+        self.field = field
 
 
 @dataclass(frozen=True)
@@ -104,10 +112,22 @@ def create_staff_account(
     """
     name = normalize_account_name(account_name)
     if not name:
-        raise StaffError("اسم الحساب مطلوب. أدخل اسمًا واضحًا.", code="name_required")
+        raise StaffError(
+            "اسم الحساب مطلوب. أدخل اسمًا واضحًا.",
+            code="name_required",
+            field="account_name",
+        )
+    if len(name) > 80:
+        raise StaffError(
+            "اسم الحساب طويل جدًا. اختصره إلى 80 حرفًا أو أقل.",
+            code="name_too_long",
+            field="account_name",
+        )
     if session.scalar(select(StaffAccount.id).where(StaffAccount.account_name == name)):
         raise StaffError(
-            "اسم الحساب مستخدم بالفعل. اختر اسمًا آخر.", code="name_taken"
+            "اسم الحساب مستخدم بالفعل. اختر اسمًا آخر.",
+            code="name_taken",
+            field="account_name",
         )
 
     secret = pyotp.random_base32()
@@ -130,6 +150,109 @@ def create_staff_account(
         },
     )
     return account, qr_data_url(name, secret)
+
+
+def list_accounts(session: Session) -> list[StaffAccount]:
+    """The manager roster, alphabetical — one flag, no roles tree."""
+    return list(
+        session.scalars(
+            select(StaffAccount).order_by(
+                StaffAccount.account_name.asc(), StaffAccount.id.asc()
+            )
+        ).all()
+    )
+
+
+def deactivate_account(
+    session: Session,
+    account: StaffAccount,
+    *,
+    actor_id: int | None = None,
+) -> StaffAccount:
+    """Turn off a helper's access immediately and keep it on the record.
+
+    ``current_staff`` re-reads ``is_active`` on every request, so an existing
+    signed cookie stops working at the next call — deactivation is not a
+    delayed promise. The acting manager loses neither their own access nor the
+    ability to sign in (no self-lockout).
+    """
+    if account.id is None:
+        raise StaffError(
+            "لم يُحفظ الحساب بعد. أعد المحاولة.", code="account_not_persisted"
+        )
+    if actor_id is not None and account.id == actor_id:
+        raise StaffError(
+            "لا يمكنك إيقاف حسابك أنت. اطلب من مدير آخر إن لزم.",
+            code="cannot_deactivate_self",
+        )
+    if not account.is_active:
+        return account
+
+    if account.can_manage_users:
+        active_managers = int(
+            session.scalar(
+                select(func.count(StaffAccount.id)).where(
+                    StaffAccount.can_manage_users.is_(True),
+                    StaffAccount.is_active.is_(True),
+                )
+            )
+            or 0
+        )
+        if active_managers <= 1:
+            raise StaffError(
+                "لا يمكن إيقاف آخر حساب مدير نشط. أضف مديرًا آخر أولًا.",
+                code="last_manager",
+            )
+
+    account.is_active = False
+    account.failed_attempts = 0
+    account.locked_until = None
+    session.flush()
+    change_log.append(
+        session,
+        "user_deactivated",
+        actor_id=actor_id,
+        payload={
+            "account_id": account.id,
+            "account_name": account.account_name,
+        },
+    )
+    return account
+
+
+def reissue_totp(
+    session: Session,
+    account: StaffAccount,
+    *,
+    actor_id: int | None = None,
+) -> str:
+    """Replace an account's TOTP secret and return a fresh enrollment QR.
+
+    The old six-digit codes stop verifying because the secret they were derived
+    from no longer exists; the lost phone's authenticator is worthless. A lock
+    or failure streak is cleared at the same moment, so the new phone can sign
+    in immediately. The action is logged with the acting manager.
+    """
+    if account.id is None:
+        raise StaffError(
+            "لم يُحفظ الحساب بعد. أعد المحاولة.", code="account_not_persisted"
+        )
+
+    secret = pyotp.random_base32()
+    account.totp_secret = secret
+    account.failed_attempts = 0
+    account.locked_until = None
+    session.flush()
+    change_log.append(
+        session,
+        "totp_re_issued",
+        actor_id=actor_id,
+        payload={
+            "account_id": account.id,
+            "account_name": account.account_name,
+        },
+    )
+    return qr_data_url(account.account_name, secret)
 
 
 def create_owner(

@@ -5,6 +5,12 @@ import BooksRoute, {
   BooksRouteBoundary,
   booksLoader,
 } from "./routes/books";
+import AccountsRoute, {
+  AccountsHydrateFallback,
+  AccountsRouteBoundary,
+  accountsAction,
+  accountsLoader,
+} from "./routes/accounts";
 import LoginRoute, {
   LoginRouteBoundary,
   loginAction,
@@ -49,6 +55,14 @@ export const router = createBrowserRouter(
           loader: booksLoader,
           ErrorBoundary: BooksRouteBoundary,
           HydrateFallback: BooksHydrateFallback,
+        },
+        {
+          path: "accounts",
+          Component: AccountsRoute,
+          loader: accountsLoader,
+          action: accountsAction,
+          ErrorBoundary: AccountsRouteBoundary,
+          HydrateFallback: AccountsHydrateFallback,
         },
         {
           path: "books/:bookId",

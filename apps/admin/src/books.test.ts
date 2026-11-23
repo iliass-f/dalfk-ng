@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BOOK_ROW_CLASS, booksPath } from "./routes/books";
-import { ADMIN_NAV_ITEMS } from "./strings";
+import { ADMIN_MANAGER_NAV_ITEMS, ADMIN_NAV_ITEMS } from "./strings";
 
 describe("books list URLs", () => {
   it("keeps page 1 clean and shareable", () => {
@@ -18,6 +18,15 @@ describe("books list URLs", () => {
 describe("admin shell guard rails", () => {
   it("navigates only to shipped surfaces (no dead ledger/stats links)", () => {
     expect(ADMIN_NAV_ITEMS.map((item) => item.to)).toEqual(["/books"]);
+    expect(ADMIN_MANAGER_NAV_ITEMS.map((item) => item.to)).toEqual([
+      "/accounts",
+    ]);
+    const all = [...ADMIN_NAV_ITEMS, ...ADMIN_MANAGER_NAV_ITEMS].map(
+      (item) => item.to,
+    );
+    for (const unshipped of ["/ledger", "/stats", "/ingest", "/settings"]) {
+      expect(all).not.toContain(unshipped);
+    }
   });
 
   it("uses one 56px row geometry for real rows and skeletons", () => {

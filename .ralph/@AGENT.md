@@ -447,6 +447,37 @@ camera slots (front/back) and a summary drop-zone, then the edition's job list.
   `tests/test_admin_media.py` enqueues through the API and then drives
   `process_job` explicitly.
 
+## Account Management via the Manager Flag (Story 2.6)
+
+`/admin/accounts` is the manager roster. The route is only rendered for an
+account holding `can_manage_users`; a helper who types the URL is redirected to
+`/books` by the loader, and the API refuses every manager endpoint with an
+Arabic 403.
+
+- **Endpoints** (all behind `require_manager` in `routers/admin.py`):
+  `GET /api/admin/accounts`, `POST /api/admin/accounts`,
+  `POST /api/admin/accounts/{id}/deactivate`,
+  `POST /api/admin/accounts/{id}/reissue-totp`. Every mutation passes the
+  acting manager as `actor_id`, so `change_log` carries
+  `user_created` / `user_deactivated` / `totp_re_issued` attributed to them.
+- **Creation** — TOTP-only helper (no password parameter exists); the response
+  carries the enrollment QR data URL exactly once. The manager screen forces
+  `can_manage_users=False`; the flag is bootstrapped only by
+  `python -m app.create_staff --manager` / `bootstrap_owner`.
+- **Deactivation** — sets `is_active=False`; `current_staff` re-reads the row on
+  every request, so the helper's existing cookie stops working immediately and
+  sign-in answers 403. Self-deactivation is refused; an inactive account is a
+  no-op.
+- **TOTP re-issue** — replaces the secret (old six-digit codes no longer
+  verify), clears lock/failure counters, returns a fresh QR, and logs the
+  action. The old phone's authenticator is useless from that moment.
+- **No access machinery** — the flag is one boolean shown as a «مدير» badge;
+  there is no roles table (schema guard) and no access UI (the SPA source guard
+  `src/no-access-ui.test.ts` forbids RBAC vocabulary/routes anywhere).
+- **Tests** — `tests/test_admin_accounts.py` covers the 403 gate, creation +
+  QR + sign-in parity, stale-code invalidation, session death on deactivation,
+  and attribution for each action.
+
 
 
 ## Key Learnings

@@ -142,7 +142,7 @@
   > AC: Given the ingest jobs surface in the admin, When jobs run, Then status and retry state are visible per job, restart-safe per Story 1.3
   > AC: Given the full new-edition journey (clone → capture → ingest → review → publish), When timed per NFR-12's protocol — each staff member, 3 editions, Then every trial completes in < 5 minutes with zero developer steps (SC-3; evidence recorded for R1 sign-off)
   > Spec: specs/planning-artifacts/epics.md#story-2-5
-- [ ] Story 2.6: Account Management via the Manager Flag
+- [x] Story 2.6: Account Management via the Manager Flag
   > As a **flagged manager (the boss or the uncle)**
   > I want **to add helper accounts, deactivate them, and re-issue authenticator QRs when phones are lost**
   > So that **delegation is explicit and every account action is on the record — with no permission machinery anywhere**.

@@ -18,6 +18,7 @@ pnpm --filter admin test
 | `src/routes/root.tsx` | session gate + RTL shell route, Arabic error boundary |
 | `src/routes/login.tsx` | staff (name + 6-digit code) and owner (password) sign-in |
 | `src/routes/books.tsx` | catalog list: search, pagination, shared-geometry skeletons |
+| `src/routes/accounts.tsx` | manager-only roster: create/deactivate/re-issue QR |
 | `src/routes/book-editor.tsx` | lazy-loaded editor route (book + latest edition) |
 | `src/components/book-editor.tsx` | Arabic-first RTL form (React Aria + react-hook-form) |
 | `src/components/media-ingest-panel.tsx` | Scanner Bridge: jacket capture, summary drop, job polling |
