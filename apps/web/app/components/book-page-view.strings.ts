@@ -25,8 +25,8 @@ export const bookPageStrings = {
   dimensionsLabel: "القياس",
   dimensions: (width: number, height: number) => `${width}×${height} مم`,
   authorsLabel: "المؤلفون",
-  publisherName: "دار الأفق للنشر والتوزيع",
-  noAuthor: "دار الأفق",
+  publisherName: "دار الآفاق المغربية للنشر والتوزيع",
+  noAuthor: "دار الآفاق المغربية",
   breadcrumbBooks: "الكتب",
   // Story 1.7 — the inspectable book.
   descriptionTitle: "عن الكتاب",
@@ -58,5 +58,5 @@ export const bookPageStrings = {
     author: string,
     editionNumber: number | string,
     year: string,
-  ) => `${title} — ${author}. الطبعة ${editionNumber}، ${year}. دار الأفق للنشر والتوزيع.`,
+  ) => `${title} — ${author}. الطبعة ${editionNumber}، ${year}. دار الآفاق المغربية للنشر والتوزيع.`,
 } as const;

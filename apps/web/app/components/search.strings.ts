@@ -37,5 +37,5 @@ export const searchStrings = {
   groupCount: (count: number) =>
     count === 1 ? "نتيجة واحدة" : `${count} نتيجة`,
   metaDescription: (query: string) =>
-    `نتائج البحث عن «${query}» في فهرس دار الأفق القانوني، مجموعة بحسب بنية القانون.`,
+    `نتائج البحث عن «${query}» في فهرس دار الآفاق المغربية القانوني، مجموعة بحسب بنية القانون.`,
 } as const;

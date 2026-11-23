@@ -8,7 +8,7 @@ import { rootStrings } from "../app/strings";
 
 const html = renderToStaticMarkup(
   <DocumentShell
-    head={<title>دار الأفق</title>}
+    head={<title>دار الآفاق المغربية</title>}
   >
     <main id="main">
       <p>محتوى</p>

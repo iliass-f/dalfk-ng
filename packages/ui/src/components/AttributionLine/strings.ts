@@ -4,7 +4,7 @@
  * fragments breaks RTL word order for a screen reader.
  */
 export const attributionLineStrings = {
-  selfPublisher: "دار الأفق للنشر والتوزيع",
+  selfPublisher: "دار الآفاق المغربية للنشر والتوزيع",
   publishedBy: "صدر عن",
   distributedFor: "نُشر لـ",
   coPublished: "بالاشتراك مع",

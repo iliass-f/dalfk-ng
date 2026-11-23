@@ -5,6 +5,6 @@ export const categoryStrings = {
   titlePaged: (name: string, page: number) =>
     `كتب ${name} — الصفحة ${page}`,
   description: (name: string) =>
-    `كتب دار الأفق في ${name}: الطبعة الحالية، حالة التوفّر، والسعر الثابت.`,
+    `كتب دار الآفاق المغربية في ${name}: الطبعة الحالية، حالة التوفّر، والسعر الثابت.`,
   intro: "الطبعات الحالية في هذه الفئة — حالة المخزون كما هي اليوم.",
 } as const;

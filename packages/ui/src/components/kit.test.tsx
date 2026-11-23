@@ -104,8 +104,8 @@ describe("AttributionLine", () => {
     );
 
     expect(published).toContain("صدر عن");
-    expect(published).toContain("دار الأفق للنشر والتوزيع");
-    expect(published).toContain('aria-label="صدر عن دار الأفق للنشر والتوزيع"');
+    expect(published).toContain("دار الآفاق المغربية للنشر والتوزيع");
+    expect(published).toContain('aria-label="صدر عن دار الآفاق المغربية للنشر والتوزيع"');
 
     expect(distributed).toContain("نُشر لـ");
     expect(distributed).toContain('aria-label="نُشر لـ مكتبة النجاح"');
@@ -131,10 +131,10 @@ describe("PriceTag", () => {
 describe("Seal", () => {
   it("is decorative unless given a label", () => {
     const decorative = render(<Seal />);
-    const labelled = render(<Seal label="ختم دار الأفق" />);
+    const labelled = render(<Seal label="ختم دار الآفاق المغربية" />);
     expect(decorative).toContain('aria-hidden="true"');
     expect(labelled).toContain('role="img"');
-    expect(labelled).toContain('aria-label="ختم دار الأفق"');
+    expect(labelled).toContain('aria-label="ختم دار الآفاق المغربية"');
     expect(labelled).not.toContain('aria-hidden="true"');
   });
 });
@@ -189,7 +189,7 @@ describe("BookCard", () => {
     <BookCard
       href="/books/code"
       title="قانون الالتزامات والعقود"
-      author="دار الأفق"
+      author="دار الآفاق المغربية"
       priceCentimes={7000}
       stock={{ state: "available" }}
       {...overrides}
@@ -291,7 +291,7 @@ describe("kit colour discipline", () => {
         <BookCard
           href="/books/code"
           title="كتاب"
-          author="دار الأفق"
+          author="دار الآفاق المغربية"
           priceCentimes={7000}
           stock={{ state: "available" }}
         />

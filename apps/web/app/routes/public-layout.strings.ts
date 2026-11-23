@@ -1,7 +1,7 @@
 /** Arabic strings for the public site chrome (header, navigation, footer). */
 export const layoutStrings = {
-  homeLabel: "دار الأفق — الصفحة الرئيسية",
-  siteName: "دار الأفق",
+  homeLabel: "دار الآفاق المغربية — الصفحة الرئيسية",
+  siteName: "دار الآفاق المغربية",
   tagline: "الكتب القانونية المغربية",
   mainNavLabel: "التنقّل الرئيسي",
   catalog: "الكتب",
@@ -10,6 +10,6 @@ export const layoutStrings = {
   phoneLabel: "اتصل بنا: 05 22 83 33 99",
   phoneNumber: "05 22 83 33 99",
   phoneHref: "tel:+212522833399",
-  footerNote: "دار الأفق — ناشر الكتب القانونية. نؤكد كل طلب هاتفيًا أو عبر واتساب.",
-  sealLabel: "ختم دار الأفق",
+  footerNote: "دار الآفاق المغربية — ناشر الكتب القانونية. نؤكد كل طلب هاتفيًا أو عبر واتساب.",
+  sealLabel: "ختم دار الآفاق المغربية",
 } as const;

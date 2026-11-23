@@ -5,7 +5,7 @@ export const authorStrings = {
   worksPaged: (name: string, page: number) =>
     `أعمال ${name} — الصفحة ${page}`,
   description: (name: string) =>
-    `أعمال ${name} المنشورة عن دار الأفق: الطبعات الحالية وحالة التوفّر.`,
+    `أعمال ${name} المنشورة عن دار الآفاق المغربية: الطبعات الحالية وحالة التوفّر.`,
   photoAlt: (name: string) => `صورة ${name}`,
   noBio: "لا توجد سيرة مختصرة بعد.",
 } as const;
