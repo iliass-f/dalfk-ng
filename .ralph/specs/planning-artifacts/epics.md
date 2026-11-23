@@ -1076,9 +1076,9 @@ So that **the shop's server is mine to run, not a developer's to visit**.
 **When** provisioned by the Ansible role
 **Then** its auth configuration (user/token database backing the orders-topic ACL) is provisioned, and Caddy exposes the ntfy endpoints only as required for authenticated device subscribe/publish — Story 5.3's protected topic has its enforcement home here (DR-3's perimeter holds on the notification plane)
 
-**Given** the droplet's 2 GB memory envelope
+**Given** the droplet's 1 GB memory envelope (owner decision C, 2026-11-23 — budget-first sizing on a Debian 13 host, with Story 4.5 as the measuring instrument and a pre-authorized 2 GB bump at the flip gate)
 **When** the Compose stack is inspected
-**Then** per-service `mem_limit`s are set (the app's limit sized above the ingest spike), a swap file is provisioned by the Ansible role, and the builder runs under a Node heap cap (`--max-old-space-size`); the builder defers while ingest jobs are processing, and the documented fallback is a vertical bump to 4 GB if measurement demands
+**Then** per-service `mem_limit`s are set (the app's limit sized above the ingest spike), a ≥ 4 GB swap file is provisioned by the Ansible role and is load-bearing at this envelope, and the builder runs under a tightened Node heap cap (`--max-old-space-size`); the builder defers while ingest jobs are processing, and the documented fallback is the pre-authorized vertical bump to 2 GB at the Story-4.6 flip gate if measurement demands
 
 **Given** Caddy in front
 **When** the site is served
@@ -1193,8 +1193,8 @@ So that **relaunch day doesn't become outage day**.
 **Then** page serving stays within budget (CPU-bound media work stays off the request path per the architecture)
 
 **Given** the dangerous coincidence — a full Node rebuild triggered during a large-summary ingest
-**When** both run concurrently on the 2 GB droplet
-**Then** no OOM kills occur and page serving stays within budget — Story 4.1's memory controls (per-service mem_limits, the swap file, the builder heap cap, the builder-defers-while-ingesting rule) hold under exactly this scenario
+**When** both run concurrently on the 1 GB droplet (owner decision C, 2026-11-23; swap made load-bearing)
+**Then** no OOM kills occur and page serving stays within budget — Story 4.1's memory controls (per-service mem_limits, the swap file, the builder heap cap, the builder-defers-while-ingesting rule) hold under exactly this scenario; if it cannot hold at 1 GB, the pre-authorized 2 GB bump at the flip gate fires
 
 **Given** the results
 **When** recorded
@@ -1658,3 +1658,5 @@ Recorded via the sprint change proposal (`sprint-change-proposal-2026-11-23.md`)
 2. **Legacy `/media/*` image URLs (Ledger ⑧)**: accepted loss at cutover. Revisited only on material Search Console image-query evidence in the 4–6 weeks after launch (Story 4.6 verification); legacy media stays in `legacy_backup/` so a media URL map can be built later without re-import.
 3. **CSP amendment (Ledger ①)**: `script-src 'self' 'unsafe-inline'` accepted with documented justification and compensating controls — architecture, Transport & security headers row, amended 2026-11-23. Implemented by Story 1.12; guarded by Story 1.13's compose-smoke gate.
 4. **Standing lesson (Ledger E)**: validate generated artifacts (maps, CSP, URLs) against the LIVE legacy site / real stack, never against the generator's own output — three strikes of one class (Docker pair, 301 pattern, CSP) made mechanical by Story 1.13.
+5. **Droplet envelope (owner, 2026-11-23 pre-Epic-4 session)**: budget-first sizing — **1 GB class on a Debian 13 host** (decision C) with the existing memory controls made load-bearing: a ≥ 4 GB Ansible-provisioned swap file, a tightened builder Node heap cap, the builder-defers-while-ingesting rule unchanged. Story 4.5's load test is the measuring instrument on the real box; the **pre-authorized fallback is a vertical bump to 2 GB at the Story-4.6 flip gate** if its measurements demand it. Stories 4.1/4.5 ACs amended accordingly; the architecture's sizing note carries a dated amendment.
+6. **SMTP resolved (owner, 2026-11-23 pre-Epic-4 session)**: real delivery via the owner's **Gmail App Password** — the jobs-table pipeline is endpoint-agnostic, so cutover is five env vars, and switching to the uncle's Gmail later is the same five vars. Customer-facing email (Epic 5's parrot leg) is revisited in R2. The 4.6 "SMTP real-vs-deferred" stop point is thereby resolved early: real, personal-Gmail, customer-mail deferred.

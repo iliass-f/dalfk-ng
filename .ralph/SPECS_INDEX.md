@@ -1,7 +1,7 @@
 # Specs Index
 
-Generated: 2026-11-23T15:19:05.880Z
-Total: 17 files (743 KB)
+Generated: 2026-11-23T17:11:12.611Z
+Total: 17 files (746 KB)
 
 ## Reading Order
 
@@ -12,7 +12,7 @@ Total: 17 files (743 KB)
 2. **planning-artifacts/architecture-dalfk-ng-2026-11-22.md** (71 KB) [LARGE]
    Architecture Decision Document - scan headers, read relevant sections
 
-3. **planning-artifacts/epics.md** (129 KB) [LARGE]
+3. **planning-artifacts/epics.md** (130 KB) [LARGE]
    dalfk-ng - Epic Breakdown - scan headers, read relevant sections
 
 4. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run1.md** (60 KB) [LARGE]
@@ -48,8 +48,8 @@ Total: 17 files (743 KB)
    UX Design Workflow Handoff — dalfk-ng
 
 ### Low Priority (Optional)
-14. **SESSION-HANDOFF.md** (9 KB)
-   Session Handoff v3 — dalfk-ng (BMAD/BMALPH accompaniment)
+14. **SESSION-HANDOFF.md** (10 KB)
+   Session Handoff v3.1 — dalfk-ng (BMAD/BMALPH accompaniment)
 
 15. **brainstorming/brainstorming-session-2026-11-22-0014.md** (26 KB)
    Brainstorming Session Results

@@ -1,8 +1,9 @@
-# Session Handoff v3 — dalfk-ng (BMAD/BMALPH accompaniment)
+# Session Handoff v3.1 — dalfk-ng (BMAD/BMALPH accompaniment)
 
-_Updated: 2026-11-23 ~15:30. Supersedes v2 (purged — fully ingested). The
-adjustment sprint is DONE; what remains is the droplet, Epic 4, and the
-standing stop points. Read this whole file, then execute "The path"._
+_Updated: 2026-11-23 ~16:15. Supersedes v3's state snapshot (adjustment fixes +
+Story 1.17 landed). Ralph still parked at the 1.16 → 4.1 boundary; next task =
+**Story 1.17 (About page)**, then 4.1. Read this whole file, then execute "The
+path"._
 
 ## What this project is
 
@@ -15,9 +16,18 @@ planning artifacts + the Ralph autonomous loop (`bmalph run`).
 
 ## State snapshot (verified, not assumed)
 
-- **27/49 stories — Epics 1–3 + the five course-corrected stories DONE.**
+- **27/50 stories done — Epics 1–3 + the five course-corrected stories.**
   Ralph stopped cleanly (`status.json`: stopped/SIGTERM) by the watcher at the
-  1.16 → 4.1 boundary. Next task = **Story 4.1** (first droplet-dependent one).
+  1.16 → 4.1 boundary. Next task = **Story 1.17** (About page, added 2026-11-23
+  post-handoff), then **4.1** (first droplet-dependent one).
+- **Owner-reported adjustment batch DONE and CI-green** (through `d4023e6`):
+  company name → دار الآفاق المغربية (`3da923e`); stock-filter views prerendered
+  — the /catalog/stock/* 404s fixed (`63742b6`); look-inside copy says فهرس,
+  never ملخّص (`907ab86`); the REAL seal traced from the owner's PSD into
+  `Seal.tsx` + favicon (`970692d`). All verified live on the dev stack.
+- **Story 1.17 is in the ledger** (`ed92784`) and the plan was regenerated with
+  the 27 done markers restored (the `implement --force` reset hazard, handled —
+  `d4023e6`). Sprint-status.yaml reconciled (1.15/1.16 done, 1.17 backlog).
 - **The 2026-11-23 sprint change proposal is fully implemented**: stories
   1.12 (CSP & hydration repair), 1.13 (compose-smoke e2e through real Caddy,
   now a blocking CI job — CI runs are slower now, that's normal), 1.14 (author
@@ -30,8 +40,8 @@ planning artifacts + the Ralph autonomous loop (`bmalph run`).
   the two-policy intersection rule. Hydration verified by probe: 48 search
   result links, 0 console errors, JacketPairViewer opens, combobox returns
   5 books + 3 authors.
-- **CI green through `00d0497`** (summary-reader all-pages fix). Interleaved
-  clean: Ralph's story commits + the session's fix commits.
+- **CI green through `d4023e6`** (all adjustment fixes + the seal + planning).
+  Interleaved clean: Ralph's story commits + the session's fix commits.
 - **Dev stack UP with the real catalog** (2,100 books; 1,254 watermarked
   summaries now rendered in full). Caddy on **8443** (https) / 8080 (http→308).
   Alembic `d4e5f6a7b8c9` (ingest_jobs.author_id) applied to the dev volume.
@@ -67,7 +77,8 @@ planning artifacts + the Ralph autonomous loop (`bmalph run`).
    `~/.ssh/dalfk-ng_do` (alias `dalfk` in `~/.ssh/config` — fill in the IP;
    public key fingerprint SHA256:9DzNL0CgCdvxCEhZcElkkbWIc4Uog9ZNPvjZ3v/4T1o).
    Owner also locates the daralafak.com DNS/registrar login (access only).
-2. **Resume Ralph** (`bmalph run`) → Epic 4 cooks: 4.1 (Ansible provision →
+2. **Resume Ralph** (`bmalph run`) → Story 1.17 (About page) cooks first — pure
+   web work, no droplet needed — then Epic 4: 4.1 (Ansible provision →
    harden → docker → stack → seed-restore; runs against the droplet), 4.2–4.5
    (observability, backups, uptime, load tests), then **4.6 = the flip**.
    Flip gate (added by the proposal): CSP-hydration verification green
