@@ -11,13 +11,13 @@
 #
 # Environment:
 #   COMPOSE_FILE            default /srv/dalfk/compose.yaml
-#   LOADTEST_PAGES          default 200
+#   LOADTEST_PAGES          default 17 (largest actual catalog summary)
 #   LOADTEST_BUILD_TIMEOUT  default 600 seconds
 
 set -uo pipefail
 
 COMPOSE_FILE="${COMPOSE_FILE:-/srv/dalfk/compose.yaml}"
-PAGES="${LOADTEST_PAGES:-200}"
+PAGES="${LOADTEST_PAGES:-17}"
 BUILD_TIMEOUT="${LOADTEST_BUILD_TIMEOUT:-600}"
 
 compose() { docker compose -f "$COMPOSE_FILE" "$@"; }

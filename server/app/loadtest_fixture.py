@@ -31,7 +31,12 @@ from app.models.ingest import IngestJob
 from app.services import change_log
 from app.services.media import jobs as media_jobs
 
-DEFAULT_PAGES = 200
+# The coincidence gate stresses the REAL worst case, not a fiction: the
+# largest actual summary in the migrated catalog is 17 pages (book 863,
+# 3.4 MB, measured 2026-11-23). The owner confirmed summaries never
+# exceed ~20 pages. Override with --pages / LOADTEST_PAGES if a future
+# catalog ever grows a larger one.
+DEFAULT_PAGES = 17
 
 
 def build_large_summary(pages: int) -> bytes:

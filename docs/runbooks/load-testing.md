@@ -79,7 +79,7 @@ the launch folder.
 
 The coincidence script:
 
-1. enqueues a **200-page** summary scan through the real pipeline
+1. enqueues the catalog's **largest actual summary** (17 pages, book 863 — the real worst case, measured 2026-11-23) through the real pipeline
    (`app.loadtest_fixture`) and appends `load_test_started` to `change_log`;
 2. the builder defers while `ingestActive`, then runs the full Node rebuild;
 3. the trigger waits for both and prints `ingestCompleted`/`rebuildCompleted`;
