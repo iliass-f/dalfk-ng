@@ -46,15 +46,7 @@
 - [x] Story 4.2: Self-Hosted Observability Plane
 - [x] Story 4.3: Backups, One-Command Restore & Weekly Verification
 - [x] Story 4.4: Uptime Probe — External + On-Box
-  > As a **the owner**
-  > I want **an uptime watch that lives outside the server it watches**
-  > So that **a dead droplet can't tell me everything is fine**.
-  > AC: Given the free external prober (UptimeRobot-class), When configured on the public URL at a 5-minute interval, Then outages alert through email + ntfy, and the probe's own status page/URL is documented in the runbook
-  > AC: Given the on-box Grafana health checks, When an app-level fault occurs (error-rate spike, latency, backup failure), Then they alert through ntfy as defense in depth — the external plane catches droplet/network outages, the on-box plane catches application faults (NFR-6's two planes)
-  > AC: Given a month in production, When uptime is measured, Then the external monitor's monthly report evidences NFR-6's ≥ 99.5% target
-  > AC: Given the standing production-check cadences the NFRs name (NFR-1 weekly production Lighthouse, NFR-9 post-renewal TLS scan, the pdf.js pin-review tickler), When the host-level cron runs beside the backup scripts, Then the weekly production Lighthouse capture reports on home/catalog/top book pages, a TLS-grade scan fires on Caddy's certificate-renewal event, and the pin-review tickler re-evaluates the pdf.js 2.16.x pin against the NFR-15 device floor — Story 4.6's launch checklist records all three as standing cadences, not one-time checks
-  > Spec: specs/planning-artifacts/epics.md#story-4-4
-- [ ] Story 4.5: Pre-Launch Load Tests
+- [x] Story 4.5: Pre-Launch Load Tests
   > As a **a visitor on launch day (spike traffic)**
   > I want **the single-server shape proven at load before the flip**
   > So that **relaunch day doesn't become outage day**.

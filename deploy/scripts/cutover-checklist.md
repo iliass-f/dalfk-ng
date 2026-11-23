@@ -28,6 +28,20 @@ evidence bundle. `./deploy/scripts/cutover.sh status` shows every step's state.
 A failure stops the run, marks that step **failed**, releases the admin freeze,
 and leaves the evidence directory in place.
 
+## Pre-launch load-test gates (Story 4.5 — PASS/FAIL, not notes)
+
+Run against the production-shaped rehearsal stack and attach the JSON/Markdown
+reports. Any ❌ stays recorded; the coincidence failure is the pre-authorized
+2 GB bump signal at the Story 4.6 flip gate.
+
+| Gate | Budget | Evidence | Verdict |
+| --- | --- | --- | --- |
+| Prerendered pages at 100 concurrent (NFR-4) | p95 ≤ 200 ms | `deploy/loadtest-reports/loadtest-pages-*.json` | ✅ / ❌ |
+| `/api/search` at 100 concurrent (NFR-5) | p95 ≤ 1 s | `deploy/loadtest-reports/loadtest-search-*.json` | ✅ / ❌ |
+| Media-processing spike during traffic (NFR-4) | page p95 ≤ 200 ms | `loadtest-coincidence-*.json` + ingest log | ✅ / ❌ |
+| Large-summary ingest × full rebuild on 1 GB | OOM kills = 0, ingest + rebuild complete | `loadtest-coincidence-*.json` | ✅ / ❌ |
+| 2 GB bump decision if the coincidence fails | recorded, not re-run away | launch decision note | ✅ / ❌ |
+
 ## Standing cadences (Story 4.4 — recorded at launch, not one-time checks)
 
 The `checks` Ansible role installs `/etc/cron.d/dalfk-checks` beside the backup

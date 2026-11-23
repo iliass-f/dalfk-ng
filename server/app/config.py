@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     # address is the account's own mailbox (set at bootstrap), not a global.
     public_origin: str = "http://localhost:8443"
     recovery_link_ttl_seconds: int = 15 * 60
+    # Story 1.9's anti-abuse window. Story 4.5 turns it off only on the
+    # rehearsal stack to measure NFR-5's raw search p95 at 100 concurrent users;
+    # production always keeps it on (a 429 in a load report is a gate failure).
+    search_rate_limit_enabled: bool = True
 
     # Story 4.4 — the weekly production Lighthouse capture calls PageSpeed
     # Insights (Google's hosted Lighthouse, mobile strategy). No key is
@@ -111,7 +115,6 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
-
     @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_host and self.smtp_from)

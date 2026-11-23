@@ -30,6 +30,9 @@ ALLOWED_WRITE_MODULES = {
     # archive. It is never an ingest path — staff uploads still go through
     # storage.py, and no route can call this service.
     "server/app/services/backup.py",
+    # Story 4.5: the load CLI writes operator-chosen JSON/Markdown reports,
+    # never the media volume.
+    "server/app/loadtest.py",
 }
 WRITE_METHODS = {
     "write_bytes",
@@ -101,6 +104,9 @@ def test_ingest_jobs_status_is_owned_by_the_runner() -> None:
         "server/app/services/media/jobs.py",
         # Story 4.2: read-only observability gauges; never constructs/changes.
         "server/app/services/media/health.py",
+        # Story 4.5: the load fixture submits through submit_ingest_job and
+        # only reads the job's status while it waits; it never writes status.
+        "server/app/loadtest_fixture.py",
     }
     offenders: list[str] = []
     for path in sorted(APP_ROOT.rglob("*.py")):

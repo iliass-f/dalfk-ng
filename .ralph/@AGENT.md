@@ -530,6 +530,44 @@ ingest failures). A dead droplet cannot report its own death.
   sitemap discovery, fetch wiring) and `tests/test_uptime_ops.py`
   (script/role/cron/runbook/ntfy contract).
 
+## Pre-Launch Load Tests (Story 4.5)
+
+The launch gates are measured, not argued: p95 ≤ 200 ms for cached/prerendered
+pages at 100 concurrent users (NFR-4), p95 ≤ 1 s for `/api/search` (NFR-5), and
+the dangerous coincidence (large-summary ingest × full Node rebuild on 1 GB)
+with zero OOM kills. Results attach to Story 4.6 as PASS/FAIL.
+
+```bash
+LOADTEST_BASE_URL=https://<rehearsal-host> ./deploy/scripts/loadtest.sh pages
+LOADTEST_BASE_URL=https://<rehearsal-host> ./deploy/scripts/loadtest.sh search
+LOADTEST_BASE_URL=https://<rehearsal-host> \
+LOADTEST_TRIGGER_COMMAND='ssh root@<ip> /srv/dalfk/loadtest-trigger.sh' \
+LOADTEST_OOM_COMMAND='ssh root@<ip> /srv/dalfk/loadtest-oom.sh' \
+  ./deploy/scripts/loadtest.sh coincidence
+```
+
+- **Runner** — `python -m app.loadtest` (stdlib thread pool + urllib) from a
+  repository checkout; `server/app/loadtest.py` is the CLI. Target the
+  rehearsal stack described in Story 4.1, never the live catalog after cutover.
+- **Verdicts** — `app/services/loadtest.py`: `percentile` (nearest rank),
+  `build_report` (p95 + error-rate gates; coincidence adds trigger exit, OOM
+  kills, ingest and rebuild completion), `render_markdown` for the checklist.
+- **Pages** — URLs come from the public sitemap (home/catalog/book pages), with
+  `--url` overrides; `--concurrency 100 --duration 30` is the documented run.
+- **Search** — five Arabic queries rotate through `/api/search`; the report
+  carries the p95, error rate and the 1 s budget.
+- **Coincidence** — `deploy/scripts/loadtest-trigger.sh` runs on the droplet:
+  `app.loadtest_fixture` builds a 200-page summary, submits it through the real
+  media pipeline, appends `load_test_started`, waits for ingest completion and
+  the builder's `build:done`. `loadtest-oom.sh` inspects `docker compose ps -a`
+  so a restarted container cannot hide its OOMKilled predecessor.
+- **Evidence** — `deploy/loadtest-reports/` (git-ignored) holds JSON + Markdown;
+  `docs/runbooks/load-testing.md` holds the procedure, budgets and the evidence
+  table; `deploy/scripts/cutover-checklist.md` carries the pass/fail rows and
+  the 2 GB bump decision.
+- **Tests** — `tests/test_loadtest.py` (percentiles/gates/coincidence/markdown)
+  and `tests/test_loadtest_ops.py` (scripts/fixture/runbook/checklist contract).
+
 ## Production Platform & One-Command Deploy (Story 4.1)
 
 The droplet is provisioned, hardened and deployed by one owner command. Ansible

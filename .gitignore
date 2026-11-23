@@ -51,6 +51,7 @@ server/.venv/
 /server/media/
 /server/ingest-staging/
 /ingest-staging/
+/deploy/loadtest-reports/
 .env
 .env.*
 !.env.example

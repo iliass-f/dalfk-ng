@@ -154,3 +154,27 @@ def test_search_is_throttled_gracefully_after_sixty_requests(search_app) -> None
     assert limited.status_code == 429
     assert "طلبات بحث كثيرة" in limited.json()["detail"]
     assert limited.headers["Retry-After"]
+
+
+def test_search_rate_limit_can_be_disabled_for_the_load_test(search_app) -> None:
+    """Story 4.5: NFR-5 measures raw search latency on the rehearsal stack.
+
+    The anti-abuse window stays on in production; the load run sets
+    ``DALFK_SEARCH_RATE_LIMIT_ENABLED=false`` so 100 concurrent requests measure
+    the search path instead of the throttle. Any 429 in the report is a gate
+    failure, never a fast pass.
+    """
+    _, _, settings = search_app
+    app = create_app(settings.model_copy(update={"search_rate_limit_enabled": False}))
+    client = TestClient(app)
+
+    statuses = [
+        client.get(
+            "/api/search",
+            params={"q": "قانون"},
+            headers={"X-Forwarded-For": "203.0.113.10"},
+        ).status_code
+        for _ in range(70)
+    ]
+
+    assert statuses == [200] * 70

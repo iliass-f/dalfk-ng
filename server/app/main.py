@@ -29,7 +29,7 @@ from app.routers import admin, auth, health, internal, search, suggest
 from app.services import notify
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
-from app.services.ratelimit import SlidingWindowLimiter
+from app.services.ratelimit import SlidingWindowLimiter, UnlimitedLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -114,8 +114,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     observability = configure_observability(app, settings)
     # One window per app instance: tests can reset it without leaking counts
-    # into another deployment of the same process.
-    app.state.search_rate_limiter = SlidingWindowLimiter()
+    # into another deployment of the same process. The rehearsal load test
+    # (Story 4.5) can disable it explicitly; production never does.
+    app.state.search_rate_limiter = (
+        SlidingWindowLimiter()
+        if settings.search_rate_limit_enabled
+        else UnlimitedLimiter()
+    )
     # Type-ahead needs a wider window than a committed search (Story 1.16).
     app.state.suggest_rate_limiter = SlidingWindowLimiter(limit=suggest.SUGGEST_RATE_LIMIT)
     app.state.limiter = auth.limiter

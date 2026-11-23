@@ -23,6 +23,17 @@
     group: root
     mode: "0755"
 
+- name: Install the pre-launch load-test helpers (Story 4.5)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/{{ item }}"
+    dest: "/srv/dalfk/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - loadtest-trigger.sh
+    - loadtest-oom.sh
+
 - name: Write the standing-checks environment (0600)
   ansible.builtin.copy:
     content: |

@@ -51,6 +51,19 @@ class SlidingWindowLimiter:
             return True, 0
 
 
+class UnlimitedLimiter:
+    """The load-test stance: measure the search path, not the throttle.
+
+    Only selected on the rehearsal stack via
+    ``DALFK_SEARCH_RATE_LIMIT_ENABLED=false`` (Story 4.5). Production keeps the
+    60 req/min/IP window; any 429 in a load report is a gate failure.
+    """
+
+    def hit(self, key: str) -> tuple[bool, int]:
+        del key
+        return True, 0
+
+
 def client_ip(headers: dict[str, str], fallback: str | None) -> str:
     forwarded = headers.get("x-forwarded-for", "")
     if forwarded:
