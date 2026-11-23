@@ -13,6 +13,7 @@
     "predev": "node scripts/copy-pdfjs.mjs",
     "prebuild": "node scripts/copy-pdfjs.mjs",
     "test:e2e": "playwright test",
+    "probe:hydration": "node scripts/hydration-probe.mjs",
     "test:lighthouse": "node scripts/lighthouse-gate.mjs"
   },
   "dependencies": {

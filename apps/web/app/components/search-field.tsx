@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 import { searchStrings } from "./search.strings";
 
@@ -13,9 +13,17 @@ import { searchStrings } from "./search.strings";
  */
 export function SearchField() {
   const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <details className="relative">
+    <details
+      className="relative"
+      // Progressive enhancement: without JavaScript the native disclosure
+      // still opens the form; with it, opening lands the caret in the field.
+      onToggle={(event) => {
+        if (event.currentTarget.open) inputRef.current?.focus();
+      }}
+    >
       <summary
         aria-label={searchStrings.open}
         className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center border border-frame text-ink hover:border-brand-500 hover:text-brand-700 [&::-webkit-details-marker]:hidden"
@@ -47,6 +55,7 @@ export function SearchField() {
         </label>
         <div className="flex items-stretch gap-2">
           <input
+            ref={inputRef}
             id={inputId}
             name="q"
             type="search"

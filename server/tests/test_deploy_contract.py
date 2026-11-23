@@ -14,12 +14,32 @@ CADDYFILE = (REPO_ROOT / "deploy" / "Caddyfile").read_text(encoding="utf-8")
 COMPOSE = (REPO_ROOT / "deploy" / "compose.dev.yaml").read_text(encoding="utf-8")
 ENV_EXAMPLE = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
 
+# Story 1.12 — the amended CSP (architecture "Transport & security headers",
+# 2026-11-23). React Router 7's prerender ships per-page hydration data as
+# inline scripts, so script-src must carry 'unsafe-inline' beside 'self'.
+# Every other directive is deliberately byte-identical to the Story-1.1 set.
+CSP_DIRECTIVES = {
+    "default-src": "'self'",
+    "base-uri": "'self'",
+    "form-action": "'self'",
+    "object-src": "'none'",
+    "frame-ancestors": "'self'",
+    "frame-src": "'self'",
+    "img-src": "'self' data: blob:",
+    "font-src": "'self'",
+    "style-src": "'self' 'unsafe-inline'",
+    "script-src": "'self' 'unsafe-inline'",
+    "worker-src": "'self' blob:",
+    "connect-src": "'self'",
+}
+AMENDED_CSP = "; ".join(f"{name} {value}" for name, value in CSP_DIRECTIVES.items())
+
 REQUIRED_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
-    "Content-Security-Policy": "default-src 'self'",
+    "Content-Security-Policy": AMENDED_CSP,
 }
 
 
@@ -27,6 +47,44 @@ def test_security_headers_are_set_at_the_proxy() -> None:
     for header, value in REQUIRED_HEADERS.items():
         assert header in CADDYFILE, f"missing {header} in Caddyfile"
         assert value in CADDYFILE, f"unexpected {header} value in Caddyfile"
+
+
+def test_csp_amendment_carries_a_dated_justification() -> None:
+    assert "2026-11-23" in CADDYFILE, "the CSP amendment must record its decision date"
+    assert "hydration" in CADDYFILE.lower(), (
+        "the comment must name the RR7 hydration reason for 'unsafe-inline'"
+    )
+    assert "script-src 'self' 'unsafe-inline'" in CADDYFILE
+
+
+def test_every_declared_csp_matches_the_amended_policy() -> None:
+    """Production templates may grow, but their CSP must never drift.
+
+    The architecture declares one policy set at the proxy. This walks the
+    checked-in deploy tree so a future staging/prod template cannot quietly
+    reintroduce the blocking ``script-src 'self'`` policy.
+    """
+    policy_pattern = re.compile(r"Content-Security-Policy\s+\"?([^\"\n]+)")
+    deploy_files = [
+        path
+        for path in (REPO_ROOT / "deploy").rglob("*")
+        if path.is_file() and path.suffix in {".yaml", ".yml", ".caddy", ".conf"}
+    ] + [REPO_ROOT / "deploy" / "Caddyfile"]
+
+    declared = 0
+    for path in deploy_files:
+        text = path.read_text(encoding="utf-8")
+        for policy in policy_pattern.findall(text):
+            declared += 1
+            assert policy.strip() == AMENDED_CSP, (
+                f"{path.relative_to(REPO_ROOT)} declares a drifting CSP"
+            )
+    assert declared >= 1, "no CSP declaration found under deploy/"
+
+
+def test_the_dev_stack_emits_the_checked_in_caddyfile() -> None:
+    """compose.dev.yaml is the local prod-like stack; it must serve this policy."""
+    assert "./Caddyfile:/etc/caddy/Caddyfile:ro" in COMPOSE
 
 
 def test_api_and_admin_are_noindexed() -> None:

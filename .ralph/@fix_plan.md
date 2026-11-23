@@ -128,7 +128,7 @@
   > AC: Given the Arabic screen-reader pass, When VoiceOver (iOS Safari) and TalkBack (Android Chrome) traverse home, book, and author pages, Then interactive elements announce outcome-named Arabic labels, the StockChip announces its full state («نفدت — طبعة 2024 متوفرة»), the Edition Passport reads as one coherent lineage string, and focus order follows the RTL reading order
   > AC: Given reflow and forced-colors checks, When run at 320px width, 200% zoom, and Windows High Contrast, Then no horizontal scrolling and no meaning lost — labels and icons carry every state independently
   > Spec: specs/planning-artifacts/epics.md#story-1-11
-- [ ] Story 1.12: CSP & Hydration Repair
+- [x] Story 1.12: CSP & Hydration Repair
   > > **Added 2026-11-23 — sprint change proposal** (owner-discovered blocker: Caddy's CSP blocked RR7's inline hydration scripts site-wide; see sprint-change-proposal-2026-11-23.md).
   > HARD GATE: lands before any interactive public story (1.15/1.16), before Epic 5, and before the flip (Story 4.6).
   > As a **visitor on any device**

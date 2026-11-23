@@ -289,6 +289,37 @@ The public release is blocked by mechanical gates, not review notes:
 
 
 
+## CSP & Hydration (Story 1.12)
+
+React Router 7's prerender ships per-page hydration data as inline `<script>`s.
+The Story-1.1 `script-src 'self'` policy blocked them all, so no page hydrated
+behind Caddy. The architecture was amended on 2026-11-23: `script-src` carries
+`'unsafe-inline'` beside `'self'`; every other directive is unchanged.
+
+- **Policy** — `deploy/Caddyfile` is the single declaration (the dev compose
+  stack mounts it read-only; production templates must match it). The dated
+  justification comment points at
+  `docs/decisions/0002-csp-unsafe-inline-hydration.md`.
+- **Assertion** — `server/tests/test_deploy_contract.py` asserts the amended
+  full policy (not just `default-src`), requires the dated hydration
+  justification, and scans every file under `deploy/` for a drifting CSP. The
+  dev stack must keep mounting `./Caddyfile`.
+- **Probe** — `apps/web/scripts/hydration-probe.mjs` (`pnpm --filter web
+  probe:hydration`) talks to the real stack through Caddy: it loads
+  `/search/?q=القانون`, requires book links (> 0), toggles the header
+  disclosure (focus lands in the field), opens a book's JacketPairViewer,
+  advances to the back cover, loads `/admin/login` (optionally signs in with
+  `DALFK_PROBE_ADMIN_NAME` / `DALFK_PROBE_ADMIN_CODE`), and fails on any
+  `securitypolicyviolation` or CSP console message. Point it at the stack with
+  `DALFK_PROBE_BASE_URL`; pass `--json` for evidence.
+- **Seed fixture** — the Story-1.2 seed is media-free, so
+  `uv run --directory server python -m app.seed_demo_media` ingests a demo
+  front/back jacket for `code-civil-marocain-2024` through the one pipeline
+  (idempotent). A migrated catalog already has jackets and needs no fixture.
+- **Evidence 2026-11-23** — probe against `https://localhost:8443`: 48 search
+  links, menu open + focused, back cover loaded, admin signed in, 0 CSP
+  violations. Story 1.13 wires the same probe into compose-smoke in CI.
+
 ## Named Staff Accounts & Sign-In (Story 2.1)
 
 - **Schema** — `staff_accounts` holds account name, TOTP secret, `is_active`,
@@ -505,6 +536,11 @@ Arabic 403.
 - The old placeholder builder is gone: `/srv/web-static` is owned solely by
   `deploy/builder/builder.mjs`, which prunes files the new build no longer
   emits (pagination pages can legitimately disappear when stock changes).
+- RR7 prerender injects four kinds of inline script (context, stream,
+  bootstrap, `requestAnimationFrame` timing). `script-src 'self'` silently
+  disables all hydration; the Playwright gates could not see it because they
+  serve the static volume directly. Always probe through Caddy for
+  proxy-dependent behaviour.
 
 ## Feature Development Quality Standards
 
