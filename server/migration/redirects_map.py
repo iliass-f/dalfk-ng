@@ -14,8 +14,10 @@ Two engines consume the same artifact:
 
 The legacy URL list is an input artifact (Search Console export / old sitemap).
 When it is omitted, the generator covers the legacy Django id convention
-``/books/<id>/`` for every book in the dump, which is the documented default for
-rehearsal; the cutover supplies the real export with ``--urls``.
+``/book/<id>`` (singular, no trailing slash — verified against the live site
+2026-11-23: ``/book/2128`` → 200, ``/books/2128/`` → 404, ``/book/2128/`` →
+404) for every published book in the dump; the cutover supplies the real
+export with ``--urls``.
 """
 
 from __future__ import annotations
@@ -122,7 +124,7 @@ def default_legacy_urls(dump: Path | str) -> list[str]:
             legacy_id = int(raw)
         except ValueError:
             continue
-        urls.append(f"/books/{legacy_id}/")
+        urls.append(f"/book/{legacy_id}")
     return urls
 
 
@@ -375,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--urls",
         type=Path,
-        help="legacy URL export (one path/URL per line); default /books/<id>/",
+        help="legacy URL export (one path/URL per line); default /book/<id>",
     )
     parser.add_argument(
         "--out-json",

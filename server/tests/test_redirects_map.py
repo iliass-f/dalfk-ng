@@ -61,8 +61,8 @@ def test_default_map_is_single_hop_and_canonical(tmp_path: Path) -> None:
     assert report.total_urls == 2
     assert report.skipped == []
     assert report.redirects == {
-        "/books/1/": "/books/legacy-1",
-        "/books/2/": "/books/legacy-2-traite-de-procedure-penale",
+        "/book/1": "/books/legacy-1",
+        "/book/2": "/books/legacy-2-traite-de-procedure-penale",
     }
     assert set(report.redirects).isdisjoint(report.redirects.values())
 
@@ -133,11 +133,11 @@ def test_unpublished_legacy_books_have_no_public_target(tmp_path: Path) -> None:
     dump.write_text(text, encoding="utf-8")
 
     generated = generate_map(dump)
-    assert generated.redirects == {"/books/1/": "/books/legacy-1"}
+    assert generated.redirects == {"/book/1": "/books/legacy-1"}
 
-    explicit = generate_map(dump, urls=["/books/1/", "/books/2/"])
-    assert explicit.redirects == {"/books/1/": "/books/legacy-1"}
-    assert explicit.skipped[0].url == "/books/2/"
+    explicit = generate_map(dump, urls=["/book/1/", "/book/2/"])
+    assert explicit.redirects == {"/book/1/": "/books/legacy-1"}
+    assert explicit.skipped[0].url == "/book/2/"
     assert "unpublished" in explicit.skipped[0].reason
 
 
