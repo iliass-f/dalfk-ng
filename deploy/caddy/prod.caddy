@@ -9,13 +9,6 @@
 }
 
 {$SITE_ADDRESS} {
-	# TEMPORARY rehearsal door (pre-flip load-test gates, Story 4.5):
-	# test.daralafak.com A → this droplet. REMOVE THIS BLOCK AND THE DNS
-	# RECORD AT CUTOVER (Story 4.6 checklist).
-	test.daralafak.com {
-		import /etc/caddy/site.caddy
-	}
-
 	# Observability surfaces live behind authenticated applications, never
 	# indexed, never mounted at the site root.
 	handle_path /ntfy/* {
@@ -32,5 +25,12 @@
 		reverse_proxy grafana:3000
 	}
 
+	import /etc/caddy/site.caddy
+}
+
+# TEMPORARY rehearsal door (pre-flip load-test gates, Story 4.5):
+# test.daralafak.com A → this droplet. REMOVE THIS BLOCK AND THE DNS
+# RECORD AT CUTOVER (Story 4.6 checklist).
+test.daralafak.com {
 	import /etc/caddy/site.caddy
 }
