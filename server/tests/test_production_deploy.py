@@ -363,9 +363,11 @@ def test_grafana_alerts_notify_ntfy_and_email_for_the_required_faults() -> None:
 def test_alert_contact_points_are_templated_with_the_generated_ntfy_token() -> None:
     template = (
         DEPLOY
+        / "ansible"
+        / "roles"
+        / "stack"
+        / "templates"
         / "grafana"
-        / "provisioning"
-        / "alerting"
         / "contact-points.yaml.j2"
     ).read_text(encoding="utf-8")
 
