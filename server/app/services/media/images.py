@@ -48,6 +48,7 @@ class ImageResult:
     height: int
     variants: tuple[ImageVariant, ...]
     watermark_verified: bool
+    verified: bool
     written_paths: tuple[str, ...] = field(default_factory=tuple)
 
 
@@ -98,17 +99,54 @@ def _encode_jpeg(image: Image.Image) -> bytes:
 def process_image(
     data: bytes,
     *,
-    book_id: int,
+    book_id: int | None = None,
+    author_id: int | None = None,
     kind: MediaKind | str,
     media_root: Path | str,
+    apply_watermark: bool = True,
 ) -> ImageResult:
-    """Run the image pipeline end-to-end and return what was stored."""
+    """Run the image pipeline end-to-end and return what was stored.
+
+    Covers carry the seal; author portraits (Story 1.14) are the deliberate
+    exception. They still pass through validation, metadata stripping, the same
+    resize breakpoints and the one storage writer — only the watermark stage is
+    skipped by kind. The stored file is reopened and verified either way.
+    """
     media_kind = MediaKind(kind)
     if media_kind is MediaKind.SUMMARY:
         raise ValueError("summary assets are PDFs and never enter the image pipeline")
 
+    if media_kind is MediaKind.AUTHOR_PHOTO:
+        if author_id is None:
+            raise ValueError("author photos require an author_id")
+        # A portrait is never a published scan; do not let a caller re-enable
+        # the seal by kind. This is the one pipeline with one explicit skip.
+        stamp = False
+
+        def path_for(
+            hash_value: str, *, width: int | None = None, extension: str
+        ) -> str:
+            return storage.relative_author_asset_path(
+                author_id, hash_value, width=width, extension=extension
+            )
+
+    else:
+        if book_id is None:
+            raise ValueError("edition assets require a book_id")
+        stamp = apply_watermark
+
+        def path_for(
+            hash_value: str, *, width: int | None = None, extension: str
+        ) -> str:
+            return storage.relative_asset_path(
+                book_id, media_kind, hash_value, width=width, extension=extension
+            )
+
     clean = clean_image(data)
     widths = _variant_widths(clean.width)
+
+    def finish(image: Image.Image) -> Image.Image:
+        return watermark.apply_image_watermark(image) if stamp else image
 
     encoded_webp: dict[int, bytes] = {}
     encoded_jpeg: dict[int, bytes] = {}
@@ -118,9 +156,9 @@ def process_image(
         else:
             height = max(1, round(clean.height * width / clean.width))
             variant_image = clean.resize((width, height), Image.Resampling.LANCZOS)
-        watermarked = watermark.apply_image_watermark(variant_image)
-        encoded_webp[width] = _encode_webp(watermarked)
-        encoded_jpeg[width] = _encode_jpeg(watermarked)
+        variant_image = finish(variant_image)
+        encoded_webp[width] = _encode_webp(variant_image)
+        encoded_jpeg[width] = _encode_jpeg(variant_image)
 
     primary_width = max(widths)
     primary_bytes = encoded_webp[primary_width]
@@ -128,9 +166,7 @@ def process_image(
 
     # The primary keeps the literal epic path (no width token); smaller
     # breakpoints carry `.w{width}`. The JPEG is the WhatsApp/OG variant.
-    primary_relative = storage.relative_asset_path(
-        book_id, media_kind, hash_value, extension="webp"
-    )
+    primary_relative = path_for(hash_value, extension="webp")
     og_width = min(OG_WIDTH, clean.width)
     if og_width not in encoded_jpeg:
         if og_width == clean.width:
@@ -138,10 +174,8 @@ def process_image(
         else:
             og_height = max(1, round(clean.height * og_width / clean.width))
             og_image = clean.resize((og_width, og_height), Image.Resampling.LANCZOS)
-        encoded_jpeg[og_width] = _encode_jpeg(watermark.apply_image_watermark(og_image))
-    og_jpeg_relative = storage.relative_asset_path(
-        book_id, media_kind, hash_value, extension="jpg"
-    )
+        encoded_jpeg[og_width] = _encode_jpeg(finish(og_image))
+    og_jpeg_relative = path_for(hash_value, extension="jpg")
 
     planned: list[tuple[str, bytes, int, str]] = [
         (primary_relative, primary_bytes, primary_width, "webp"),
@@ -150,13 +184,9 @@ def process_image(
     for width in widths:
         if width == primary_width:
             continue
-        relative = storage.relative_asset_path(
-            book_id, media_kind, hash_value, width=width, extension="webp"
-        )
+        relative = path_for(hash_value, width=width, extension="webp")
         planned.append((relative, encoded_webp[width], width, "webp"))
-        jpeg_relative = storage.relative_asset_path(
-            book_id, media_kind, hash_value, width=width, extension="jpg"
-        )
+        jpeg_relative = path_for(hash_value, width=width, extension="jpg")
         planned.append((jpeg_relative, encoded_jpeg[width], width, "jpeg"))
 
     written: list[str] = []
@@ -167,9 +197,13 @@ def process_image(
 
         verification_path = storage.absolute_path(media_root, primary_relative)
         with Image.open(verification_path) as stored:
-            verified = watermark.image_watermark_present(stored)
+            if stamp:
+                verified = watermark.image_watermark_present(stored)
+            else:
+                stored.load()
+                verified = stored.width == primary_width and stored.height > 0
         if not verified:
-            raise errors.WATERMARK_MISSING
+            raise errors.WATERMARK_MISSING if stamp else errors.CORRUPT_IMAGE
     except Exception:
         for relative in written:
             storage.remove_if_present(storage.absolute_path(media_root, relative))
@@ -194,6 +228,7 @@ def process_image(
         width=primary_width,
         height=max(1, round(clean.height * primary_width / clean.width)),
         variants=variants,
-        watermark_verified=verified,
+        watermark_verified=verified if stamp else False,
+        verified=verified,
         written_paths=tuple(written),
     )

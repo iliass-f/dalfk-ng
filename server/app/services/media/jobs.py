@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.models.base import utc_now
-from app.models.catalog import Edition
+from app.models.catalog import Author, Edition
 from app.models.enums import IngestStatus, MediaKind
 from app.models.ingest import IngestJob
 from app.services import catalog, change_log
@@ -78,6 +78,8 @@ def submit_ingest_job(
             code="edition_not_persisted",
         )
     kind = MediaKind(media_kind)
+    if kind is MediaKind.AUTHOR_PHOTO:
+        raise ValueError("author portraits use submit_author_photo_job")
     # Raises the Arabic envelope before any byte reaches disk.
     sniffed = validation.validate_upload(kind, data)
 
@@ -121,6 +123,71 @@ def submit_ingest_job(
         raise
 
 
+def submit_author_photo_job(
+    session: Session,
+    *,
+    author: Author,
+    filename: str,
+    data: bytes,
+    actor_id: int | None = None,
+    settings: Settings | None = None,
+    max_attempts: int = 3,
+    commit: bool = False,
+) -> IngestJob:
+    """Validate, stage and enqueue one author portrait (Story 1.14).
+
+    Same submission gate as a cover upload — content sniffing, size cap,
+    staging outside the served volume — but the job targets ``author_id``
+    instead of an edition and carries the ``author_photo`` kind.
+    """
+    if author.id is None:
+        raise catalog.CatalogError(
+            "لم يُحفظ المؤلف بعد. احفظه أولًا ثم ارفع الصورة.",
+            code="author_not_persisted",
+        )
+    kind = MediaKind.AUTHOR_PHOTO
+    sniffed = validation.validate_upload(kind, data)
+
+    config = _settings(settings)
+    staged = storage.stage_upload(
+        config.ingest_staging_root, data, suffix=_SUFFIXES[sniffed]
+    )
+
+    try:
+        job = IngestJob(
+            edition_id=None,
+            author_id=author.id,
+            media_kind=kind,
+            status=IngestStatus.PENDING,
+            source_filename=Path(filename).name[:255] or f"portrait.{_SUFFIXES[sniffed]}",
+            source_path=str(staged),
+            source_size_bytes=len(data),
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            attempts=0,
+            max_attempts=max(1, max_attempts),
+            actor_id=actor_id,
+        )
+        session.add(job)
+        session.flush()
+        change_log.append(
+            session,
+            "media_ingest_queued",
+            actor_id=actor_id,
+            payload={
+                "job_id": job.id,
+                "media_kind": kind.value,
+                "author_id": author.id,
+                "source_bytes": len(data),
+            },
+        )
+        if commit:
+            session.commit()
+        return job
+    except Exception:
+        storage.remove_if_present(staged)
+        raise
+
+
 def _claim(session: Session, job: IngestJob) -> bool:
     """Atomically move pending → processing, then commit the claim."""
     if job.id is None:
@@ -150,6 +217,21 @@ def _spec(job: IngestJob, edition: Edition, config: Settings) -> pipeline.MediaJ
         job_id=job.id,
         edition_id=edition.id,
         book_id=edition.book_id,
+        kind=job.media_kind,
+        source_path=job.source_path,
+        media_root=str(config.media_root),
+        ghostscript_binary=config.ghostscript_binary,
+    )
+
+
+def _author_spec(
+    job: IngestJob, author: Author, config: Settings
+) -> pipeline.MediaJobSpec:
+    if job.id is None or author.id is None or not job.source_path:
+        raise errors.INTERNAL_ERROR
+    return pipeline.MediaJobSpec(
+        job_id=job.id,
+        author_id=author.id,
         kind=job.media_kind,
         source_path=job.source_path,
         media_root=str(config.media_root),
@@ -202,6 +284,51 @@ def _apply_success(
     storage.remove_if_present(staged_path)
 
 
+def _apply_author_success(
+    session: Session,
+    job: IngestJob,
+    author: Author,
+    result: pipeline.MediaResult,
+) -> None:
+    assert result.primary_url and result.hash and result.verified  # worker contract
+    catalog.set_author_photo(
+        session,
+        author,
+        result.primary_url,
+        hash_value=result.hash,
+        verified=result.verified,
+        actor_id=job.actor_id,
+    )
+    job.status = IngestStatus.DONE
+    job.finished_at = utc_now()
+    job.result = result.result_payload
+    job.watermark_verified = False
+    job.error_code = None
+    job.error_message_ar = None
+    staged_path = job.source_path
+    job.source_path = None
+
+    change_log.append(
+        session,
+        "media_ingested",
+        actor_id=job.actor_id,
+        payload={
+            "job_id": job.id,
+            "media_kind": job.media_kind.value,
+            "author_id": author.id,
+            "hash": result.hash,
+            "bytes": result.byte_size or 0,
+            # An author portrait is a distinct kind: the seal never applies,
+            # but the stored image was reopened and verified by the pipeline.
+            "watermark_applied": False,
+            "watermark_verified": False,
+            "verified": result.verified,
+        },
+    )
+    session.commit()
+    storage.remove_if_present(staged_path)
+
+
 def _apply_failure(
     session: Session,
     job: IngestJob,
@@ -217,18 +344,21 @@ def _apply_failure(
     job.watermark_verified = False
     job.result = None
 
+    payload: dict[str, Any] = {
+        "job_id": job.id,
+        "media_kind": job.media_kind.value,
+        "attempt": job.attempts,
+        "error_code": error.code,
+    }
+    if job.author_id is not None:
+        payload["author_id"] = job.author_id
     change_log.append(
         session,
         "media_ingest_failed",
         actor_id=job.actor_id,
         book_id=book_id,
         edition_id=edition_id,
-        payload={
-            "job_id": job.id,
-            "media_kind": job.media_kind.value,
-            "attempt": job.attempts,
-            "error_code": error.code,
-        },
+        payload=payload,
     )
     if job.attempts >= job.max_attempts:
         # No retry remains: drop the staged source. Nothing was stored.
@@ -281,6 +411,44 @@ def _finalize(
         )
 
 
+def _finalize_author(
+    session: Session,
+    job: IngestJob,
+    result: pipeline.MediaResult,
+    author: Author | None,
+) -> None:
+    if author is None:
+        _apply_failure(
+            session,
+            job,
+            errors.INTERNAL_ERROR,
+            book_id=None,
+            edition_id=None,
+        )
+        return
+    if not result.ok or not result.verified:
+        _apply_failure(
+            session,
+            job,
+            errors.from_code(result.error_code) if result.error_code else errors.INTERNAL_ERROR,
+            book_id=None,
+            edition_id=None,
+        )
+        return
+    try:
+        _apply_author_success(session, job, author, result)
+    except Exception:  # noqa: BLE001 - a DB failure must become an Arabic failure
+        logger.exception("could not attach author photo for job %s", job.id)
+        session.rollback()
+        _apply_failure(
+            session,
+            job,
+            errors.INTERNAL_ERROR,
+            book_id=None,
+            edition_id=None,
+        )
+
+
 def _worker_result(
     worker: Worker, spec: pipeline.MediaJobSpec
 ) -> pipeline.MediaResult:
@@ -307,6 +475,20 @@ def process_job(
     config = _settings(settings)
     if not _claim(session, job):
         raise errors.JOB_NOT_RETRYABLE
+
+    if job.media_kind is MediaKind.AUTHOR_PHOTO:
+        author = session.get(Author, job.author_id) if job.author_id else None
+        if author is None:
+            result = pipeline.MediaResult(
+                ok=False,
+                kind=job.media_kind,
+                error_code=errors.INTERNAL_ERROR.code,
+            )
+            _finalize_author(session, job, result, None)
+            return job
+        result = _worker_result(worker, _author_spec(job, author, config))
+        _finalize_author(session, job, result, author)
+        return job
 
     edition = session.get(Edition, job.edition_id) if job.edition_id else None
     if edition is None:
@@ -348,48 +530,79 @@ def run_pending_jobs(
         .limit(max(1, limit))
     ).all()
 
-    claimed: list[tuple[IngestJob, Edition | None]] = []
+    claimed: list[tuple[IngestJob, Edition | None, Author | None]] = []
     for job in pending:
         if not _claim(session, job):
             continue
-        edition = session.get(Edition, job.edition_id) if job.edition_id else None
-        claimed.append((job, edition))
+        if job.media_kind is MediaKind.AUTHOR_PHOTO:
+            author = session.get(Author, job.author_id) if job.author_id else None
+            claimed.append((job, None, author))
+        else:
+            edition = session.get(Edition, job.edition_id) if job.edition_id else None
+            claimed.append((job, edition, None))
 
     if not claimed:
         return BatchOutcome(processed=0, done=0, failed=0)
 
-    prepared: list[tuple[IngestJob, Edition | None, pipeline.MediaResult]] = []
+    prepared: list[
+        tuple[IngestJob, Edition | None, Author | None, pipeline.MediaResult]
+    ] = []
     if use_process_pool:
-        runnable: list[tuple[IngestJob, Edition, pipeline.MediaJobSpec]] = []
-        for job, edition in claimed:
-            if edition is None:
-                prepared.append((job, None, _missing_edition_result(job)))
+        runnable: list[
+            tuple[IngestJob, Edition | None, Author | None, pipeline.MediaJobSpec]
+        ] = []
+        for job, edition, author in claimed:
+            if job.media_kind is MediaKind.AUTHOR_PHOTO:
+                if author is None:
+                    prepared.append((job, None, None, _missing_target_result(job)))
+                else:
+                    runnable.append(
+                        (job, None, author, _author_spec(job, author, config))
+                    )
+            elif edition is None:
+                prepared.append((job, None, None, _missing_target_result(job)))
             else:
-                runnable.append((job, edition, _spec(job, edition, config)))
+                runnable.append((job, edition, None, _spec(job, edition, config)))
         if runnable:
             with ProcessPoolExecutor(max_workers=1) as pool:
-                results = list(pool.map(pipeline.process_media, [spec for _, _, spec in runnable]))
+                results = list(
+                    pool.map(pipeline.process_media, [entry[3] for entry in runnable])
+                )
             prepared.extend(
-                (job, edition, result)
-                for (job, edition, _spec_value), result in zip(runnable, results, strict=True)
+                (job, edition, author, result)
+                for (job, edition, author, _spec_value), result in zip(
+                    runnable, results, strict=True
+                )
             )
     else:
-        for job, edition in claimed:
-            if edition is None:
-                prepared.append((job, None, _missing_edition_result(job)))
+        for job, edition, author in claimed:
+            spec: pipeline.MediaJobSpec | None = None
+            if job.media_kind is MediaKind.AUTHOR_PHOTO and author is not None:
+                spec = _author_spec(job, author, config)
+            elif job.media_kind is not MediaKind.AUTHOR_PHOTO and edition is not None:
+                spec = _spec(job, edition, config)
+            if spec is None:
+                prepared.append(
+                    (job, edition, author, _missing_target_result(job))
+                )
                 continue
-            prepared.append((job, edition, _worker_result(worker, _spec(job, edition, config))))
+            prepared.append(
+                (job, edition, author, _worker_result(worker, spec))
+            )
 
     done = failed = 0
-    for job, edition, result in prepared:
-        _finalize(
-            session,
-            job,
-            result,
-            edition,
-            book_id=edition.book_id if edition else None,
-            edition_id=edition.id if edition else job.edition_id,
-        )
+    for job, edition, author, result in prepared:
+        if job.media_kind is MediaKind.AUTHOR_PHOTO:
+            _finalize_author(session, job, result, author)
+        else:
+            _finalize(
+                session,
+                job,
+                result,
+                edition,
+                book_id=edition.book_id if edition else None,
+                edition_id=edition.id if edition else job.edition_id,
+            )
         if job.status is IngestStatus.DONE:
             done += 1
         else:
@@ -397,7 +610,7 @@ def run_pending_jobs(
     return BatchOutcome(processed=len(prepared), done=done, failed=failed)
 
 
-def _missing_edition_result(job: IngestJob) -> pipeline.MediaResult:
+def _missing_target_result(job: IngestJob) -> pipeline.MediaResult:
     return pipeline.MediaResult(
         ok=False,
         kind=job.media_kind,
@@ -423,6 +636,31 @@ def ingest_media(
         session,
         edition=edition,
         media_kind=media_kind,
+        filename=filename,
+        data=data,
+        actor_id=actor_id,
+        settings=settings,
+        max_attempts=max_attempts,
+        commit=True,
+    )
+    return process_job(session, job, worker=worker, settings=settings)
+
+
+def ingest_author_photo(
+    session: Session,
+    *,
+    author: Author,
+    filename: str,
+    data: bytes,
+    actor_id: int | None = None,
+    settings: Settings | None = None,
+    max_attempts: int = 3,
+    worker: Worker = pipeline.process_media,
+) -> IngestJob:
+    """Submit and run one author portrait synchronously (import, tests)."""
+    job = submit_author_photo_job(
+        session,
+        author=author,
         filename=filename,
         data=data,
         actor_id=actor_id,
@@ -513,6 +751,7 @@ def job_status(job: IngestJob) -> dict[str, Any]:
     return {
         "id": job.id,
         "edition_id": job.edition_id,
+        "author_id": job.author_id,
         "media_kind": job.media_kind.value,
         "status": job.status.value,
         "attempts": job.attempts,

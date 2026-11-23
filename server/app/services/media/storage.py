@@ -6,6 +6,7 @@ Every path the pipeline stores is content-hash versioned:
     /media/books/{book_id}/cover-front.{hash}.w360.webp
     /media/books/{book_id}/cover-back.{hash}.jpg
     /media/books/{book_id}/summary.{hash}.pdf
+    /media/authors/{author_id}/photo.{hash}.webp   (Story 1.14)
 
 The hash is the cache-buster — never a query string — so a new asset gets a new
 immutable URL and Caddy can cache it forever. Writes are atomic (temp file in
@@ -30,17 +31,20 @@ from app.models.enums import MediaKind
 HASH_LENGTH = 16
 _HASH_RE = re.compile(r"^[0-9a-f]{16}$")
 _BOOK_DIR_RE = re.compile(r"^books/\d+$")
+_AUTHOR_DIR_RE = re.compile(r"^authors/\d+$")
 
 KIND_SLUGS: dict[MediaKind, str] = {
     MediaKind.COVER_FRONT: "cover-front",
     MediaKind.COVER_BACK: "cover-back",
     MediaKind.SUMMARY: "summary",
+    MediaKind.AUTHOR_PHOTO: "photo",
 }
 
 KIND_EXTENSIONS: dict[MediaKind, str] = {
     MediaKind.COVER_FRONT: "webp",
     MediaKind.COVER_BACK: "webp",
     MediaKind.SUMMARY: "pdf",
+    MediaKind.AUTHOR_PHOTO: "webp",
 }
 
 
@@ -71,8 +75,40 @@ def relative_asset_path(
         raise ValueError("hash must be 16 lowercase hex characters")
 
     media_kind = MediaKind(kind)
+    if media_kind is MediaKind.AUTHOR_PHOTO:
+        raise ValueError("author photos use relative_author_asset_path")
     suffix = extension or KIND_EXTENSIONS[media_kind]
     base = f"books/{book_id}/{KIND_SLUGS[media_kind]}.{hash_value}"
+    if width is None:
+        return f"{base}.{suffix}"
+    if width <= 0:
+        raise ValueError("width must be positive")
+    return f"{base}.w{width}.{suffix}"
+
+
+def relative_author_asset_path(
+    author_id: int,
+    hash_value: str,
+    *,
+    width: int | None = None,
+    extension: str | None = None,
+) -> str:
+    """Build a validated author-portrait path (Story 1.14).
+
+    An author portrait is not an edition asset, so it lives under
+    ``authors/{id}/photo.{hash}`` rather than the ``books/`` tree. It is still
+    part of the one pipeline and the one media volume.
+    """
+    if (
+        not isinstance(author_id, int)
+        or isinstance(author_id, bool)
+        or author_id <= 0
+    ):
+        raise ValueError("author_id must be a positive integer")
+    if not _HASH_RE.fullmatch(hash_value):
+        raise ValueError("hash must be 16 lowercase hex characters")
+    suffix = extension or KIND_EXTENSIONS[MediaKind.AUTHOR_PHOTO]
+    base = f"authors/{author_id}/{KIND_SLUGS[MediaKind.AUTHOR_PHOTO]}.{hash_value}"
     if width is None:
         return f"{base}.{suffix}"
     if width <= 0:

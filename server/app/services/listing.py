@@ -573,8 +573,11 @@ def author_detail(session: Session, slug: str) -> dict[str, Any] | None:
         "nameAr": author.name_ar,
         "nameFr": author.name_fr,
         "bio": author.bio,
+        # Sanitize on read too: rows written before Story 1.14 may still carry
+        # legacy markup. The public page renders `.book-description` HTML.
+        "bioHtml": description_service.sanitize_description(author.bio),
         "bioExcerpt": description_service.plain_text_excerpt(author.bio),
-        "photoUrl": author.photo_path,
+        "photoUrl": _media_url(author.photo_path, width=360),
         "ogImageUrl": _author_og_image(author),
         "bookCount": counts.get(author.id, 0),
     }

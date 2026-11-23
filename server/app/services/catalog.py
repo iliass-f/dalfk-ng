@@ -140,6 +140,75 @@ def create_author(
     return author
 
 
+def update_author_profile(
+    session: Session,
+    author: Author,
+    *,
+    bio: str | None,
+    actor_id: int | None = None,
+) -> Author:
+    """Update an author's sanitized bio (Story 1.14).
+
+    The importer stores the nh3 allow-listed HTML; a no-op change writes no
+    history. The payload records only that a bio exists — never the body.
+    """
+    author_id = _require_persisted(author)
+    if author.bio == bio:
+        return author
+    author.bio = bio
+    session.flush()
+    change_log.append(
+        session,
+        "author_profile_updated",
+        actor_id=actor_id,
+        payload={"author_id": author_id, "has_bio": bool(bio)},
+    )
+    return author
+
+
+def set_author_photo(
+    session: Session,
+    author: Author,
+    url: str,
+    *,
+    hash_value: str,
+    verified: bool,
+    actor_id: int | None = None,
+) -> Author:
+    """Attach a pipeline-stored portrait to the author (Story 1.14).
+
+    A portrait is not a published scan, so the gate is the pipeline's
+    post-store verification (the image reopened at the expected size), not a
+    watermark. Only the media pipeline may call this.
+    """
+    author_id = _require_persisted(author)
+    if not verified:
+        raise CatalogError(
+            "لم يُتحقّق من صورة المؤلف بعد. أعد رفع الصورة من جديد.",
+            code="author_photo_not_verified",
+        )
+    if not url.startswith("/media/authors/") or ".." in url:
+        raise CatalogError(
+            "مسار صورة المؤلف غير صالح. أعد رفع الصورة من جديد.",
+            code="author_photo_path_invalid",
+        )
+    if author.photo_path == url:
+        return author
+    author.photo_path = url
+    session.flush()
+    change_log.append(
+        session,
+        "author_photo_updated",
+        actor_id=actor_id,
+        payload={
+            "author_id": author_id,
+            "hash": hash_value,
+            "verified": verified,
+        },
+    )
+    return author
+
+
 def create_book(
     session: Session,
     *,
@@ -598,6 +667,11 @@ def set_media_path(
     """
     edition_id = _require_persisted(edition)
     kind = MediaKind(media_kind)
+    if kind not in _MEDIA_COLUMNS:
+        raise CatalogError(
+            "هذا النوع من الوسائط لا يُربط بالطبعة.",
+            code="media_kind_not_edition_asset",
+        )
     if not watermark_verified:
         raise CatalogError(
             "لا يمكن ربط ملف لم تُؤكَّد عليه علامة الحماية. أعد رفع الملف من جديد.",

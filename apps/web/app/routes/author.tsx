@@ -122,7 +122,7 @@ export function AuthorPageView({
               alt={authorStrings.photoAlt(author.nameAr)}
               width={96}
               height={96}
-              loading="eager"
+              loading="lazy"
               decoding="async"
               className="size-full object-cover"
             />
@@ -139,9 +139,22 @@ export function AuthorPageView({
               {author.nameFr}
             </p>
           )}
-          <p className="mt-2 max-w-prose text-body text-ink-muted">
-            {author.bio || authorStrings.noBio}
-          </p>
+          {author.bioHtml ? (
+            /*
+             * Sanitized server-side against the description allow-list (the
+             * importer stores nh3-cleaned HTML; the API sanitizes once more
+             * for rows written before Story 1.14). `.book-description` owns
+             * the RTL type scale and 60–70ch measure.
+             */
+            <div
+              className="book-description mt-2"
+              dangerouslySetInnerHTML={{ __html: author.bioHtml }}
+            />
+          ) : (
+            <p className="mt-2 max-w-prose text-body text-ink-muted">
+              {authorStrings.noBio}
+            </p>
+          )}
         </div>
       </header>
 

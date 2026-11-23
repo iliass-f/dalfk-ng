@@ -6,6 +6,9 @@ cover and summary, re-detects the watermark in the stored file, and writes the
 result to ``change_log`` for the admin status surface (Epics 2/4 consume it).
 Each missing mark is its own history row; the summary row carries the counts.
 
+Author portraits (Story 1.14) are part of the same sample, but they are a
+distinct kind: the check is existence + decodability, never the seal.
+
 The sample is injectable (``rng`` and ``sample_percent``) so acceptance tests
 can run a deterministic 100% sweep without weakening the production default.
 """
@@ -17,13 +20,14 @@ import math
 import random
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.models.catalog import Edition
+from app.models.catalog import Author, Edition
 from app.models.enums import MediaKind
 from app.services import change_log
 from app.services.media import pdfs, storage, watermark
@@ -41,10 +45,11 @@ _ASSET_COLUMNS: tuple[tuple[MediaKind, str], ...] = (
 
 @dataclass(frozen=True)
 class AssetRef:
-    edition_id: int
-    book_id: int
+    edition_id: int | None
+    book_id: int | None
     kind: MediaKind
     url: str
+    author_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -62,7 +67,12 @@ class AuditReport:
 
 
 def published_assets(session: Session) -> list[AssetRef]:
-    """Every asset URL attached to a published edition."""
+    """Every asset the public catalog references.
+
+    Published editions contribute covers and summaries; every author with a
+    portrait contributes it too (Story 1.14). An author portrait is a distinct
+    kind — the audit checks its existence/decodability, never a watermark.
+    """
     refs: list[AssetRef] = []
     editions = session.scalars(
         select(Edition)
@@ -83,17 +93,44 @@ def published_assets(session: Session) -> list[AssetRef]:
                         url=url,
                     )
                 )
+
+    authors = session.scalars(
+        select(Author)
+        .where(Author.photo_path.is_not(None))
+        .order_by(Author.id)
+    ).all()
+    for author in authors:
+        if author.id is None or not author.photo_path:
+            continue
+        refs.append(
+            AssetRef(
+                edition_id=None,
+                book_id=None,
+                kind=MediaKind.AUTHOR_PHOTO,
+                url=author.photo_path,
+                author_id=author.id,
+            )
+        )
     return refs
 
 
 def verify_asset(media_root: Path | str, ref: AssetRef) -> bool:
-    """True when the stored file exists and its watermark is detectable."""
+    """True when the stored file exists and is the expected kind.
+
+    Covers and summaries must still carry the seal. An author portrait is not
+    a published scan: the check is that the stored image exists and decodes
+    (Story 1.14's explicit exception, never a silent bypass).
+    """
     try:
         path = storage.absolute_path(media_root, ref.url)
         if not path.is_file():
             return False
         if ref.kind is MediaKind.SUMMARY:
             return pdfs.pdf_watermark_present(path.read_bytes())
+        if ref.kind is MediaKind.AUTHOR_PHOTO:
+            with Image.open(path) as stored:
+                stored.load()
+                return stored.width > 0 and stored.height > 0
         with Image.open(path) as stored:
             return watermark.image_watermark_present(stored)
     except (OSError, ValueError):
@@ -136,16 +173,19 @@ def run_audit(
         },
     )
     for ref in missing:
+        payload: dict[str, Any] = {
+            "media_kind": ref.kind.value,
+            "path": ref.url,
+        }
+        if ref.author_id is not None:
+            payload["author_id"] = ref.author_id
         change_log.append(
             session,
             "media_check_failed",
             actor_id=actor_id,
             book_id=ref.book_id,
             edition_id=ref.edition_id,
-            payload={
-                "media_kind": ref.kind.value,
-                "path": ref.url,
-            },
+            payload=payload,
         )
 
     if commit:

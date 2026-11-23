@@ -18,15 +18,7 @@
 - [x] Story 1.11: Performance, Accessibility & No-JS Gate Hardening
 - [x] Story 1.12: CSP & Hydration Repair
 - [x] Story 1.13: Compose-Smoke E2E Through Real Caddy
-  > > **Added 2026-11-23 — sprint change proposal.** Closes the CI-blindness class (three strikes: Docker pair, 301 pattern, CSP — each passed CI while broken behind Caddy).
-  > As a **the team**
-  > I want **CI to test through the real Caddy stack**
-  > AC: Given `deploy/scripts/compose-smoke.sh`, When run, Then it boots the real Compose stack (Caddy + app + builder) against a seeded data volume and executes the Playwright hydration probe of Story 1.12 (search links > 0, zero CSP errors, jacket viewer, mobile menu), exiting non-zero with the console log attached on failure
-  > AC: Given CI, When the workflow runs, Then a blocking job executes compose-smoke against built images — a Caddy regression fails the build
-  > AC: Given the script header, When read, Then it names the three strike-class bugs it exists to catch (the validate-against-the-real-stack lesson made mechanical)
-  > AC: Given the runtime budget, When measured, Then the smoke completes in ≤ 5 minutes
-  > Spec: specs/planning-artifacts/epics.md#story-1-13
-- [ ] Story 1.14: Author Photos & Bios
+- [x] Story 1.14: Author Photos & Bios
   > > **Added 2026-11-23 — sprint change proposal** (Ledger ④; verified scope: 70/989 photos — all 70 files present in `legacy_backup/media/` — and 493/989 non-empty bios).
   > As a **visitor and a sharing author**
   > I want **author pages carrying the photos and bios the legacy site already had**

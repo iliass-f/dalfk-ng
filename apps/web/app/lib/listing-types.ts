@@ -129,6 +129,8 @@ export interface AuthorPayload {
 
 /** One author page's share surface (Story 1.8). */
 export interface AuthorDetailPayload extends AuthorPayload {
+  /** Sanitized description HTML for `.book-description` (Story 1.14). */
+  bioHtml: string | null;
   bioExcerpt: string | null;
   /** First published work's 1200px cover JPEG, for the share card. */
   ogImageUrl: string | null;

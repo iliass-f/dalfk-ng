@@ -34,6 +34,7 @@ from typing import Any
 from app.models.catalog import Author, Book, Category, Edition
 from app.models.enums import AttributionKind, LegalRole, StockState
 from app.services import catalog
+from app.services import description as description_service
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -459,7 +460,11 @@ def _apply(
                 session,
                 slug=slug,
                 name_ar=_text(row, "name"),
-                bio=_optional(row, "description"),
+                # Story 1.14: legacy bios are user-supplied markup; store the
+                # nh3 allow-listed HTML, never the raw legacy body.
+                bio=description_service.sanitize_description(
+                    _optional(row, "description")
+                ),
             )
         authors[legacy_id] = author
 

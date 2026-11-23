@@ -53,6 +53,12 @@ class IngestJob(TimestampMixin, Base):
         ForeignKey("editions.id", ondelete="SET NULL"), index=True
     )
 
+    # Story 1.14: an author portrait is a distinct target. Exactly one of
+    # edition_id / author_id is set for a job.
+    author_id: Mapped[int | None] = mapped_column(
+        ForeignKey("authors.id", ondelete="SET NULL"), index=True
+    )
+
     media_kind: Mapped[MediaKind] = mapped_column(
         Enum(
             MediaKind,

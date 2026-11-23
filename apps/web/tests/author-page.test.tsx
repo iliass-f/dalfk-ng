@@ -18,6 +18,7 @@ const author: AuthorDetailPayload = {
   nameAr: "عبد الله المرابط",
   nameFr: "Abdellah Mrabet",
   bio: "أستاذ القانون المدني بجامعة محمد الخامس، الرباط.",
+  bioHtml: "<p>أستاذ القانون المدني بجامعة محمد الخامس، الرباط.</p>",
   bioExcerpt: "أستاذ القانون المدني بجامعة محمد الخامس، الرباط.",
   photoUrl: null,
   ogImageUrl: "/media/books/1/cover-front.abcdef0123456789.jpg",
@@ -99,6 +100,40 @@ describe("author page", () => {
     expect(html).toContain('aria-current="page"');
     expect(html).toContain("الطبعة 2");
     expect(html).toContain("الطبعة 1");
+  });
+
+  it("renders a lazy portrait at a fixed aspect and the bio in description typography", () => {
+    const html = renderToStaticMarkup(
+      <AuthorPageView
+        author={{
+          ...author,
+          photoUrl: "/media/authors/10/photo.abcdef0123456789.w360.webp",
+          bioHtml: "<p>سيرة <strong>موثقة</strong></p>",
+        }}
+        listing={listing}
+      />,
+    );
+
+    expect(html).toContain(
+      'src="/media/authors/10/photo.abcdef0123456789.w360.webp"',
+    );
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('decoding="async"');
+    expect(html).toContain("book-description");
+    expect(html).toContain("<strong>موثقة</strong>");
+    expect(html).not.toContain("&lt;strong&gt;");
+  });
+
+  it("keeps the seal placeholder when the author has no portrait or bio", () => {
+    const html = renderToStaticMarkup(
+      <AuthorPageView
+        author={{ ...author, bio: null, bioHtml: null, bioExcerpt: null, photoUrl: null }}
+        listing={listing}
+      />,
+    );
+
+    expect(html).not.toContain("<img");
+    expect(html).toContain("لا توجد سيرة مختصرة بعد.");
   });
 
   it("carries a canonical share head with OG image and Person schema", () => {

@@ -189,6 +189,35 @@ def test_author_share_image_comes_from_their_first_cover(catalog_app) -> None:
     assert "/cover-front." in with_cover["ogImageUrl"]
 
 
+def test_author_detail_sanitizes_bio_and_serves_a_photo_variant(catalog_app) -> None:
+    client, factory, settings = catalog_app
+    photo = "/media/authors/77/photo.abcdef0123456789.webp"
+    variant = settings.media_root / "authors/77/photo.abcdef0123456789.w360.webp"
+    variant.parent.mkdir(parents=True, exist_ok=True)
+    variant.write_bytes(b"variant")
+
+    session = factory()
+    try:
+        catalog.create_author(
+            session,
+            slug="migrated-author",
+            name_ar="مؤلف مهاجر",
+            bio="<p>سيرة <script>alert(1)</script><strong>موثقة</strong></p>",
+            photo_path=photo,
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    payload = client.get("/api/internal/authors/migrated-author").json()
+
+    assert payload["bioHtml"].startswith("<p>")
+    assert "<strong>موثقة</strong>" in payload["bioHtml"]
+    assert "alert" not in payload["bioHtml"]
+    assert "<script" not in payload["bioHtml"].lower()
+    assert payload["photoUrl"].endswith(".w360.webp")
+
+
 def test_every_author_has_a_page_even_before_their_first_work(catalog_app) -> None:
     client, factory, _ = catalog_app
 

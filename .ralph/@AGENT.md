@@ -574,6 +574,11 @@ Arabic 403.
 - The app's startup queries `ingest_jobs`, so a fresh Compose volume cannot
   start the app before `alembic upgrade head`. Run migrations (and seeding) in
   one-off `compose run --rm --no-deps app …` containers before `up`.
+- `MediaKind` values are CHECK-constrained in SQLite. Adding `author_photo`
+  required a batch table rebuild (Alembic `recreate="always"` + `op.f()` for
+  final constraint names); a plain `ALTER` fails. Author photos share the
+  pipeline but cannot reuse `catalog.set_media_path` — that gate requires the
+  watermark, while a portrait is verified by reopening the stored image.
 
 ## Feature Development Quality Standards
 
@@ -807,6 +812,49 @@ uv run --directory server python -m migration.import_media \
 - **Real assets sanity** — a real-dump rehearsal (3 assets) stored watermarked
   files and passed the audit 3/3; the full-suite tests cover missing files,
   non-PDF summaries, unsafe paths, idempotent re-runs, NFR-8 and reconciliation.
+
+## Legacy Author Photos & Bios (Story 1.14)
+
+The legacy author table (`authors_author.photo` + `.description`) carries 70
+portraits (all 70 files present) and 493 non-empty bios. Run the author importer
+after the catalog import (and alongside the media migration):
+
+```bash
+# Dry run (default): verifies every referenced photo exists, reports missing
+# files by id/path, and counts the bios; touches no table or file.
+uv run --directory server python -m migration.import_authors \
+  --dump ../legacy_backup/daralafak_2026_11_22_21_35_27.sql \
+  --legacy-media ../legacy_backup/media --report /tmp/authors-dry-run.json
+
+# Apply: sanitize + store bios, ingest portraits through the one pipeline.
+uv run --directory server python -m migration.import_authors \
+  --dump ../legacy_backup/daralafak_2026_11_22_21_35_27.sql \
+  --legacy-media ../legacy_backup/media --apply
+```
+
+- **Report** — `sourceCounts` (989 authors, 70 photos, 70 files present,
+  493 bios, 496 empty), `planned`, `migrated`, `alreadyPresent`, every skipped
+  photo with a reason, `reconciliation` (`photos` 70/70, `bios` 493/493,
+  `emptyBios` 496 empty), and the post-apply 100 % audit (`missing: 0`).
+- **Bios** — `description` is stored as nh3 allow-listed HTML via
+  `catalog.update_author_profile` (Script/style/event/inline-style stripped;
+  plain text becomes one `<p>`). Empty legacy values stay `NULL`.
+- **Portraits** — the distinct `MediaKind.AUTHOR_PHOTO` runs through
+  `app/services/media/` (validation → metadata strip → 360/640/1024 WebP +
+  1200 JPEG → hash-versioned store under `/media/authors/{id}/photo.{hash}`).
+  **Only the seal stage is skipped by kind**; the stored image is reopened and
+  verified, the `ingest_jobs` row carries `author_id`, and `media_ingested`
+  records `watermark_applied: false, verified: true`.
+- **Audit** — `media_audit.published_assets` now includes author photos; covers
+  and summaries still require the watermark, portraits require existence and a
+  decodable image. `media_check_failed` carries `author_id` for a missing photo.
+- **Author page** — `author_detail` returns `bioHtml` (sanitized) and a 360px
+  `photoUrl`; the page renders the portrait at a fixed 96px square,
+  `loading="lazy"`, and the bio in `.book-description` typography. Photo-less
+  authors keep the seal placeholder (919 of 989).
+- **Evidence 2026-11-23** — real-dump apply: 70/70 photos migrated, 493/493
+  bios stored, 496 empty bios stayed empty, 0 audit misses. `test_media_author_photos.py`
+  and `test_import_authors.py` (including the real-dump test) cover the path.
 
 ## 301 Redirect Map & Canonical Validation (Story 3.3)
 

@@ -26,11 +26,12 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class MediaJobSpec:
     job_id: int
-    edition_id: int
-    book_id: int
     kind: MediaKind
     source_path: str
     media_root: str
+    edition_id: int | None = None
+    book_id: int | None = None
+    author_id: int | None = None
     ghostscript_binary: str = "gs"
 
 
@@ -47,6 +48,10 @@ class MediaResult:
     page_count: int | None = None
     variants: tuple[dict[str, Any], ...] = field(default_factory=tuple)
     watermark_verified: bool = False
+    # The stored artifact was reopened and checked. For covers/summaries this
+    # equals the watermark check; for an author portrait it means the image
+    # decodes at the expected size (no watermark applies).
+    verified: bool = False
     ghostscript_applied: bool = False
     ghostscript_note: str | None = None
     error_code: str | None = None
@@ -65,6 +70,7 @@ class MediaResult:
             "page_count": self.page_count,
             "variants": [dict(variant) for variant in self.variants],
             "watermark_verified": self.watermark_verified,
+            "verified": self.verified,
             "ghostscript_applied": self.ghostscript_applied,
             "ghostscript_note": self.ghostscript_note,
         }
@@ -90,6 +96,8 @@ def process_media(spec: MediaJobSpec) -> MediaResult:
         validation.validate_upload(spec.kind, data)
 
         if spec.kind is MediaKind.SUMMARY:
+            if spec.book_id is None:
+                return _failure(errors.INTERNAL_ERROR, spec.kind)
             result = pdfs.process_pdf(
                 data,
                 book_id=spec.book_id,
@@ -105,10 +113,44 @@ def process_media(spec: MediaJobSpec) -> MediaResult:
                 byte_size=result.bytes,
                 page_count=result.page_count,
                 watermark_verified=result.watermark_verified,
+                verified=result.watermark_verified,
                 ghostscript_applied=result.ghostscript_applied,
                 ghostscript_note=result.ghostscript_note,
             )
 
+        if spec.kind is MediaKind.AUTHOR_PHOTO:
+            image_result = images.process_image(
+                data,
+                author_id=spec.author_id,
+                kind=spec.kind,
+                media_root=spec.media_root,
+            )
+            variants = tuple(
+                {
+                    "width": variant.width,
+                    "format": variant.format,
+                    "relative_path": variant.relative_path,
+                    "url": variant.url,
+                    "bytes": variant.bytes,
+                }
+                for variant in image_result.variants
+            )
+            return MediaResult(
+                ok=True,
+                kind=spec.kind,
+                hash=image_result.hash,
+                primary_relative_path=image_result.primary_relative_path,
+                primary_url=image_result.primary_url,
+                byte_size=image_result.bytes,
+                width=image_result.width,
+                height=image_result.height,
+                variants=variants,
+                watermark_verified=False,
+                verified=image_result.verified,
+            )
+
+        if spec.book_id is None:
+            return _failure(errors.INTERNAL_ERROR, spec.kind)
         image_result = images.process_image(
             data,
             book_id=spec.book_id,
@@ -136,6 +178,7 @@ def process_media(spec: MediaJobSpec) -> MediaResult:
             height=image_result.height,
             variants=variants,
             watermark_verified=image_result.watermark_verified,
+            verified=image_result.verified,
         )
     except errors.MediaError as exc:
         return _failure(exc, spec.kind)
