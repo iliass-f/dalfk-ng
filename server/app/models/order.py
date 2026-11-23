@@ -9,11 +9,13 @@ lowercase strings.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
     JSON,
     CheckConstraint,
+    DateTime,
     Enum,
     Integer,
     String,
@@ -76,3 +78,10 @@ class Order(TimestampMixin, Base):
     total_centimes: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0
     )
+
+    # Story 5.2 — one timestamp per operational state, set by its one tap.
+    contacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    prepared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_reason: Mapped[str | None] = mapped_column(Text)

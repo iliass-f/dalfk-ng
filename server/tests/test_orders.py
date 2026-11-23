@@ -89,6 +89,11 @@ def test_orders_table_has_only_the_ledger_inventory(tmp_path: Path) -> None:
             "source",
             "state",
             "total_centimes",
+            "contacted_at",
+            "prepared_at",
+            "done_at",
+            "cancelled_at",
+            "cancel_reason",
             "created_at",
             "updated_at",
         }

@@ -274,6 +274,12 @@ export interface LedgerOrder {
   lineItems: OrderLineItem[];
   createdAt: string | null;
   updatedAt: string | null;
+  contactedAt: string | null;
+  preparedAt: string | null;
+  doneAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  isStale: boolean;
 }
 
 export interface LedgerPayload {

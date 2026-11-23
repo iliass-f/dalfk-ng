@@ -903,6 +903,38 @@ channel, and an inline quick-add row for phone/WhatsApp orders.
   201/409/confirm, book options, freeze) and `apps/admin/src/orders.test.tsx`
   (labels, empty state, duplicate prompt, source words).
 
+## Order Card & State Transitions (Story 5.2)
+
+The ledger's Order Card advances with one tap per state and never depends on
+memory. The four operational buttons («جديد / تم التواصل / تم التجهيز / تم»)
+are a `role="radiogroup"` with `aria-pressed` and 56px targets; cancellation is
+a separate disclosure that requires a reason.
+
+- **Schema** — Alembic `a7b8c9d0e1f2` adds `contacted_at`, `prepared_at`,
+  `done_at`, `cancelled_at`, `cancel_reason` to `orders`.
+- **Service** — `orders.transition_order` sets the state, its timestamp and an
+  attributed history row in one commit: `order_contacted`, `order_prepared`,
+  `order_completed` (done), `order_cancelled` (payload carries the reason), or
+  `order_reopened`. Tapping the current state is a no-op; mis-taps are corrected
+  by tapping another state, leaving the earlier timestamp as history.
+- **API** — `POST /api/admin/orders/{id}/transitions` with `{state, reason}`;
+  session + freeze gated, Arabic field error when cancelling without a reason,
+  Arabic 404 for a missing order, and the full order payload back.
+- **Stale flag** — `orders.is_stale` counts only **working** minutes between
+  creation and now using `DALFK_SHOP_TIMEZONE`, `DALFK_SHOP_OPEN_HOUR` (9),
+  `DALFK_SHOP_CLOSE_HOUR` (18) and `DALFK_SHOP_WORKDAYS` (0–5, Mon–Sat). Only
+  an order still `new` after **more than 4 working hours** is stale; the list
+  puts stale rows first and the card shows a text + `role="status"` warning.
+- **Polling** — `LEDGER_POLL_MS = 30_000`; `OrdersRoute` revalidates on that
+  interval. Existing rows stay mounted (no skeleton/loading overlay); a
+  fixed-height `aria-live` line says «جارٍ تحديث الطلبات…».
+- **UI** — state timestamps render under the buttons; the cancellation
+  disclosure has a labeled «سبب الإلغاء» and «تأكيد الإلغاء» and never a
+  confirmation dialog for normal state taps.
+- **Tests** — `tests/test_order_transitions.py` (timestamps/events/no-op/mis-tap/
+  cancellation/working hours/stale), extra cases in `tests/test_admin_orders.py`,
+  and the state-row/stale/cancel/poll assertions in `apps/admin/src/orders.test.tsx`.
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass

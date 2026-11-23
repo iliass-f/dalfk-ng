@@ -12,7 +12,7 @@ Money is integer centimes. No phone number, name or note ever enters
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -30,7 +30,21 @@ MAX_TITLE_LENGTH = 300
 MAX_QUANTITY = 999
 MAX_NOTE_LENGTH = 2000
 DEFAULT_DUPLICATE_WINDOW_MINUTES = 10
+STALE_AFTER_WORKING_MINUTES = 4 * 60
 _PHONE_RE = re.compile(r"^\d{6,20}$")
+_STATE_TIMESTAMP = {
+    OrderState.CONTACTED: "contacted_at",
+    OrderState.PREPARED: "prepared_at",
+    OrderState.DONE: "done_at",
+    OrderState.CANCELLED: "cancelled_at",
+}
+_STATE_EVENT = {
+    OrderState.NEW: "order_reopened",
+    OrderState.CONTACTED: "order_contacted",
+    OrderState.PREPARED: "order_prepared",
+    OrderState.DONE: "order_completed",
+    OrderState.CANCELLED: "order_cancelled",
+}
 
 
 class OrderError(Exception):
@@ -69,6 +83,144 @@ def shop_day_start(settings: Settings, *, now: datetime | None = None) -> dateti
     local = moment.astimezone(ZoneInfo(settings.shop_timezone))
     start = datetime.combine(local.date(), time.min, tzinfo=local.tzinfo)
     return start.astimezone(UTC)
+
+
+def _as_utc(value: datetime) -> datetime:
+    """SQLite may hand back a naive timestamp; the database stores UTC."""
+    if value.tzinfo is None:
+        return datetime.combine(value.date(), value.time(), tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _workdays(settings: Settings) -> set[int]:
+    days: set[int] = set()
+    for part in settings.shop_workdays.split(","):
+        try:
+            day = int(part.strip())
+        except ValueError:
+            continue
+        if 0 <= day <= 6:
+            days.add(day)
+    return days or {0, 1, 2, 3, 4, 5}
+
+
+def working_minutes_between(
+    start: datetime, end: datetime, settings: Settings
+) -> float:
+    """Elapsed minutes inside the shop's configured hours and workdays.
+
+    The 4-working-hour stale flag must not count nights or the closed day. All
+    arithmetic is done on UTC-converted instants so a DST shift can never
+    invent or erase an hour.
+    """
+    begin = _as_utc(start)
+    finish = _as_utc(end)
+    if finish <= begin:
+        return 0.0
+
+    zone = ZoneInfo(settings.shop_timezone)
+    local_begin = begin.astimezone(zone)
+    local_finish = finish.astimezone(zone)
+    open_hour = max(0, min(23, int(settings.shop_open_hour)))
+    close_hour = max(open_hour, min(24, int(settings.shop_close_hour)))
+    workdays = _workdays(settings)
+
+    total_minutes = 0.0
+    day: date = local_begin.date()
+    last_day = local_finish.date()
+    while day <= last_day:
+        if day.weekday() in workdays:
+            day_open = datetime.combine(day, time(hour=open_hour), tzinfo=zone)
+            if close_hour >= 24:
+                day_close = datetime.combine(
+                    day + timedelta(days=1), time.min, tzinfo=zone
+                )
+            else:
+                day_close = datetime.combine(
+                    day, time(hour=close_hour), tzinfo=zone
+                )
+            segment_start = max(day_open, local_begin)
+            segment_end = min(day_close, local_finish)
+            if segment_end > segment_start:
+                total_minutes += (
+                    segment_end.astimezone(UTC) - segment_start.astimezone(UTC)
+                ).total_seconds() / 60
+        day += timedelta(days=1)
+    return total_minutes
+
+
+def is_stale(
+    order: Order, settings: Settings, *, now: datetime | None = None
+) -> bool:
+    """Only an order still in ``new`` can be stale, and only after four hours."""
+    if OrderState(order.state) is not OrderState.NEW:
+        return False
+    if order.created_at is None:
+        return False
+    waited = working_minutes_between(order.created_at, now or utc_now(), settings)
+    return waited > STALE_AFTER_WORKING_MINUTES
+
+
+def transition_order(
+    session: Session,
+    order: Order,
+    target: str | OrderState,
+    *,
+    reason: str | None = None,
+    actor_id: int | None = None,
+    now: datetime | None = None,
+) -> Order:
+    """One tap moves the order; the timestamp and history row are in the same commit.
+
+    Tapping the current state is a no-op. Cancellation is distinct from done and
+    requires a reason; a mis-tap is corrected by tapping the next state, which
+    leaves the earlier timestamp as history rather than pretending it never
+    happened.
+    """
+    try:
+        state = OrderState(str(target))
+    except ValueError as exc:
+        raise OrderError(
+            "حالة الطلب غير معروفة. اختر حالة من القائمة.",
+            code="invalid_state",
+            field="state",
+        ) from exc
+
+    current = OrderState(order.state)
+    if state is current:
+        return order
+
+    clean_reason = _clean(reason, limit=500)
+    if state is OrderState.CANCELLED and not clean_reason:
+        raise OrderError(
+            "اذكر سبب الإلغاء قبل حفظه.",
+            code="reason_required",
+            field="reason",
+        )
+
+    moment = now or utc_now()
+    order.state = state
+    order.updated_at = moment
+    timestamp_field = _STATE_TIMESTAMP.get(state)
+    if timestamp_field is not None:
+        setattr(order, timestamp_field, moment)
+    if state is OrderState.CANCELLED:
+        order.cancel_reason = clean_reason
+
+    payload: dict[str, Any] = {
+        "order_id": order.id,
+        "from_state": current.value,
+        "to_state": state.value,
+    }
+    if state is OrderState.CANCELLED:
+        payload["reason"] = clean_reason
+    change_log.append(
+        session,
+        _STATE_EVENT[state],
+        actor_id=actor_id,
+        payload=payload,
+    )
+    return order
 
 
 def _clean(value: str | None, *, limit: int) -> str | None:
@@ -276,7 +428,12 @@ def _line_payload(line: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def order_payload(order: Order) -> dict[str, Any]:
+def order_payload(
+    order: Order,
+    *,
+    settings: Settings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
     """One ledger row for the SPA; machine enum values never reach the screen."""
     items = [_line_payload(line) for line in (order.line_items or [])]
     return {
@@ -292,11 +449,29 @@ def order_payload(order: Order) -> dict[str, Any]:
         "lineItems": items,
         "createdAt": order.created_at.isoformat() if order.created_at else None,
         "updatedAt": order.updated_at.isoformat() if order.updated_at else None,
+        "contactedAt": order.contacted_at.isoformat() if order.contacted_at else None,
+        "preparedAt": order.prepared_at.isoformat() if order.prepared_at else None,
+        "doneAt": order.done_at.isoformat() if order.done_at else None,
+        "cancelledAt": order.cancelled_at.isoformat() if order.cancelled_at else None,
+        "cancelReason": order.cancel_reason,
+        "isStale": bool(settings and is_stale(order, settings, now=now)),
     }
 
 
-def order_payload_list(orders: list[Order]) -> dict[str, Any]:
-    items = [order_payload(order) for order in orders]
+def order_payload_list(
+    orders: list[Order],
+    *,
+    settings: Settings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    items = [
+        order_payload(order, settings=settings, now=now) for order in orders
+    ]
+    # Stale orders are the ones nobody has touched; they lead the list without
+    # breaking the newest-first order inside each group.
+    if settings is not None:
+        items.sort(key=lambda item: item["createdAt"] or "", reverse=True)
+        items.sort(key=lambda item: item["isStale"], reverse=True)
     return {"items": items, "empty": not items}
 
 

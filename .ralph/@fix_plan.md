@@ -43,16 +43,7 @@
 > Goal: Gated by the R1 decision gate (catalog relaunched, rankings intact, team confident) and the owner's completed CNDP prior declaration: a customer gathers books into an account-free cart that survives reloads and computes totals from fixed prices, then checks out in one screen or sends the order as a prefilled WhatsApp message; every order — web automatic, WhatsApp and phone staff-entered in ≤ 30 seconds — lands in one Order Ledger that sounds on the tablet, pushes through self-hosted ntfy, and emails within 60 seconds; the shop closes each order with three taps of truth, recognizes returning customers by phone number, prints packing slips carrying the computed total, and serves Gulf buyers the welcome mat. Customer data stays minimal — deletable in one action, anonymized after 24 months, with deletion propagating to backups.
 
 - [x] Story 5.1: Order Ledger Core & the 30-Second Quick-Add Row
-  > As a **staff member (a phone order just ended)**
-  > I want **to log the order in one row without leaving the Ledger**
-  > So that **every order that arrives on any channel exists in one list — in under 30 seconds**.
-  > AC: Given the Alembic migration for this story, When it runs, Then `orders` exists storing only name, phone, city, note, line items, source (web/whatsapp/phone), state, timestamps, and the server-computed total in integer centimes — no payment data field exists anywhere (NFR-17's inventory)
-  > AC: Given the Order Ledger page, When a staff member opens it, Then the OrderQuickAddRow is the first focusable element: title field with search-as-you-type over existing books (free text accepted — the book can be attached later without losing the order), quantity, price, phone, city, note, and a large «أضف» button — every field visibly labeled in Arabic, never placeholder-only
-  > AC: Given the quick-add row, When a WhatsApp/phone order is entered, Then the order is created with the correct source tag in ≤ 30 seconds of staff effort (FR-19's budget, timed in acceptance)
-  > AC: Given a duplicate order for the same phone within a short window, When «أضف» is tapped, Then the row prompts «هل هذا الطلب موجود؟» before creating a second one
-  > AC: Given the ledger list, When orders from all three sources exist, Then each shows source, timestamps, and customer phone; the empty state («لا توجد طلبات اليوم») renders with the quick-add row still ready
-  > Spec: specs/planning-artifacts/epics.md#story-5-1
-- [ ] Story 5.2: The Order Card — Three Taps of Truth
+- [x] Story 5.2: The Order Card — Three Taps of Truth
   > As a **staff member**
   > I want **to advance an order with one tap per state and have nothing depend on memory**
   > So that **the shop closes every order the same working day and no order hides**.

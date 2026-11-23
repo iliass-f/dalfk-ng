@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { LedgerView, OrderQuickAddRow } from "./components/order-ledger";
 import type { LedgerOrder, LedgerPayload } from "./lib/admin-types";
+import { LEDGER_POLL_MS } from "./routes/orders";
 
 /**
  * Story 5.1 — the Order Ledger's quick-add row and list.
@@ -20,7 +21,7 @@ const order: LedgerOrder = {
   city: "الدار البيضاء",
   note: "يتصل بعد الخامسة",
   source: "phone",
-  state: "new",
+  state: "contacted",
   totalCentimes: 14000,
   lineItems: [
     {
@@ -33,6 +34,12 @@ const order: LedgerOrder = {
   ],
   createdAt: "2026-11-23T09:15:00+00:00",
   updatedAt: "2026-11-23T09:15:00+00:00",
+  contactedAt: "2026-11-23T09:20:00+00:00",
+  preparedAt: null,
+  doneAt: null,
+  cancelledAt: null,
+  cancelReason: null,
+  isStale: false,
 };
 
 const payload: LedgerPayload = { items: [order], empty: false };
@@ -91,5 +98,44 @@ describe("order quick-add row", () => {
 
     expect(html).toContain("هاتف");
     expect(html).not.toContain(">phone<");
+  });
+
+  it("renders the four state buttons in operational order, 56px, aria-pressed", () => {
+    const html = renderToStaticMarkup(<LedgerView payload={payload} />);
+
+    const order = [">جديد<", ">تم التواصل<", ">تم التجهيز<", ">تم<"].map(
+      (label) => html.indexOf(label),
+    );
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain("min-h-14");
+    // A normal tap is one tap — no confirmation dialog.
+    expect(html).not.toContain("هل أنت متأكد");
+  });
+
+  it("flags a stale order in words and announces it", () => {
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [{ ...order, isStale: true }], empty: false }} />,
+    );
+
+    expect(html).toContain("متأخر");
+    expect(html).toContain("لم يُتواصل معه");
+    expect(html).toContain('role="status"');
+  });
+
+  it("requires a reason before cancelling, in the shop's words", () => {
+    const html = renderToStaticMarkup(<LedgerView payload={payload} />);
+
+    expect(html).toContain("إلغاء الطلب");
+    expect(html).toContain("سبب الإلغاء");
+    expect(html).toContain("تأكيد الإلغاء");
+    expect(html).toContain("العميل ألغى");
+  });
+
+  it("polls the ledger every 30 seconds without replacing the rows", () => {
+    expect(LEDGER_POLL_MS).toBe(30_000);
   });
 });

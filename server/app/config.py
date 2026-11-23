@@ -75,6 +75,11 @@ class Settings(BaseSettings):
     # working-hours stale flag reads the same setting).
     shop_timezone: str = "Africa/Casablanca"
     order_duplicate_window_minutes: int = 10
+    # Story 5.2's stale flag: an uncontacted order older than four *working*
+    # hours in these hours/days flags itself. Monday = 0, Sunday = 6.
+    shop_open_hour: int = 9
+    shop_close_hour: int = 18
+    shop_workdays: str = "0,1,2,3,4,5"
 
     # Story 4.4 — the weekly production Lighthouse capture calls PageSpeed
     # Insights (Google's hosted Lighthouse, mobile strategy). No key is

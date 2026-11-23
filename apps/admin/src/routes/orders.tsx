@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { redirect, useLoaderData, useRevalidator } from "react-router";
 
 import { ApiError, apiFetch } from "../lib/api";
@@ -9,6 +9,7 @@ import type {
   OrderBookOptionsPayload,
   OrderQuickAddBody,
   OrderQuickAddValues,
+  OrderStateKey,
 } from "../lib/admin-types";
 import { LedgerView } from "../components/order-ledger";
 import { ledgerStrings } from "../strings";
@@ -32,6 +33,9 @@ export async function ordersLoader() {
     throw error;
   }
 }
+
+/** Story 5.2 — the ledger refreshes in place every 30 seconds. */
+export const LEDGER_POLL_MS = 30_000;
 
 export function OrdersRouteBoundary() {
   return (
@@ -96,6 +100,59 @@ export default function OrdersRoute() {
         .then((result) => setSuggestions(result.items))
         .catch(() => setSuggestions([]));
     }, 250);
+  }
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      revalidator.revalidate();
+    }, LEDGER_POLL_MS);
+    return () => clearInterval(timer);
+  }, [revalidator]);
+
+  async function transition(
+    order: LedgerOrder,
+    state: OrderStateKey,
+    reason?: string,
+  ) {
+    if (state === "cancelled" && !(reason ?? "").trim()) {
+      setError(ledgerStrings.cancelReasonRequired);
+      return;
+    }
+    setError(null);
+    setErrors({});
+    try {
+      const response = await fetch(
+        `/api/admin/orders/${order.id}/transitions`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ state, reason: reason ?? null }),
+        },
+      );
+      const body = (await response.json().catch(() => null)) as
+        | Record<string, unknown>
+        | null;
+      if (!response.ok) {
+        setError(
+          typeof body?.detail === "string"
+            ? body.detail
+            : ledgerStrings.genericError,
+        );
+        const fields =
+          body?.fields && typeof body.fields === "object"
+            ? (body.fields as Record<string, string>)
+            : {};
+        setErrors(fields);
+        return;
+      }
+      revalidator.revalidate();
+    } catch {
+      setError(ledgerStrings.genericError);
+    }
   }
 
   async function submit(
@@ -163,9 +220,11 @@ export default function OrdersRoute() {
       busy={busy}
       duplicatePhone={duplicatePhone}
       resetToken={resetToken}
+      refreshing={revalidator.state === "loading"}
       onSearch={search}
       onSubmit={submit}
       onCancelDuplicate={() => setDuplicatePhone(null)}
+      onTransition={transition}
     />
   );
 }

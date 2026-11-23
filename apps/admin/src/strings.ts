@@ -355,6 +355,18 @@ export const ledgerStrings = {
   requiredPhone: "أدخل رقم هاتف صحيحًا.",
   quantityHint: "1 على الأقل.",
   priceHint: "اكتب 0 إذا كان السعر غير محدد.",
+  stateGroupLabel: "حالة الطلب",
+  stale: "متأخر",
+  staleAnnounce: (title: string) =>
+    `طلب متأخر: ${title}. لم يُتواصل معه منذ أكثر من أربع ساعات عمل.`,
+  cancelTitle: "إلغاء الطلب",
+  cancelReason: "سبب الإلغاء",
+  cancelReasonPlaceholder: "العميل ألغى، الكتاب غير متوفر…",
+  cancelConfirm: "تأكيد الإلغاء",
+  cancelHint: "سبب الإلغاء مطلوب ويُسجَّل باسمك.",
+  cancelReasonRequired: "اذكر سبب الإلغاء أولًا.",
+  refreshing: "جارٍ تحديث الطلبات…",
+  stateAt: (label: string, when: string) => `${label}: ${when}`,
 } as const;
 
 const EVENT_LABELS: Record<string, string> = {

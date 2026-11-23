@@ -53,6 +53,21 @@ const EMPTY_VALUES: OrderQuickAddValues = {
   bookId: null,
 };
 
+const OPERATIONAL_STATES: OrderStateKey[] = [
+  "new",
+  "contacted",
+  "prepared",
+  "done",
+];
+
+const STATE_TIMESTAMP: Record<OrderStateKey, keyof LedgerOrder> = {
+  new: "createdAt",
+  contacted: "contactedAt",
+  prepared: "preparedAt",
+  done: "doneAt",
+  cancelled: "cancelledAt",
+}
+
 function formatWhen(value: string | null): string {
   if (!value) return "—";
   const date = new Date(value);
@@ -350,7 +365,19 @@ export function OrderQuickAddRow({
   );
 }
 
-function OrderRow({ order }: { order: LedgerOrder }) {
+function OrderRow({
+  order,
+  onTransition,
+}: {
+  order: LedgerOrder;
+  onTransition?: (
+    order: LedgerOrder,
+    state: OrderStateKey,
+    reason?: string,
+  ) => void;
+}) {
+  const [cancelReason, setCancelReason] = useState("");
+
   return (
     <article
       aria-labelledby={`order-${order.id}-title`}
@@ -367,11 +394,24 @@ function OrderRow({ order }: { order: LedgerOrder }) {
           {money(order.totalCentimes)}
         </span>
       </div>
+
+      {order.isStale ? (
+        <p
+          role="status"
+          className="mt-2 flex items-center gap-2 border border-stock-on-order bg-paper px-2 py-1 font-sans-ar text-label font-semibold text-ink"
+        >
+          <span aria-hidden="true">⚠</span>
+          <span>{ledgerStrings.stale}</span>
+          <span className="font-normal text-ink-muted">
+            {ledgerStrings.staleAnnounce(order.title)}
+          </span>
+        </p>
+      ) : null}
+
       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans-ar text-meta text-ink-muted">
         <span className="inline-flex min-h-8 items-center border border-frame px-2 font-semibold text-ink">
           {SOURCE_LABELS[order.source]}
         </span>
-        <span>{STATE_LABELS[order.state]}</span>
         <span dir="ltr" className="font-sans-latin">
           {order.phone}
         </span>
@@ -379,6 +419,7 @@ function OrderRow({ order }: { order: LedgerOrder }) {
           {ledgerStrings.createdLabel} {formatWhen(order.createdAt)}
         </span>
       </p>
+
       <ul className="mt-2 font-sans-ar text-body text-ink">
         {order.lineItems.map((line, index) => (
           <li key={`${order.id}-${index}`}>
@@ -391,12 +432,97 @@ function OrderRow({ order }: { order: LedgerOrder }) {
           {[order.city, order.note].filter(Boolean).join(" — ")}
         </p>
       ) : null}
+
+      <div
+        role="radiogroup"
+        aria-label={ledgerStrings.stateGroupLabel}
+        className="mt-3 flex flex-wrap gap-2"
+      >
+        {OPERATIONAL_STATES.map((state) => (
+          <button
+            key={state}
+            type="button"
+            aria-pressed={order.state === state}
+            onClick={() => onTransition?.(order, state)}
+            className={cx(
+              "inline-flex min-h-14 items-center border px-3 font-sans-ar text-label font-semibold",
+              order.state === state
+                ? "border-brand-700 bg-brand-50 text-brand-900"
+                : "border-frame text-ink-muted hover:border-brand-500 hover:text-brand-900",
+            )}
+          >
+            {STATE_LABELS[state]}
+          </button>
+        ))}
+      </div>
+
+      <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-sans-ar text-meta text-ink-muted">
+        {OPERATIONAL_STATES.map((state) => {
+          const value = order[STATE_TIMESTAMP[state]];
+          if (typeof value !== "string") return null;
+          return (
+            <span key={state}>
+              {ledgerStrings.stateAt(
+                STATE_LABELS[state],
+                formatWhen(value),
+              )}
+            </span>
+          );
+        })}
+        {order.cancelledAt ? (
+          <span>
+            {ledgerStrings.stateAt(
+              ledgerStrings.stateCancelled,
+              formatWhen(order.cancelledAt),
+            )}
+          </span>
+        ) : null}
+      </p>
+
+      <details className="mt-2 border border-frame">
+        <summary className="inline-flex min-h-14 cursor-pointer items-center px-3 font-sans-ar text-label font-semibold text-stock-out">
+          {ledgerStrings.cancelTitle}
+        </summary>
+        <div className="border-t border-frame p-3">
+          <label
+            htmlFor={`order-${order.id}-cancel-reason`}
+            className="font-sans-ar text-label font-semibold text-ink"
+          >
+            {ledgerStrings.cancelReason}
+          </label>
+          <input
+            id={`order-${order.id}-cancel-reason`}
+            value={cancelReason}
+            onChange={(event) => setCancelReason(event.target.value)}
+            placeholder={ledgerStrings.cancelReasonPlaceholder}
+            className="mt-1 min-h-14 w-full border border-frame bg-paper px-3 font-sans-ar text-body text-ink"
+          />
+          <p className="mt-1 font-sans-ar text-meta text-ink-muted">
+            {ledgerStrings.cancelHint}
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              onTransition?.(order, "cancelled", cancelReason.trim())
+            }
+            className="mt-2 inline-flex min-h-14 items-center border border-stock-out px-4 font-sans-ar text-label font-semibold text-stock-out"
+          >
+            {ledgerStrings.cancelConfirm}
+          </button>
+        </div>
+      </details>
     </article>
   );
 }
 
 export interface LedgerViewProps extends OrderQuickAddRowProps {
   payload: LedgerPayload;
+  refreshing?: boolean;
+  onTransition?: (
+    order: LedgerOrder,
+    state: OrderStateKey,
+    reason?: string,
+  ) => void;
 }
 
 export function LedgerView({
@@ -407,9 +533,11 @@ export function LedgerView({
   busy,
   duplicatePhone,
   resetToken,
+  refreshing = false,
   onSearch,
   onSubmit,
   onCancelDuplicate,
+  onTransition,
 }: LedgerViewProps) {
   return (
     <section className="mx-auto max-w-5xl" aria-labelledby="ledger-title">
@@ -450,6 +578,12 @@ export function LedgerView({
             {ledgerStrings.count(payload.items.length)}
           </p>
         </div>
+        <p
+          aria-live="polite"
+          className="min-h-5 font-sans-ar text-meta text-ink-muted"
+        >
+          {refreshing ? ledgerStrings.refreshing : ""}
+        </p>
 
         {payload.empty ? (
           <div className="py-8" role="status">
@@ -463,7 +597,11 @@ export function LedgerView({
         ) : (
           <div>
             {payload.items.map((order) => (
-              <OrderRow key={order.id} order={order} />
+              <OrderRow
+                key={order.id}
+                order={order}
+                onTransition={onTransition}
+              />
             ))}
           </div>
         )}

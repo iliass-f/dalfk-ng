@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.db import session_scope_for
 from app.models.catalog import Author, Book, Category, Edition
 from app.models.enums import MediaKind
+from app.models.order import Order
 from app.models.staff import StaffAccount
 from app.routers.auth import current_staff
 from app.services import admin_catalog, catalog, staff
@@ -103,6 +104,11 @@ class OrderQuickAddBody(BaseModel):
     source: str = "phone"
     book_id: int | None = None
     confirm_duplicate: bool = False
+
+
+class OrderTransitionBody(BaseModel):
+    state: str
+    reason: str | None = None
 
 
 class BookUpdateBody(BaseModel):
@@ -285,7 +291,9 @@ def list_ledger_orders(
         rows = orders_service.list_orders(
             session, since=orders_service.shop_day_start(settings)
         )
-        return JSONResponse(orders_service.order_payload_list(rows))
+        return JSONResponse(
+            orders_service.order_payload_list(rows, settings=settings)
+        )
 
 
 @router.get("/orders/book-options")
@@ -329,14 +337,14 @@ def quick_add_order(
             )
         except orders_service.DuplicateOrderError as exc:
             session.rollback()
-            existing = session.get(orders_service.Order, exc.existing_order_id)
+            existing = session.get(Order, exc.existing_order_id)
             return JSONResponse(
                 {
                     "detail": exc.message_ar,
                     "code": exc.code,
                     "fields": {exc.field: exc.message_ar} if exc.field else {},
                     "duplicateOrder": (
-                        orders_service.order_payload(existing)
+                        orders_service.order_payload(existing, settings=settings)
                         if existing is not None
                         else None
                     ),
@@ -353,7 +361,50 @@ def quick_add_order(
                 },
                 status_code=400,
             )
-        return JSONResponse(orders_service.order_payload(order), status_code=201)
+        return JSONResponse(
+            orders_service.order_payload(order, settings=settings), status_code=201
+        )
+
+
+@router.post("/orders/{order_id}/transitions")
+def transition_order(
+    request: Request,
+    order_id: int,
+    body: OrderTransitionBody,
+    account: CurrentStaff,
+    gate: FrozenGate,
+) -> JSONResponse:
+    """One tap, one state, one timestamp — cancellation needs its reason."""
+    del gate
+    settings = request.app.state.settings
+    with session_scope_for(settings) as session:
+        order = session.get(Order, order_id)
+        if order is None:
+            raise HTTPException(
+                status_code=404,
+                detail="الطلب غير موجود. أعد تحميل السجل.",
+            )
+        try:
+            orders_service.transition_order(
+                session,
+                order,
+                body.state,
+                reason=body.reason,
+                actor_id=account.id,
+            )
+        except orders_service.OrderError as exc:
+            session.rollback()
+            return JSONResponse(
+                {
+                    "detail": exc.message_ar,
+                    "code": exc.code,
+                    "fields": {exc.field: exc.message_ar} if exc.field else {},
+                },
+                status_code=400,
+            )
+        return JSONResponse(
+            orders_service.order_payload(order, settings=settings)
+        )
 
 
 @router.get("/books")

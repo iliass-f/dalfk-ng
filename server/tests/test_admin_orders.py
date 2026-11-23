@@ -233,3 +233,75 @@ def test_one_action_freezes_and_unfreezes_the_ledger_write(ledger_app) -> None:
 
     settings.admin_freeze_file.unlink()
     assert client.post("/api/admin/orders/quick-add", json=BODY).status_code == 201
+
+
+def test_state_transitions_are_one_tap_with_a_timestamp(ledger_app) -> None:
+    client, factory, _ = ledger_app
+    _sign_in(client, factory)
+    created = client.post("/api/admin/orders/quick-add", json=BODY).json()
+
+    response = client.post(
+        f"/api/admin/orders/{created['id']}/transitions",
+        json={"state": "contacted"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["state"] == "contacted"
+    assert body["contactedAt"]
+    assert body["doneAt"] is None
+
+
+def test_cancellation_requires_a_reason_and_records_it(ledger_app) -> None:
+    client, factory, _ = ledger_app
+    _sign_in(client, factory)
+    created = client.post("/api/admin/orders/quick-add", json=BODY).json()
+
+    refused = client.post(
+        f"/api/admin/orders/{created['id']}/transitions",
+        json={"state": "cancelled"},
+    )
+    assert refused.status_code == 400
+    assert refused.json()["fields"]["reason"]
+
+    cancelled = client.post(
+        f"/api/admin/orders/{created['id']}/transitions",
+        json={"state": "cancelled", "reason": "العميل ألغى الطلب"},
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["state"] == "cancelled"
+    assert cancelled.json()["cancelReason"] == "العميل ألغى الطلب"
+    assert cancelled.json()["cancelledAt"]
+
+
+def test_transition_on_a_missing_order_is_arabic_404(ledger_app) -> None:
+    client, factory, _ = ledger_app
+    _sign_in(client, factory)
+
+    response = client.post(
+        "/api/admin/orders/9999/transitions", json={"state": "contacted"}
+    )
+
+    assert response.status_code == 404
+    assert "الطلب" in response.json()["detail"]
+
+
+def test_transition_requires_a_session(ledger_app) -> None:
+    client, _, _ = ledger_app
+
+    assert (
+        client.post("/api/admin/orders/1/transitions", json={"state": "done"}).status_code
+        == 401
+    )
+
+
+def test_ledger_rows_carry_the_stale_flag_for_staff(ledger_app) -> None:
+    client, factory, _ = ledger_app
+    _sign_in(client, factory)
+    client.post("/api/admin/orders/quick-add", json=BODY)
+
+    item = client.get("/api/admin/orders").json()["items"][0]
+
+    assert item["isStale"] is False
+    assert "contactedAt" in item
+    assert "cancelReason" in item
