@@ -18,10 +18,9 @@
 # Every droplet in the account, then only the one named do_hostname is
 # considered. A droplet is "ours" only when it carries the dalfk-ng tag; only
 # tagged resources are ever referenced by the deploy path.
-- name: Look up droplets named {{ do_hostname }}
+- name: Look up every droplet in the account
   community.digitalocean.digital_ocean_droplet_info:
     oauth_token: "{{ do_api_token }}"
-    name: "{{ do_hostname }}"
   register: dalfk_lookup
   changed_when: false
   no_log: true
