@@ -41,13 +41,13 @@ and the Story-4.5 load gates are recorded.** Ralph is PAUSED after Story 4.5
   verdict: **stay 1 GB, NFR-5 gate corrected to 25 concurrent**, limiter
   stays on, weekly standing check watches real search latency. The 2 GB
   pre-authorization lapsed UNUSED.
-- **The rehearsal door**: `test.daralafak.com` A → 46.101.185.56 (owner's
-  GoDaddy record) + a temp site block in prod.caddy. Used for all gate
-  runs. **REMOVE THE BLOCK AND THE RECORD AT CUTOVER** (checklist item).
-- **The load-test runner droplet** `dalfk-loadtest` (167.99.134.27, id
-  622708003, tag dalfk-loadtest — NEVER the dalfk-ng tag): owner deletes it
-  in the DO console. Its rehearsal SSH key was already removed from the
-  main box's authorized_keys. Evidence reports copied to
+- **The rehearsal door**: removed by the owner (DNS record deleted; the
+  droplet it pointed at is gone). The temp Caddy block remains in
+  prod.caddy, inert — strip it at the re-provision.
+- **The load-test runner droplet** was deleted by the owner along with the
+  production box (see the state snapshot — the production droplet went
+  with it, owner-informed). Its rehearsal SSH key was already removed
+  from the legacy box's authorized_keys. Evidence reports live in
   `deploy/loadtest-reports/` (git-ignored).
 - **Owner workflow directive (standing)**: local test suites on the Mac are
   the gate; identical committed bytes go straight onto the tested server
@@ -63,16 +63,16 @@ and the Story-4.5 load gates are recorded.** Ralph is PAUSED after Story 4.5
 ## The path (owner-approved shape)
 
 1. **Launch night (Story 4.6) — supervised, owner runs it with me.**
-   Resume `bmalph run` only when ready to launch; the fence already did
-   its job (Ralph stopped post-4.5 by design). The rehearsed runbook:
-   `deploy/scripts/cutover-checklist.md` — the GoDaddy edit is ONE record:
-   apex `@` A 104.248.16.157 → 46.101.185.56 (TTL 600; www follows; unused
-   `gestion`/`logs` CNAMEs break harmlessly, deletable post-launch). Then:
-   post-cutover crawl, unfreeze, retire the legacy droplet after the TTL
-   window, revoke the DO token, optionally add the 3 GitHub secrets
-   (DO_API_TOKEN, DEPLOY_SSH_PRIVATE_KEY, DALFK_PROVISION_ENV minus token),
-   delete the `test.daralafak.com` block + DNS record, delete the runner
-   droplet.
+   It now BEGINS with the re-provision (owner decision, 2026-11-23):
+   create the fresh droplet → one-shot deploy.sh (~45–60 min) → note the
+   NEW IP → then the rehearsed runbook
+   (`deploy/scripts/cutover-checklist.md`) — the GoDaddy edit is ONE
+   record: apex `@` A 104.248.16.157 → the NEW IP (TTL 600; www follows;
+   unused `gestion`/`logs` CNAMEs break harmlessly, deletable
+   post-launch). Then: admin TOTP re-scan on first login, post-cutover
+   crawl, unfreeze, retire the legacy droplet after the TTL window,
+   revoke the DO token, optionally add the 3 GitHub secrets, remove the
+   temp rehearsal block from prod.caddy at the re-provision.
 2. **Stop points (standing)**: flip review before launch night — DONE
    today (resize decision: 1 GB stands on evidence). CNDP pre-filled form
    at Story 5.5 only if checkout ships. SMTP resolved (owner Gmail).
@@ -82,19 +82,38 @@ and the Story-4.5 load gates are recorded.** Ralph is PAUSED after Story 4.5
 
 - **33/50 stories done** (Ralph 4.2-4.5 committed; fix_plan has 30 [x]
   markers + the sprint ledger reconciled 4.1-4.5 done).
-- **Ralph: stopped** (circuit breaker, post-4.5) — do NOT resume until
-  launch night; the next unchecked story is 4.6 (the cutover itself).
+- **Ralph: stopped** (circuit breaker, post-4.5).
+- **OWNER DECISION 2026-11-23 ~23:15: the production droplet was deleted
+  pre-launch** (with the load-test runner). Rationale: budget-first — the
+  box sat idle until launch night, and everything it held derives from
+  `legacy_backup/` + the repo, so nothing was lost. **Launch night
+  (Story 4.6) therefore begins with a RE-PROVISION step**: create the
+  fresh dalfk-ng droplet (create-only token) → run the proven one-shot
+  deploy.sh (~45–60 min: harden → stack → seed-restore with filigrane →
+  prerender) → note the NEW IP → then the GoDaddy flip to that IP.
+  The admin bootstrap + TOTP re-scan happens on first login (by-design
+  one-shot behavior). Until launch, story work continues WITHOUT a box:
+  dev stack on the Mac (`deploy/compose.dev.yaml`) + CI. If the owner
+  wants Epic 5 (R2) stories before launch, that is a sequencing
+  course-correct they decide; the plan's default order is 4.6 next.
 - Sprint: `_bmad-output/implementation-artifacts/sprint-status.yaml`
   (4.1–4.5 done). Ralph: `.ralph/@fix_plan.md`, `status.json`, logs.
-- Deploy: `./deploy/scripts/deploy.sh` from the clean worktree
-  `/tmp/dalfk-deploy` (provision.env prepared inside). Idempotent; seed
-  skips via `.srv/dalfk/.seeded`.
-- Owner secrets: `~/.dalfk-secrets/provision.env` (new DO token with
+- Deploy: `./deploy/scripts/deploy.sh` from a clean worktree
+  (`/tmp/dalfk-deploy` holds one; provision.env prepared inside).
+  Idempotent; seed skips via `/srv/dalfk/.seeded` (fresh droplet = full
+  seed again).
+- Owner secrets: `~/.dalfk-secrets/provision.env` (DO token with
   droplet/ssh_key create+read, firewall/tag read — no delete/update; GHCR
-  read:packages PAT; ACME_EMAIL = owner's Gmail; DEPLOY_SSH key = the
-  fingerprint of `dalfk-ng_do`).
-- Fence: fired/done (post-4.5 state reached by circuit breaker, not the
-  fence — the fence exited cleanly with "checked but already stopped").
-- Box config on the box but committed: 2 uvicorn workers (compose).
-- CI: ~8–12 min (compose-smoke blocking). All pushed commits green
+  read:packages PAT; ACME_EMAIL = owner's Gmail; the
+  DO_SSH_KEY_FINGERPRINTS value is the fingerprint of `dalfk-ng_do`).
+- **`test.daralafak.com` DNS record was removed by the owner** — the
+  rehearsal door is gone; no door cleanup remains for cutover. The temp
+  Caddy block in prod.caddy is now inert (points at a hostname nobody
+  resolves) — remove it at the re-provision for cleanliness (checklist).
+- Fence: done (post-4.5 state reached). CI: all pushed commits green
   through f86bd5a.
+- **Owner workflow directive (standing)**: local test suites on the Mac
+  are the gate; identical committed bytes go straight onto a tested
+  server when one exists (checksum-verified); CI validates in parallel.
+  No box currently exists — deploys wait for the launch-night
+  re-provision.
