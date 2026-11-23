@@ -130,7 +130,7 @@ def get_book(request: Request, slug: str) -> JSONResponse:
 @router.get("/sitemap")
 def get_sitemap(request: Request) -> JSONResponse:
     with session_scope_for(request.app.state.settings) as session:
-        return JSONResponse(listing.sitemap_paths(session))
+        return JSONResponse(listing.sitemap_paths(session, with_views=True))
 
 
 @router.get("/rebuild-state")

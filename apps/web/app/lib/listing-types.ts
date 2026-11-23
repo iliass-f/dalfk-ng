@@ -160,7 +160,10 @@ export interface SuggestPayload {
 
 export interface SitemapPayload {
   generatedAt: string;
+  /** Canonical URLs only — what sitemap.xml lists. */
   paths: string[];
+  /** Every servable page the builder must emit (canonical + stock views). */
+  prerender?: string[];
 }
 
 export type WhatsNewKind = "new-edition" | "restock";

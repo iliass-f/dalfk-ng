@@ -587,12 +587,15 @@ def _page_paths(base: str, pages: int) -> list[str]:
     return [base if page == 1 else f"{base}/page/{page}" for page in range(1, pages + 1)]
 
 
-def sitemap_paths(session: Session) -> dict[str, Any]:
-    """Every canonical public URL the builder must prerender and list.
+def sitemap_paths(session: Session, *, with_views: bool = False) -> dict[str, Any]:
+    """Every canonical public URL, plus (optionally) the builder's prerender set.
 
-    Stock-filtered views are deliberately absent: they canonicalise to the
-    unfiltered listing (a filter is a view, not a page), so listing them would
-    advertise duplicates to Google.
+    Stock-filtered views are deliberately absent from the canonical list: they
+    canonicalise to the unfiltered listing (a filter is a view, not a page),
+    so listing them would advertise duplicates to Google. They are still real
+    pages the filter chips link to, so ``with_views`` adds them under
+    ``prerender`` — a superset the builder must emit as static files, while
+    the XML sitemap keeps listing only canonical URLs.
     """
     paths: list[str] = []
 
@@ -633,10 +636,30 @@ def sitemap_paths(session: Session) -> dict[str, Any]:
     ).all()
     paths.extend(f"/books/{slug}" for slug in book_slugs)
 
-    return {
+    payload = {
         "generatedAt": _now(),
         "paths": ["/", *paths, "/sitemap.xml", "/robots.txt"],
     }
+    if with_views:
+        payload["prerender"] = [*payload["paths"], *_stock_view_paths(session)]
+    return payload
+
+
+def _stock_view_paths(session: Session) -> list[str]:
+    """The stock-filter views linked from every listing's filter chips.
+
+    These are servable pages (the URL grammar and the chips exist since
+    Story 1.5), never sitemap entries: each canonicalises to its unfiltered
+    listing. Omitting them from the prerender list left Caddy's file_server
+    answering 404 to the site's own links.
+    """
+    views: list[str] = []
+    for stock in STOCK_FILTERS:
+        views.append(f"/catalog/stock/{stock}")
+    for category in category_index(session):
+        for stock in STOCK_FILTERS:
+            views.append(f"/categories/{category['slug']}/stock/{stock}")
+    return views
 
 
 def rebuild_state(session: Session) -> dict[str, Any]:

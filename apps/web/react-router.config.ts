@@ -33,8 +33,10 @@ async function prerenderPaths(): Promise<string[]> {
         "Is the API up and DALFK_INTERNAL_API_URL correct?",
     );
   }
-  const payload = (await response.json()) as { paths: string[] };
-  return payload.paths;
+  const payload = (await response.json()) as { prerender?: string[]; paths: string[] };
+  // The prerender superset includes the stock-filter views the filter chips
+  // link to; fall back to the canonical list when the API predates it.
+  return payload.prerender ?? payload.paths;
 }
 
 export default {

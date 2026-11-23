@@ -255,6 +255,24 @@ def test_sitemap_lists_canonical_paths_only(catalog_app) -> None:
     assert all("/page/1" not in path for path in paths)
 
 
+def test_prerender_set_includes_stock_views_the_chips_link_to(catalog_app) -> None:
+    """The filter chips render real /stock/ links; the builder must emit them.
+
+    The canonical list (sitemap.xml) stays stock-free — every filter view
+    canonicalises to its unfiltered listing — while ``prerender`` is the
+    superset Caddy's file_server must be able to serve without a 404.
+    """
+    client, _, _ = catalog_app
+
+    payload = client.get("/api/internal/sitemap").json()
+
+    assert payload["paths"] <= payload["prerender"]
+    for stock in ("available", "on-order", "out-of-print"):
+        assert f"/catalog/stock/{stock}" in payload["prerender"]
+        assert f"/categories/civil-law/stock/{stock}" in payload["prerender"]
+    assert all("/stock/" not in path for path in payload["paths"])
+
+
 def test_internal_api_token_is_a_second_fence(catalog_app) -> None:
     _, _, settings = catalog_app
     secured = settings.model_copy(
