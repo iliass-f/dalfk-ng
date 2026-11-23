@@ -17,6 +17,11 @@
 		-Server
 	}
 
+	# Legacy book URLs (Story 3.3 / FR-16): generated exact-path single-hop
+	# 301s. The file is checked into deploy/redirects and mounted read-only.
+	# Targets are final canonical /books/{slug} pages, never another redirect.
+	import /etc/caddy/redirects/legacy-301.caddy
+
 	# The builder's read-only window. Never public: this answers before the
 	# /api proxy rule below, so /api/internal/* cannot reach FastAPI from the
 	# internet even though the app serves it on the compose network.

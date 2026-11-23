@@ -183,7 +183,7 @@
   > AC: Given the migrated library, When the NFR-8 checks run, Then 100% of migrated summary scans carry the watermark (per-ingest check + the Story-1.3 audit job over the full set once), and served summaries meet the ≤ 5 MB median
   > AC: Given the reconciliation, When it completes, Then every migrated book has all source-present assets as jacket pairs + summaries, and the media count reconciles against the legacy media table (SC-5/SC-6 evidence)
   > Spec: specs/planning-artifacts/epics.md#story-3-2
-- [ ] Story 3.3: 301 Redirect Map & Canonical Validation
+- [x] Story 3.3: 301 Redirect Map & Canonical Validation
   > As a **a returning visitor from a years-old Google link**
   > I want **every legacy book URL to land me on the right new page in a single hop**
   > So that **the link still works and the rankings it carries survive**.

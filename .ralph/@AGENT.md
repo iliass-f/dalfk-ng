@@ -744,3 +744,48 @@ uv run --directory server python -m migration.import_media \
 - **Real assets sanity** — a real-dump rehearsal (3 assets) stored watermarked
   files and passed the audit 3/3; the full-suite tests cover missing files,
   non-PDF summaries, unsafe paths, idempotent re-runs, NFR-8 and reconciliation.
+
+## 301 Redirect Map & Canonical Validation (Story 3.3)
+
+`server/migration/redirects_map.py` turns the legacy URL export into the
+single-hop redirect set and checks every target against the built catalog.
+
+```bash
+# Generate deploy artifacts (default legacy URL pattern: /books/<id>/ for
+# published books; pass --urls with the real Search Console/sitemap export).
+uv run --directory server python -m migration.redirects_map \
+  --dump ../legacy_backup/daralafak_2026_11_22_21_35_27.sql \
+  --urls legacy-urls.txt
+
+# Validate against the imported database/sitemap, then crawl a live site.
+uv run --directory server python -m migration.redirects_map --dump ... --validate
+uv run --directory server python -m migration.redirects_map --dump ... \
+  --crawl-base-url https://shop.example
+```
+
+- **Artifacts** — `deploy/redirects/legacy-301.json` (source of truth) and
+  `legacy-301.caddy` (exact-path `redir … 301` lines). `deploy/Caddyfile`
+  imports the fragment and `compose.dev.yaml` mounts `./redirects` read-only at
+  `/etc/caddy/redirects`. The map is regenerated from the dump plus the legacy
+  URL export at cutover; the committed artifact covers the dump's published
+  books (2,088 of 2,100; 12 drafts had no public legacy URL).
+- **Single-hop by construction** — targets are computed from the Story 3.1
+  deterministic `/books/{slug}` slug, never from the legacy path. Validation
+  fails if a target is also a source, a target is not exactly one canonical
+  book page, or the sitemap disagrees. Multiple legacy URLs may collapse onto
+  the same canonical page (many-to-one is legitimate).
+- **URL resolution** — id patterns (`/books/<id>/`, `/book/<id>`, `/livres/<id>`),
+  Unicode/ASCII title slugs, and already-canonical URLs (counted, not
+  redirected). Unknown, ambiguous or unpublished-book URLs are reported with a
+  reason, never silently dropped.
+- **Canonical validation** — every redirect target resolves through
+  `listing.book_detail` with `canonicalPath == target` and appears in
+  `listing.sitemap_paths`; the author set in the sitemap equals every author
+  page (989/989 on the real dump). Book pages' structured data uses the same
+  canonical path (Story 1.6/1.8 surfaces).
+- **Crawl** — `crawl_redirects` issues one request per legacy URL with redirect
+  following disabled and requires exactly `301` + the expected final Location;
+  404/410/302 and chains are failures. The cutover rehearsal runs this against
+  the deployed site (Story 3.4).
+- **Evidence** — real-dump validation: 2,088 redirects, 2,088 canonical book
+  targets, 989 author pages, 0 chains, 0 missing sitemap entries.
