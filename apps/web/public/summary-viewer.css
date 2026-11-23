@@ -20,9 +20,11 @@ body {
 #stage {
   display: flex;
   min-height: 100dvh;
-  align-items: flex-start;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
   padding: 16px;
+  gap: 12px;
   box-sizing: border-box;
 }
 
