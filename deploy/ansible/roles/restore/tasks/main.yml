@@ -54,8 +54,8 @@
       ansible.builtin.command:
         cmd: >-
           tar -czf {{ dalfk_media_archive }}
-          -C {{ dalfk_media_source | dirname }}
-          {{ dalfk_media_source | basename }}
+          -C {{ dalfk_media_source | regex_replace('/+$', '') | dirname }}
+          {{ dalfk_media_source | regex_replace('/+$', '') | basename }}
       delegate_to: localhost
       become: false
       changed_when: true
