@@ -23,6 +23,21 @@ compose() {
 
 install -d -m 0750 "$(dirname "$TOKEN_FILE")"
 
+# The server may still be initialising its auth DB right after `up -d`; wait
+# for the CLI to answer before provisioning (bounded, never a hang).
+ready=false
+for _ in $(seq 1 30); do
+  if compose exec -T ntfy ntfy user list >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
+  sleep 1
+done
+if [ "$ready" != "true" ]; then
+  echo "ntfy did not become ready for provisioning" >&2
+  exit 1
+fi
+
 if ! compose exec -T ntfy ntfy user list 2>/dev/null \
   | grep -qE "(^|[[:space:]])${NTFY_USER}([[:space:]]|$)"; then
   # ntfy's documented script path: NTFY_PASSWORD avoids the interactive prompt.
