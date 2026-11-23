@@ -621,6 +621,104 @@ So that **dignity holds on my device, whatever it is**.
 **When** run at 320px width, 200% zoom, and Windows High Contrast
 **Then** no horizontal scrolling and no meaning lost — labels and icons carry every state independently
 
+### Story 1.12: CSP & Hydration Repair
+
+> **Added 2026-11-23 — sprint change proposal** (owner-discovered blocker: Caddy's CSP blocked RR7's inline hydration scripts site-wide; see sprint-change-proposal-2026-11-23.md). HARD GATE: lands before any interactive public story (1.15/1.16), before Epic 5, and before the flip (Story 4.6).
+
+As a **visitor on any device**,
+I want **the site interactive — menus, jacket flip, search**,
+So that **the site behaves like a site, not a brochure**.
+
+**Acceptance Criteria:**
+
+**Given** the amended architecture decision (Transport & security headers, 2026-11-23), **When** the Caddy CSP is emitted in `deploy/compose.dev.yaml` and the production config templates, **Then** `script-src` carries `'unsafe-inline'` beside `'self'` with a dated justification comment, and every other directive is byte-identical to today's
+
+**Given** the Story-1.1 CI security-header test, **When** it runs, **Then** it asserts the amended policy set — the assertion is updated, never deleted
+
+**Given** the dev stack with real Caddy, **When** the headless probe (Playwright, the existing local pattern) loads `/search/?q=القانون`, **Then** book-result links render (> 0), the console records zero CSP violations, the mobile menu toggles, and the JacketPairViewer opens showing the back cover
+
+**Given** any prerendered public page, **When** hydration completes, **Then** interactivity works (overlay open, search focus, menu)
+
+**Given** the admin SPA served through Caddy under the amended policy, **When** the owner signs in and navigates, **Then** no new console errors appear
+
+### Story 1.13: Compose-Smoke E2E Through Real Caddy
+
+> **Added 2026-11-23 — sprint change proposal.** Closes the CI-blindness class (three strikes: Docker pair, 301 pattern, CSP — each passed CI while broken behind Caddy).
+
+As a **the team**,
+I want **CI to test through the real Caddy stack**,
+So that **proxy-config bugs can never hide behind green again**.
+
+**Acceptance Criteria:**
+
+**Given** `deploy/scripts/compose-smoke.sh`, **When** run, **Then** it boots the real Compose stack (Caddy + app + builder) against a seeded data volume and executes the Playwright hydration probe of Story 1.12 (search links > 0, zero CSP errors, jacket viewer, mobile menu), exiting non-zero with the console log attached on failure
+
+**Given** CI, **When** the workflow runs, **Then** a blocking job executes compose-smoke against built images — a Caddy regression fails the build
+
+**Given** the script header, **When** read, **Then** it names the three strike-class bugs it exists to catch (the validate-against-the-real-stack lesson made mechanical)
+
+**Given** the runtime budget, **When** measured, **Then** the smoke completes in ≤ 5 minutes
+
+### Story 1.14: Author Photos & Bios
+
+> **Added 2026-11-23 — sprint change proposal** (Ledger ④; verified scope: 70/989 photos — all 70 files present in `legacy_backup/media/` — and 493/989 non-empty bios).
+
+As a **visitor and a sharing author**,
+I want **author pages carrying the photos and bios the legacy site already had**,
+So that **inheritance is complete, not partial**.
+
+**Acceptance Criteria:**
+
+**Given** the importer, **When** it runs against the dump, **Then** `photo` and `description` map to the author's `photo_path` and `bio`; the 70 referenced photo files are verified to exist before ingest — a missing file is reported, never silent
+
+**Given** author portraits are not covers, **When** they enter the media pipeline, **Then** they flow through the ONE pipeline's validation + resize stages as a distinct media kind **without the seal watermark**, with audit rows written (DR-1's one-pipeline invariant preserved; only the watermark stage is skipped by kind)
+
+**Given** the run report, **When** reconciliation prints, **Then** 70/70 photos and 493/493 non-empty bios reconcile 1:1; empty legacy values stay empty in the data
+
+**Given** legacy bios may carry legacy markup, **When** stored, **Then** they are nh3-sanitized against the description allow-list
+
+**Given** an author page, **When** rendered, **Then** the photo shows at fixed aspect (lazy-loaded) and the bio in the description typography; the 919 photo-less authors keep the existing placeholder behavior
+
+**Given** the NFR-8 audit, **When** it runs over the migrated set + 70 new assets, **Then** 0 missing / 0 unwatermarked-cover exceptions
+
+### Story 1.15: Infinite Scroll
+
+> **Added 2026-11-23 — sprint change proposal** (Ledger ⑤; depends on Story 1.12).
+
+As a **visitor browsing the catalog on a phone**,
+I want **long listings to keep loading as I scroll**,
+So that **browsing 2,100 books doesn't mean tapping page numbers**.
+
+**Acceptance Criteria:**
+
+**Given** a catalog/category/author listing, **When** the sentinel enters the viewport, **Then** the next page is fetched from the existing pagination data and appended as BookCards with an honest loading indicator, and the URL updates via `pushState`
+
+**Given** JavaScript disabled, **When** any listing is crawled, **Then** pagination links remain complete in the initial HTML (NFR-16 unaffected — this is an enhancement, not a replacement)
+
+**Given** appended results, **When** a screen reader listens, **Then** an `aria-live` region announces the addition politely; focus order and scroll restoration on Back remain correct
+
+**Given** the performance gates, **When** compose-smoke + Lighthouse run, **Then** LCP/p95 budgets still pass
+
+### Story 1.16: Search Autocomplete
+
+> **Added 2026-11-23 — sprint change proposal** (Ledger ⑥; depends on Story 1.12).
+
+As a **practitioner who types a few letters and expects the book**,
+I want **suggestions as I type**,
+So that **I reach the right book without formulating a full query**.
+
+**Acceptance Criteria:**
+
+**Given** `GET /api/suggest?q=…`, **When** queried, **Then** it returns top 5 books + 3 authors with the same Arabic normalization as search; p95 ≤ 100 ms measured
+
+**Given** typing in the search box, **When** requests fire, **Then** they are debounced (~250 ms) and superseded requests are aborted via `AbortController` — no zombie UI updates
+
+**Given** the suggestion popup, **When** used, **Then** it implements the RTL WCAG combobox pattern (`aria-expanded`, `aria-activedescendant`, arrow keys, Escape closes, focus returns to the input)
+
+**Given** Enter or a tapped suggestion, **When** activated, **Then** navigation goes to `/search/?q=…` (book suggestion → book page); with JS disabled, Enter still submits the search form
+
+**Given** the anti-abuse table, **When** tuned, **Then** `/api/suggest` gets its own 300/min/IP limit (60/min/IP is too tight for typing); `/api/search` keeps 60/min/IP
+
 <!-- Epic 1 stories complete -->
 
 ## Epic 2: The Five-Minute Edition — Frictionless Admin & Named Staff Accounts
@@ -1087,7 +1185,7 @@ So that **the shop wakes up on its new site with rankings, content, and dignity 
 
 **Acceptance Criteria:**
 
-**Given** Epics 1–3 complete and the ops plane green (4.1–4.5)
+**Given** Epics 1–3 complete, the ops plane green (4.1–4.5), and the CSP-hydration verification green (Story 1.12 probe re-run + Story 1.13 compose-smoke through the production-shaped stack) — **flip gate added 2026-11-23, sprint change proposal**
 **When** launch night arrives
 **Then** the rehearsed runbook executes live in order: Search Console baseline captured on the legacy site → admin freeze → final legacy import → 301 map activation → DNS flip → post-cutover crawl
 
@@ -1106,6 +1204,10 @@ So that **the shop wakes up on its new site with rankings, content, and dignity 
 **Given** Search Console
 **When** monitored monthly against the captured baseline
 **Then** impressions/clicks are tracked toward parity within 3 months (SC-2's measurement begins here — evidence for the R1→R2 decision gate)
+
+**Given** Search Console image-query data for the 4–6 weeks after cutover
+**When** the owner reviews legacy `/media/*` traffic
+**Then** the accept-the-loss decision (owner, 2026-11-23) is revisited only if the image-query collapse is material — legacy media remains in `legacy_backup/` so a media URL map can still be built later without re-import
 
 <!-- Epic 4 stories complete -->
 
@@ -1522,3 +1624,14 @@ So that **the shop's second revenue line has a front door**.
 **R3 release sign-off (blocking, NFR-14/15):** before any R3 surface ships publicly, the new routes — Restock Radar, Publish-With-Us, campaign-tagged shelf landings, search-inside results — pass the same gates as R1/R2: axe-core zero-critical, the manual Arabic screen-reader pass (VoiceOver + TalkBack) on the new surfaces, the three-reference-device pass on a throttled-3G profile, and the reflow/forced-colors checks — evidence attached to the release checklist exactly as Stories 1.11 and 5.10 prescribe for R1/R2.
 
 <!-- Epic 6 stories complete -->
+
+---
+
+## Course-Correction Decision Record (owner, 2026-11-23)
+
+Recorded via the sprint change proposal (`sprint-change-proposal-2026-11-23.md`), after the Epic 3 dress rehearsal on real data:
+
+1. **Slug strategy (Ledger ⑦)**: imported books keep canonical `/books/legacy-{id}` at launch — the rehearsed, live-validated 301 map stands unchanged. Readable Arabic slugs are deferred post-cutover pending Search Console data; new books may use readable slugs from the admin publish flow.
+2. **Legacy `/media/*` image URLs (Ledger ⑧)**: accepted loss at cutover. Revisited only on material Search Console image-query evidence in the 4–6 weeks after launch (Story 4.6 verification); legacy media stays in `legacy_backup/` so a media URL map can be built later without re-import.
+3. **CSP amendment (Ledger ①)**: `script-src 'self' 'unsafe-inline'` accepted with documented justification and compensating controls — architecture, Transport & security headers row, amended 2026-11-23. Implemented by Story 1.12; guarded by Story 1.13's compose-smoke gate.
+4. **Standing lesson (Ledger E)**: validate generated artifacts (maps, CSP, URLs) against the LIVE legacy site / real stack, never against the generator's own output — three strikes of one class (Docker pair, 301 pattern, CSP) made mechanical by Story 1.13.
