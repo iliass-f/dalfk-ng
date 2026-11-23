@@ -25,19 +25,18 @@ MAX_QUERY_LENGTH = 120
 
 
 def _latest_edition(book: Book) -> Edition | None:
-    """The edition staff are working on.
+    """The edition staff are working on: the newest printing, draft included.
 
     The public site follows the single ``is_current`` flag; the admin list also
-    has to find a book whose draft edition is not current yet, so it falls back
-    to the highest edition number. No index or ordering work happens in SQL —
-    one relationship load serves the row.
+    has to surface a book whose freshly cloned draft is not current yet, so it
+    takes the highest edition number. One relationship load serves the row.
     """
-    for edition in book.editions:
-        if edition.is_current:
-            return edition
     if not book.editions:
         return None
-    return max(book.editions, key=lambda candidate: candidate.edition_number)
+    return max(
+        book.editions,
+        key=lambda candidate: (candidate.edition_number, bool(candidate.is_current)),
+    )
 
 
 def _row(book: Book) -> dict[str, Any]:

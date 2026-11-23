@@ -388,6 +388,31 @@ login/list first load.
   (`toFormValues`, `buildUpdatePayload`, `SERVER_FIELD_TO_FORM`) lives in
   `src/lib/editor-form.ts` and is unit-tested without a DOM.
 
+## Clone-to-New-Edition (Story 2.4)
+
+`POST /api/admin/editions/{id}/clone` (session-gated) creates the next draft
+from a published edition; the editor's «نسخة جديدة» button invokes it and
+reopens the same book on the clone.
+
+- **Carried truth** — same book (title/authors/category), price, and physical
+  dimensions. **Reset** — neutral `unknown` stock, no ISBN, print date, page
+  count, or media (the new printing's jacket/summary arrive through Story 2.5).
+- **Lineage** — the clone stores `supersedes_edition_id = source` at creation
+  (always newer → older, `set_supersedes` rejects cycles); logs
+  `edition_cloned` + `edition_superseded` with the acting account.
+- **Publish** — `catalog.publish_and_activate` publishes the clone, and when
+  the superseded edition is the current public one, makes the clone current and
+  clears the predecessor's flag. The old public page then renders
+  «غير محدّثة» plus its one-tap successor link (Story 1.6).
+- **Admin selection** — admin reads (list and editor) use the highest edition
+  number, so a freshly cloned draft outranks the still-current published
+  edition. Public reads remain bound to the single `is_current` flag.
+- **Slug** — derived from the source slug with the current year replacing any
+  trailing print year (`code-civil-marocain-2024` → `code-civil-marocain-2026`),
+  with a numeric suffix on collision; staff never invent a URL.
+- **Stock honesty** — a fresh clone cannot be published until its stock is
+  confirmed (the neutral state is never a public claim).
+
 
 
 ## Key Learnings

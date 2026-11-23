@@ -95,12 +95,19 @@ def _load_book(session: Session, book_id: int) -> Book:
 
 
 def _latest_edition(book: Book) -> Edition | None:
-    for edition in book.editions:
-        if edition.is_current:
-            return edition
+    """The edition staff are working on: the newest printing, draft included.
+
+    A freshly cloned draft outranks the published current edition until it is
+    published, so the editor always opens the copy staff just created. The
+    public site still follows the single ``is_current`` flag; this helper is
+    admin-only truth and never leaks into a public listing.
+    """
     if not book.editions:
         return None
-    return max(book.editions, key=lambda candidate: candidate.edition_number)
+    return max(
+        book.editions,
+        key=lambda candidate: (candidate.edition_number, bool(candidate.is_current)),
+    )
 
 
 def _resolve_relations(
@@ -233,21 +240,31 @@ def publish(
         if edition is None:
             raise _missing_edition()
         try:
-            catalog.publish_edition(session, edition, actor_id=account.id)
-            # A book with no current edition would stay invisible in the
-            # catalog grid despite being published; the first published
-            # edition becomes the public truth. Successors are Story 2.4's job.
-            has_current = session.scalar(
-                select(Edition.id).where(
-                    Edition.book_id == edition.book_id, Edition.is_current.is_(True)
-                )
-            )
-            if has_current is None:
-                catalog.set_current_edition(session, edition, actor_id=account.id)
+            catalog.publish_and_activate(session, edition, actor_id=account.id)
         except CatalogError as exc:
             session.rollback()
             return _catalog_error(exc)
         payload = admin_catalog.book_detail(session, edition.book_id)
+    return JSONResponse(payload)
+
+
+@router.post("/editions/{edition_id}/clone")
+def clone(
+    request: Request,
+    edition_id: int,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """Create the next edition as a draft from a published one (FR-9)."""
+    with session_scope_for(request.app.state.settings) as session:
+        source = session.get(Edition, edition_id)
+        if source is None:
+            raise _missing_edition()
+        try:
+            catalog.clone_edition(session, source, actor_id=account.id)
+        except CatalogError as exc:
+            session.rollback()
+            return _catalog_error(exc)
+        payload = admin_catalog.book_detail(session, source.book_id)
     return JSONResponse(payload)
 
 

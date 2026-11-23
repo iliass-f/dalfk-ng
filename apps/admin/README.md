@@ -29,6 +29,11 @@ Server state flows through router loaders — never into Zustand. `apiFetch`
 turns both API error envelopes into an `ApiError` whose message is the Arabic
 sentence staff see; the UI never renders a raw code or stack trace.
 
+A published edition can be cloned into the next draft with «نسخة جديدة»
+(Story 2.4): the clone carries the book, price and dimensions, starts with
+neutral stock, and stores the predecessor relation for publish-time
+activation.
+
 The browser floor matches the public site via
 `packages/ui/src/browser-target.ts`; the Arabic fonts are self-hosted under
 `public/fonts/` and served from `/admin/fonts/`.

@@ -122,7 +122,7 @@
   > AC: Given any editor mutation, When committed, Then attribution and audit rows exist per the 2.1 spine
   > AC: Given a failed save, When validation errors render, Then every field is preserved, errors appear beneath their fields in Arabic per the UX form rules, and submit is re-enabled (never stuck disabled)
   > Spec: specs/planning-artifacts/epics.md#story-2-3
-- [ ] Story 2.4: Clone-to-New-Edition
+- [x] Story 2.4: Clone-to-New-Edition
   > As a **staff member (a new edition just arrived from the printer)**
   > I want **to clone the previous edition into a new draft carrying everything that stays true**
   > So that **a new edition is live in minutes — nothing orphaned, nothing wrongly inherited**.

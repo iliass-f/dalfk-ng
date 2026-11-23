@@ -47,6 +47,8 @@ describe("editor smoke", () => {
     expect(html).toContain("بيانات الكتاب");
     expect(html).toContain("بيانات الطبعة");
     expect(html).toContain("احفظ التعديلات");
+    // A published edition offers the Story 2.4 clone action.
+    expect(html).toContain("نسخة جديدة");
     // Arabic fields are RTL; French/ISBN controls carry their own LTR.
     expect(html).toContain('dir="rtl"');
     expect(html).toContain('dir="ltr"');

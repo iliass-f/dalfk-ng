@@ -11,10 +11,11 @@ never a machine code alone or a stack trace.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
-from datetime import date
+from datetime import UTC, date, datetime
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models.catalog import Author, Book, Category, Edition
@@ -234,6 +235,105 @@ def create_edition(
         },
     )
     return edition
+
+
+_SLUG_PRINT_YEAR = re.compile(r"-\d{4}$")
+
+
+def _unique_edition_slug(session: Session, base: str) -> str:
+    """A public slug that is unique without asking staff to invent one."""
+    candidate = base
+    suffix = 2
+    while (
+        session.scalar(select(Edition.id).where(Edition.slug == candidate))
+        is not None
+    ):
+        candidate = f"{base}-{suffix}"
+        suffix += 1
+    return candidate
+
+
+def _clone_slug(session: Session, source: Edition) -> str:
+    """Derive a readable clone URL: this year replaces the source's print year.
+
+    The public page is an edition page, so the clone needs its own canonical
+    slug immediately. Stripping a trailing four-digit year keeps titles like
+    ``code-civil-marocain`` readable instead of stacking suffixes forever; a
+    same-year second clone gets a numeric suffix.
+    """
+    base = _SLUG_PRINT_YEAR.sub("", source.slug) or source.slug
+    return _unique_edition_slug(session, f"{base}-{datetime.now(UTC).year}")
+
+
+def clone_edition(
+    session: Session,
+    source: Edition,
+    *,
+    slug: str | None = None,
+    actor_id: int | None = None,
+) -> Edition:
+    """Create a draft edition from a published one (Story 2.4 / FR-9).
+
+    What stays true is copied: the work (title/authors/category live on the
+    book), price, and the physical dimensions. What the new printing must not
+    inherit: the old ISBN, print date, page count, stock availability, media
+    (the moat assets belong to the edition they watermark), publication state,
+    and current-edition truth. The predecessor relation is written now so the
+    clone carries its lineage through editing; publication activates the graph.
+    """
+    source_id = _require_persisted(source)
+    if not source.is_published:
+        raise CatalogError(
+            "لا يمكن نسخ طبعة غير منشورة. انشرها أولًا، أو حرّرها مباشرة.",
+            code="clone_source_unpublished",
+        )
+
+    book = source.book
+    next_number = max(
+        (candidate.edition_number for candidate in book.editions),
+        default=source.edition_number,
+    ) + 1
+    clone_slug = _unique_edition_slug(session, slug) if slug else _clone_slug(session, source)
+
+    clone = Edition(
+        slug=clone_slug,
+        edition_number=next_number,
+        # A new printing is dated by its colophon, not by the old edition's.
+        print_date=None,
+        price_centimes=source.price_centimes,
+        # Neutral until staff confirm the new printing (AC: never the old
+        # availability, never a "for sale" claim on arrival).
+        stock_state=StockState.UNKNOWN,
+        isbn=None,
+        page_count=None,
+        width_mm=source.width_mm,
+        height_mm=source.height_mm,
+        # Covers/summary stay empty: Story 2.5 captures the new edition's own
+        # jacket pair and watermark at ingest.
+        is_current=False,
+        is_published=False,
+    )
+    # Append through the relationship (not just book_id) so a detail read in
+    # this same session sees the new draft immediately, not a stale collection.
+    book.editions.append(clone)
+    session.flush()
+
+    change_log.append(
+        session,
+        "edition_cloned",
+        actor_id=actor_id,
+        book_id=source.book_id,
+        edition_id=clone.id,
+        payload={
+            "source_edition_id": source_id,
+            "edition_number": next_number,
+            "slug": clone_slug,
+        },
+    )
+    # Relation context is part of the clone; set_supersedes enforces the
+    # acyclic rule and writes its own log row.
+    set_supersedes(session, clone, source, actor_id=actor_id)
+    return clone
 
 
 def update_book(
@@ -551,6 +651,31 @@ def publish_edition(
         edition_id=edition_id,
         payload={"edition_number": edition.edition_number},
     )
+    return edition
+
+
+def publish_and_activate(
+    session: Session, edition: Edition, *, actor_id: int | None = None
+) -> Edition:
+    """Publish an edition and move the public "current" truth when it should.
+
+    A clone is published after its predecessor: when the edition it supersedes
+    is the current public edition, publishing activates the clone and the
+    predecessor becomes non-current. The old page then renders its archive
+    badge plus the one-tap successor link (Story 1.6) — never the reverse
+    direction (FR-8/FR-9).
+    """
+    publish_edition(session, edition, actor_id=actor_id)
+
+    current = session.scalar(
+        select(Edition).where(
+            Edition.book_id == edition.book_id,
+            Edition.is_current.is_(True),
+            Edition.is_published.is_(True),
+        )
+    )
+    if current is None or edition.supersedes_edition_id == current.id:
+        set_current_edition(session, edition, actor_id=actor_id)
     return edition
 
 

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Link, useNavigate, useRevalidator } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   Button,
   ComboBox,
@@ -372,13 +372,16 @@ export interface BookEditorProps {
  */
 export function BookEditor({ book, options }: BookEditorProps) {
   const navigate = useNavigate();
-  const revalidator = useRevalidator();
+  // The latest server truth for this book. Save/publish/clone responses are
+  // authoritative, so the editor never needs a full loader round trip (and
+  // never copies catalog state into a store).
+  const [current, setCurrent] = useState(book);
   const [status, setStatus] = useState<
-    "saved" | "published" | "unpublished" | null
+    "saved" | "published" | "unpublished" | "cloned" | null
   >(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [publicationBusy, setPublicationBusy] = useState<
-    "publish" | "unpublish" | null
+    "publish" | "unpublish" | "clone" | null
   >(null);
 
   const {
@@ -397,7 +400,7 @@ export function BookEditor({ book, options }: BookEditorProps) {
 
   const attributionKind = watch("attributionKind");
   const stockState = watch("stockState");
-  const edition = book.edition;
+  const edition = current.edition;
   const published = edition?.isPublished ?? false;
 
   function applyApiError(error: unknown) {
@@ -428,18 +431,16 @@ export function BookEditor({ book, options }: BookEditorProps) {
     clearErrors();
     try {
       const updated = await apiFetch<AdminBookDetail>(
-        `/api/admin/books/${book.id}`,
+        `/api/admin/books/${current.id}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(buildUpdatePayload(values, edition)),
         },
       );
+      setCurrent(updated);
       reset(toFormValues(updated));
       setStatus("saved");
-      // Refresh the loader data so the page title and publication badges match
-      // what was just saved; the form keeps its own reset values.
-      revalidator.revalidate();
     } catch (error) {
       applyApiError(error);
     }
@@ -452,12 +453,33 @@ export function BookEditor({ book, options }: BookEditorProps) {
     clearErrors();
     setPublicationBusy(action);
     try {
-      await apiFetch<AdminBookDetail>(
+      const updated = await apiFetch<AdminBookDetail>(
         `/api/admin/editions/${edition.id}/${action}`,
         { method: "POST" },
       );
+      setCurrent(updated);
       setStatus(action === "publish" ? "published" : "unpublished");
-      revalidator.revalidate();
+    } catch (error) {
+      applyApiError(error);
+    } finally {
+      setPublicationBusy(null);
+    }
+  }
+
+  async function createClone() {
+    if (!edition) return;
+    setStatus(null);
+    setServerError(null);
+    clearErrors();
+    setPublicationBusy("clone");
+    try {
+      const updated = await apiFetch<AdminBookDetail>(
+        `/api/admin/editions/${edition.id}/clone`,
+        { method: "POST" },
+      );
+      setCurrent(updated);
+      reset(toFormValues(updated));
+      setStatus("cloned");
     } catch (error) {
       applyApiError(error);
     } finally {
@@ -481,7 +503,7 @@ export function BookEditor({ book, options }: BookEditorProps) {
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-naskh text-h1 font-bold text-brand-900">
-          {book.titleAr}
+          {current.titleAr}
         </h1>
         {edition && (
           <span
@@ -909,7 +931,9 @@ export function BookEditor({ book, options }: BookEditorProps) {
                 ? editorStrings.saved
                 : status === "published"
                   ? editorStrings.published
-                  : editorStrings.unpublished}
+                  : status === "cloned"
+                    ? editorStrings.cloned
+                    : editorStrings.unpublished}
             </p>
           )}
         </div>
@@ -925,20 +949,36 @@ export function BookEditor({ book, options }: BookEditorProps) {
               ? editorStrings.statusPublished
               : editorStrings.statusDraft}
           </p>
+          {published && (
+            <p className={cx(hintClass, "mt-1")}>{editorStrings.cloneHint}</p>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {published ? (
-              <button
-                type="button"
-                onClick={() => changePublication("unpublish")}
-                disabled={publicationBusy !== null || isSubmitting}
-                aria-busy={publicationBusy === "unpublish"}
-                className="inline-flex min-h-14 items-center border border-stock-out px-5 font-sans-ar text-body font-semibold text-stock-out hover:bg-paper disabled:opacity-60"
-              >
-                {publicationBusy === "unpublish"
-                  ? editorStrings.unpublishing
-                  : editorStrings.unpublish}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={createClone}
+                  disabled={publicationBusy !== null || isSubmitting}
+                  aria-busy={publicationBusy === "clone"}
+                  className="inline-flex min-h-14 items-center border border-brand-700 bg-paper px-5 font-sans-ar text-body font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-60"
+                >
+                  {publicationBusy === "clone"
+                    ? editorStrings.cloning
+                    : editorStrings.clone}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => changePublication("unpublish")}
+                  disabled={publicationBusy !== null || isSubmitting}
+                  aria-busy={publicationBusy === "unpublish"}
+                  className="inline-flex min-h-14 items-center border border-stock-out px-5 font-sans-ar text-body font-semibold text-stock-out hover:bg-paper disabled:opacity-60"
+                >
+                  {publicationBusy === "unpublish"
+                    ? editorStrings.unpublishing
+                    : editorStrings.unpublish}
+                </button>
+              </>
             ) : (
               <button
                 type="button"
