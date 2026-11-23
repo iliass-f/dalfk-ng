@@ -25,6 +25,12 @@ services:
     image: ${DALFK_IMAGE:-ghcr.io/iliass-f/dalfk-ng:latest}
     env_file:
       - .env
+    # Two uvicorn workers: harmless on the 1 GB envelope (measured ~188 MiB
+    # of the 448 cap), gives the app a second GIL for modest concurrent
+    # /api traffic. Under 100-concurrent search saturation the single
+    # vCPU is the binding constraint either way (Story 4.5 evidence,
+    # epics decision-record entry 7).
+    command: ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
     environment:
       DALFK_ENVIRONMENT: production
       DALFK_DATABASE_URL: sqlite:////data/dalfk.db
