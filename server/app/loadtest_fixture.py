@@ -47,7 +47,7 @@ def build_large_summary(pages: int) -> bytes:
         page.Resources = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font))
         lines = "\n".join(
             f"BT /F1 11 Tf 48 {800 - row * 18} Td "
-            f"(Load-test summary — page {index + 1}, line {row + 1}) Tj ET"
+            f"(Load-test summary - page {index + 1}, line {row + 1}) Tj ET"
             for row in range(40)
         )
         page.Contents = pdf.make_stream(lines.encode("ascii"))
