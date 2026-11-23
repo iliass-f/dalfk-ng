@@ -177,7 +177,7 @@
   > AC: Given Enter or a tapped suggestion, When activated, Then navigation goes to `/search/?q=…` (book suggestion → book page); with JS disabled, Enter still submits the search form
   > AC: Given the anti-abuse table, When tuned, Then `/api/suggest` gets its own 300/min/IP limit (60/min/IP is too tight for typing); `/api/search` keeps 60/min/IP
   > Spec: specs/planning-artifacts/epics.md#story-1-16
-- [ ] Story 1.17: The About Page — the Company's Own Trust Surface
+- [x] Story 1.17: The About Page — the Company's Own Trust Surface
   > > **Added 2026-11-23 — owner request during the pre-Epic-4 accompaniment session.** > No FR in the PRD covers it (the gap that let it slip); the legacy `daralafak.com/about` > is a ranking, trust-bearing page the Story-3.1 301 map does **not** cover (that map is > book URLs only).
   > Complementary, not duplicative, with FR-30 (Epic 6): the > Publish-With-Us inquiry path links to this page instead of re-explaining the company.
   > As a **visitor who has never heard of دار الآفاق المغربية**

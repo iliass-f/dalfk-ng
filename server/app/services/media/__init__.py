@@ -11,8 +11,11 @@ Entry points:
 Images: magic-byte validation → Pillow (metadata stripped) → UX breakpoints
 360/640/1024 → seal watermark → WebP + JPEG variants → hash-versioned store.
 PDFs: pikepdf parse-verification → Ghostscript downsampling → per-page vector
-seal → linearize → hash-versioned store. Every stored asset is re-checked for
-the watermark before ``ingest_jobs`` reports ``done`` (NFR-8).
+seal → linearize → hash-versioned store. Every stored book asset is re-checked
+for the watermark before ``ingest_jobs`` reports ``done`` (NFR-8).
+
+Two kinds skip the seal by design and are verified by reopening instead:
+``author_photo`` (portraits) and ``brand_photo`` (site-owned About-page media).
 """
 
 from app.services.media.errors import MediaError

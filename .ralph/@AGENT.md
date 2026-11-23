@@ -277,6 +277,41 @@ stripped, alef/ى/ة folded, punctuation flattened).
   tap, Escape/focus, abort, debounce, header). 2026-11-23: 236 Playwright tests
   pass; Lighthouse remains 100 / LCP ≤ 1.36 s; compose-smoke 19 s.
 
+## The About Page & Brand Media (Story 1.17)
+
+`/about` is the company's own trust surface, carrying the legacy
+`daralafak.com/about` copy verbatim (founded 1990; رؤيتنا، رسالتنا، خدماتنا،
+قيمنا) in the initial HTML. The legacy URL needs no redirect at cutover.
+
+- **Page** — `apps/web/app/routes/about.tsx` renders `AboutPageView`; copy lives
+  in `about.strings.ts`. One `h1`, `h2` sections with `aria-labelledby`, logical
+  spacing utilities, no client JavaScript, no new fonts.
+- **Chrome** — `public-layout.tsx` exports `PublicHeader`/`PublicFooter`; both
+  carry the «عن الدار» link beside الكتب/الفئات/المؤلفون, so the page is one tap
+  from every public surface.
+- **SEO** — `listing.sitemap_paths` appends `/about`, so the builder prerenders
+  it and `sitemap.xml` lists it. `shareMeta` emits the canonical `/about`, an
+  Arabic title/description and the brand photo's WhatsApp-safe JPEG sibling.
+- **Brand photo** — the legacy books photo is site-owned, not a cover:
+  `MediaKind.BRAND_PHOTO` plus the `site_assets` keyed row. It enters the **one**
+  pipeline (validation, metadata strip, resize, hash-versioned
+  `/media/brand/{key}.{hash}.webp`, reopened verify); only the seal is skipped by
+  kind. `change_log.media_ingested` carries `site_asset_key` and
+  `watermark_applied: false`. The monthly audit checks existence/decodability.
+- **Migration** — `server/migration/assets/brand_on_books.jpg` is the committed
+  legacy source (Lesson E). Dry-run is the default; `--apply` writes the row:
+
+  ```bash
+  uv run --directory server python -m migration.import_brand_media
+  uv run --directory server python -m migration.import_brand_media --apply
+  ```
+
+  Idempotent (`already-present`); `--force` re-ingests a changed source. The
+  compose-smoke seed and the cutover `media` step run `--apply`, and CI runs it
+  before the prerender so `/about` is complete in the gate build.
+- **Gate evidence** — 2026-11-23: axe 96 routes pass (incl. `/about`), no-JS
+  crawl passes, Lighthouse `/about` score 100 / LCP 1053 ms / 516 kB.
+
 ## The What's-New Shelf (Story 1.10)
 
 - **Server** — `listing.whats_new` reads `change_log` for `edition_published`
@@ -651,6 +686,11 @@ Arabic 403.
   final constraint names); a plain `ALTER` fails. Author photos share the
   pipeline but cannot reuse `catalog.set_media_path` — that gate requires the
   watermark, while a portrait is verified by reopening the stored image.
+- A site-owned asset has no edition/author target. `ingest_jobs.site_asset_key`
+  plus the `site_assets` table give it a durable destination without inventing
+  a fake FK; `brand_photo` is the second non-watermarked kind (existence/decodability
+  is the audit check). `/about`'s OG image is the pipeline's JPEG sibling, never
+  the WebP — WhatsApp unfurls JPEG.
 
 ## Feature Development Quality Standards
 

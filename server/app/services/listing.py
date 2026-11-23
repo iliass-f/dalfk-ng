@@ -29,6 +29,7 @@ from app.config import get_settings
 from app.models.catalog import Author, Book, Category, Edition, book_authors
 from app.models.change_log import ChangeLog
 from app.models.enums import AttributionKind, StockState
+from app.models.site import SiteAsset
 from app.services import description as description_service
 from app.services.media import jobs as media_jobs
 from app.services.media import storage as media_storage
@@ -583,6 +584,35 @@ def author_detail(session: Session, slug: str) -> dict[str, Any] | None:
     }
 
 
+def site_asset(session: Session, key: str) -> dict[str, Any] | None:
+    """One site-owned pipeline asset for a prerendered page (Story 1.17).
+
+    Only a verified row is served: an unverified store would be a broken image
+    and a broken trust surface. The path is the hash-versioned URL from the
+    ingest runner — never assembled here.
+    """
+    asset = session.get(SiteAsset, key)
+    if asset is None or not asset.verified:
+        return None
+    return {
+        "key": asset.key,
+        "url": asset.path,
+        "ogUrl": _jpeg_sibling(asset.path),
+        "width": asset.width,
+        "height": asset.height,
+        "verified": asset.verified,
+    }
+
+
+def _jpeg_sibling(url: str) -> str | None:
+    """The pipeline's WhatsApp-safe JPEG sibling of a stored WebP (Story 1.8)."""
+    relative = media_storage.url_to_relative(url)
+    stem, dot, extension = relative.rpartition(".")
+    if not dot or extension.lower() != "webp":
+        return None
+    return media_storage.public_url(f"{stem}.jpg")
+
+
 def _page_paths(base: str, pages: int) -> list[str]:
     return [base if page == 1 else f"{base}/page/{page}" for page in range(1, pages + 1)]
 
@@ -602,6 +632,9 @@ def sitemap_paths(session: Session, *, with_views: bool = False) -> dict[str, An
     # The search shell is prerendered; the query runs at runtime through
     # /api/search. Results are shareable via ?q= and the page is crawlable.
     paths.append("/search")
+    # The company's own trust surface (Story 1.17). The legacy URL survives
+    # the cutover without a redirect, so it is canonical and sitemap-listed.
+    paths.append("/about")
     paths.extend(_page_paths("/catalog", total_pages(_count(session))))
     paths.append("/categories")
 

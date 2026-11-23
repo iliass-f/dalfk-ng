@@ -39,6 +39,30 @@ test.describe("no-JavaScript crawl", () => {
     await expect(page.locator("main article")).toHaveCount(24);
   });
 
+  test("the About page is complete without JavaScript", async ({ page }) => {
+    await page.goto("/about", { waitUntil: "domcontentloaded" });
+
+    const heading = page.locator("main h1");
+    await expect(heading).toHaveText("عن دار الآفاق المغربية");
+    for (const section of ["رؤيتنا", "رسالتنا", "خدماتنا", "قيمنا"]) {
+      await expect(
+        page.getByRole("heading", { level: 2, name: section }),
+      ).toBeVisible();
+    }
+    await expect(page.locator("main")).toContainText("تأسست عام 1990");
+    await expect(
+      page.locator('main img[alt="كتب دار الآفاق المغربية"]'),
+    ).toHaveAttribute("src", /^\/media\/brand\/about-books\.[0-9a-f]{16}\.webp$/);
+
+    // The nav and footer keep the page one tap from the rest of the site.
+    await expect(
+      page.locator('header nav a[href="/about"]'),
+    ).toHaveAttribute("href", "/about");
+    await expect(
+      page.locator('footer nav a[href="/about"]'),
+    ).toHaveAttribute("href", "/about");
+  });
+
   for (const path of books) {
     test(`complete HTML: ${path}`, async ({ page }) => {
       await page.goto(path, { waitUntil: "domcontentloaded" });

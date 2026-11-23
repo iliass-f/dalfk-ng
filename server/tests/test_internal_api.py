@@ -15,6 +15,7 @@ from app.main import create_app
 from app.models.catalog import Edition
 from app.models.change_log import ChangeLog
 from app.models.enums import MediaKind, StockState
+from app.models.site import SiteAsset
 from app.seed import seed_catalog
 from app.services import catalog
 from fastapi.testclient import TestClient
@@ -249,6 +250,7 @@ def test_sitemap_lists_canonical_paths_only(catalog_app) -> None:
     paths = payload["paths"]
 
     assert {"/", "/catalog", "/catalog/page/2", "/categories", "/authors"} <= set(paths)
+    assert "/about" in paths
     assert "/categories/civil-law" in paths
     assert "/sitemap.xml" in paths
     assert all("stock=" not in path for path in paths)
@@ -271,6 +273,42 @@ def test_prerender_set_includes_stock_views_the_chips_link_to(catalog_app) -> No
         assert f"/catalog/stock/{stock}" in payload["prerender"]
         assert f"/categories/civil-law/stock/{stock}" in payload["prerender"]
     assert all("/stock/" not in path for path in payload["paths"])
+
+
+def test_site_asset_endpoint_serves_the_prerendered_about_photo(catalog_app) -> None:
+    """Story 1.17 — the About page reads its brand photo from the pipeline.
+
+    The asset row is written only by the ingest runner, so the endpoint is a
+    plain read: the builder prerenders the hash-versioned URL (never a query
+    string) and intrinsic dimensions for a layout-shift-free <img>.
+    """
+    client, factory, _ = catalog_app
+
+    assert client.get("/api/internal/site-assets/about-books").status_code == 404
+
+    with factory() as session:
+        session.add(
+            SiteAsset(
+                key="about-books",
+                media_kind=MediaKind.BRAND_PHOTO,
+                path="/media/brand/about-books.0123456789abcdef.webp",
+                hash="0123456789abcdef",
+                width=1024,
+                height=683,
+                verified=True,
+            )
+        )
+        session.commit()
+
+    payload = client.get("/api/internal/site-assets/about-books")
+    assert payload.status_code == 200
+    body = payload.json()
+    assert body["key"] == "about-books"
+    assert body["url"] == "/media/brand/about-books.0123456789abcdef.webp"
+    assert body["ogUrl"] == "/media/brand/about-books.0123456789abcdef.jpg"
+    assert body["width"] == 1024
+    assert body["height"] == 683
+    assert body["verified"] is True
 
 
 def test_internal_api_token_is_a_second_fence(catalog_app) -> None:

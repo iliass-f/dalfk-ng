@@ -52,19 +52,22 @@ class ActorKind(StrEnum):
 
 
 class MediaKind(StrEnum):
-    """The assets the ingest pipeline owns (Stories 1.3 and 1.14).
+    """The assets the ingest pipeline owns (Stories 1.3, 1.14 and 1.17).
 
     Cover/summary values map to columns on
     :class:`app.models.catalog.Edition`; ``AUTHOR_PHOTO`` maps to
-    ``Author.photo_path`` and is the one kind that skips the seal watermark —
-    a portrait is not a published scan. No other module names a destination
-    path (the pipeline is the only writer of the media volume).
+    ``Author.photo_path``; ``BRAND_PHOTO`` maps to a :class:`SiteAsset` row
+    (the About page's books photo). Portraits and brand photos are the kinds
+    that skip the seal watermark — neither is a published scan. No other module
+    names a destination path (the pipeline is the only writer of the media
+    volume).
     """
 
     COVER_FRONT = "cover_front"
     COVER_BACK = "cover_back"
     SUMMARY = "summary"
     AUTHOR_PHOTO = "author_photo"
+    BRAND_PHOTO = "brand_photo"
 
 
 class JobStatus(StrEnum):

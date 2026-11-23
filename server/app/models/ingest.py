@@ -59,6 +59,10 @@ class IngestJob(TimestampMixin, Base):
         ForeignKey("authors.id", ondelete="SET NULL"), index=True
     )
 
+    # Story 1.17: a site-owned brand asset has no catalog target; its stable
+    # key (``about-books``) names the destination row in ``site_assets``.
+    site_asset_key: Mapped[str | None] = mapped_column(String(60), index=True)
+
     media_kind: Mapped[MediaKind] = mapped_column(
         Enum(
             MediaKind,

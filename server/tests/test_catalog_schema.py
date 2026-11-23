@@ -27,6 +27,8 @@ EXPECTED_TABLES = {
     "staff_accounts",
     # Story 2.7 notification queue (owner recovery email; R2 parrot reuses).
     "jobs",
+    # Story 1.17 site-owned pipeline assets (the About page's brand photo).
+    "site_assets",
     # Story 1.9 search substrate; the `search_books_%` FTS shadow tables are
     # implementation detail and filtered below.
     "search_books",

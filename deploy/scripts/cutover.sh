@@ -185,7 +185,10 @@ step_media() {
   run_module migration.import_media --dump "$DUMP" \
     --legacy-media "$LEGACY_MEDIA" --apply --report "$WORK_DIR/media.json"
   assert_report "$WORK_DIR/media.json" media "media migration"
-  log "final media migration reconciled and watermarked"
+  # Story 1.17: the About page's legacy books photo enters the same pipeline
+  # as the distinct brand_photo kind (seal skipped; provenance recorded).
+  run_module migration.import_brand_media --apply --report "$WORK_DIR/brand-media.json"
+  log "final media migration reconciled and watermarked; brand photo migrated"
 }
 
 step_redirects() {
@@ -248,7 +251,7 @@ for step in steps:
         summary["steps"][step] = json.load(open(f"{state_dir}/{step}.state"))
     except FileNotFoundError:
         summary["steps"][step] = {"step": step, "status": "pending"}
-for name in ("import.json", "media.json", "redirects.json", "crawl.json", "baseline.txt"):
+for name in ("import.json", "media.json", "brand-media.json", "redirects.json", "crawl.json", "baseline.txt"):
     try:
         open(f"{evidence_dir}/{name}", "rb").close()
         summary["attachments"][name] = f"{evidence_dir}/{name}"

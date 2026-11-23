@@ -2,8 +2,8 @@
 /**
  * Story 1.11 blocking performance budget (NFR-1/2/3).
  *
- * Audits the prerendered home, catalog and ten book pages with Lighthouse's
- * mobile profile (simulated throttling, 360×640):
+ * Audits the prerendered home, catalog, About page and ten book pages with
+ * Lighthouse's mobile profile (simulated throttling, 360×640):
  *   - performance score ≥ 90
  *   - LCP ≤ 2.5 s
  *   - compressed first-view transfer ≤ 1 MB
@@ -27,6 +27,7 @@ const limit = Number(process.env.LIGHTHOUSE_TARGET_LIMIT ?? 0);
 const targets = [
   "/",
   "/catalog",
+  "/about",
   ...(await bookPaths(limit > 0 ? limit : 10)),
 ];
 

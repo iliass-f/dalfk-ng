@@ -87,6 +87,15 @@ def get_catalog(
     return JSONResponse(payload)
 
 
+@router.get("/site-assets/{key}")
+def get_site_asset(request: Request, key: str) -> JSONResponse:
+    with session_scope_for(request.app.state.settings) as session:
+        payload = listing.site_asset(session, key)
+    if payload is None:
+        return _not_found()
+    return JSONResponse(payload)
+
+
 @router.get("/categories")
 def get_categories(request: Request) -> JSONResponse:
     with session_scope_for(request.app.state.settings) as session:

@@ -38,6 +38,7 @@ from app.models.base import utc_now
 from app.models.catalog import Author, Edition
 from app.models.enums import IngestStatus, MediaKind
 from app.models.ingest import IngestJob
+from app.models.site import SiteAsset
 from app.services import catalog, change_log
 from app.services.media import errors, pipeline, storage, validation
 
@@ -80,6 +81,8 @@ def submit_ingest_job(
     kind = MediaKind(media_kind)
     if kind is MediaKind.AUTHOR_PHOTO:
         raise ValueError("author portraits use submit_author_photo_job")
+    if kind is MediaKind.BRAND_PHOTO:
+        raise ValueError("brand photos use submit_brand_photo_job")
     # Raises the Arabic envelope before any byte reaches disk.
     sniffed = validation.validate_upload(kind, data)
 
@@ -188,6 +191,73 @@ def submit_author_photo_job(
         raise
 
 
+def submit_brand_photo_job(
+    session: Session,
+    *,
+    asset_key: str,
+    filename: str,
+    data: bytes,
+    actor_id: int | None = None,
+    settings: Settings | None = None,
+    max_attempts: int = 3,
+    commit: bool = False,
+) -> IngestJob:
+    """Validate, stage and enqueue one site brand photo (Story 1.17).
+
+    Same submission gate as every other upload — content sniffing, size cap,
+    staging outside the served volume — but the target is the stable
+    ``site_assets.key``, never an edition or an author.
+    """
+    key = asset_key.strip()
+    if not key or len(key) > 60:
+        raise catalog.CatalogError(
+            "مفتاح الصورة غير صالح.",
+            code="site_asset_key_invalid",
+        )
+    kind = MediaKind.BRAND_PHOTO
+    sniffed = validation.validate_upload(kind, data)
+
+    config = _settings(settings)
+    staged = storage.stage_upload(
+        config.ingest_staging_root, data, suffix=_SUFFIXES[sniffed]
+    )
+
+    try:
+        job = IngestJob(
+            edition_id=None,
+            author_id=None,
+            site_asset_key=key,
+            media_kind=kind,
+            status=IngestStatus.PENDING,
+            source_filename=Path(filename).name[:255] or f"brand.{_SUFFIXES[sniffed]}",
+            source_path=str(staged),
+            source_size_bytes=len(data),
+            source_sha256=hashlib.sha256(data).hexdigest(),
+            attempts=0,
+            max_attempts=max(1, max_attempts),
+            actor_id=actor_id,
+        )
+        session.add(job)
+        session.flush()
+        change_log.append(
+            session,
+            "media_ingest_queued",
+            actor_id=actor_id,
+            payload={
+                "job_id": job.id,
+                "media_kind": kind.value,
+                "site_asset_key": key,
+                "source_bytes": len(data),
+            },
+        )
+        if commit:
+            session.commit()
+        return job
+    except Exception:
+        storage.remove_if_present(staged)
+        raise
+
+
 def _claim(session: Session, job: IngestJob) -> bool:
     """Atomically move pending → processing, then commit the claim."""
     if job.id is None:
@@ -232,6 +302,19 @@ def _author_spec(
     return pipeline.MediaJobSpec(
         job_id=job.id,
         author_id=author.id,
+        kind=job.media_kind,
+        source_path=job.source_path,
+        media_root=str(config.media_root),
+        ghostscript_binary=config.ghostscript_binary,
+    )
+
+
+def _brand_spec(job: IngestJob, config: Settings) -> pipeline.MediaJobSpec:
+    if job.id is None or not job.site_asset_key or not job.source_path:
+        raise errors.INTERNAL_ERROR
+    return pipeline.MediaJobSpec(
+        job_id=job.id,
+        site_asset_key=job.site_asset_key,
         kind=job.media_kind,
         source_path=job.source_path,
         media_root=str(config.media_root),
@@ -320,6 +403,54 @@ def _apply_author_success(
             "bytes": result.byte_size or 0,
             # An author portrait is a distinct kind: the seal never applies,
             # but the stored image was reopened and verified by the pipeline.
+            "watermark_applied": False,
+            "watermark_verified": False,
+            "verified": result.verified,
+        },
+    )
+    session.commit()
+    storage.remove_if_present(staged_path)
+
+
+def _apply_brand_success(
+    session: Session,
+    job: IngestJob,
+    result: pipeline.MediaResult,
+) -> None:
+    assert result.primary_url and result.hash and result.verified  # worker contract
+    assert job.site_asset_key  # submission contract
+    asset = session.get(SiteAsset, job.site_asset_key)
+    if asset is None:
+        asset = SiteAsset(key=job.site_asset_key)
+        session.add(asset)
+    asset.media_kind = MediaKind.BRAND_PHOTO
+    asset.path = result.primary_url
+    asset.hash = result.hash
+    asset.width = result.width
+    asset.height = result.height
+    asset.verified = True
+
+    job.status = IngestStatus.DONE
+    job.finished_at = utc_now()
+    job.result = result.result_payload
+    job.watermark_verified = False
+    job.error_code = None
+    job.error_message_ar = None
+    staged_path = job.source_path
+    job.source_path = None
+
+    change_log.append(
+        session,
+        "media_ingested",
+        actor_id=job.actor_id,
+        payload={
+            "job_id": job.id,
+            "media_kind": job.media_kind.value,
+            "site_asset_key": job.site_asset_key,
+            "hash": result.hash,
+            "bytes": result.byte_size or 0,
+            # A site brand photo is not a published scan: the seal never
+            # applies, but the stored image was reopened and verified.
             "watermark_applied": False,
             "watermark_verified": False,
             "verified": result.verified,
@@ -449,6 +580,34 @@ def _finalize_author(
         )
 
 
+def _finalize_brand(
+    session: Session,
+    job: IngestJob,
+    result: pipeline.MediaResult,
+) -> None:
+    if not result.ok or not result.verified:
+        _apply_failure(
+            session,
+            job,
+            errors.from_code(result.error_code) if result.error_code else errors.INTERNAL_ERROR,
+            book_id=None,
+            edition_id=None,
+        )
+        return
+    try:
+        _apply_brand_success(session, job, result)
+    except Exception:  # noqa: BLE001 - a DB failure must become an Arabic failure
+        logger.exception("could not attach brand photo for job %s", job.id)
+        session.rollback()
+        _apply_failure(
+            session,
+            job,
+            errors.INTERNAL_ERROR,
+            book_id=None,
+            edition_id=None,
+        )
+
+
 def _worker_result(
     worker: Worker, spec: pipeline.MediaJobSpec
 ) -> pipeline.MediaResult:
@@ -475,6 +634,11 @@ def process_job(
     config = _settings(settings)
     if not _claim(session, job):
         raise errors.JOB_NOT_RETRYABLE
+
+    if job.media_kind is MediaKind.BRAND_PHOTO:
+        result = _worker_result(worker, _brand_spec(job, config))
+        _finalize_brand(session, job, result)
+        return job
 
     if job.media_kind is MediaKind.AUTHOR_PHOTO:
         author = session.get(Author, job.author_id) if job.author_id else None
@@ -534,7 +698,9 @@ def run_pending_jobs(
     for job in pending:
         if not _claim(session, job):
             continue
-        if job.media_kind is MediaKind.AUTHOR_PHOTO:
+        if job.media_kind is MediaKind.BRAND_PHOTO:
+            claimed.append((job, None, None))
+        elif job.media_kind is MediaKind.AUTHOR_PHOTO:
             author = session.get(Author, job.author_id) if job.author_id else None
             claimed.append((job, None, author))
         else:
@@ -552,7 +718,9 @@ def run_pending_jobs(
             tuple[IngestJob, Edition | None, Author | None, pipeline.MediaJobSpec]
         ] = []
         for job, edition, author in claimed:
-            if job.media_kind is MediaKind.AUTHOR_PHOTO:
+            if job.media_kind is MediaKind.BRAND_PHOTO:
+                runnable.append((job, None, None, _brand_spec(job, config)))
+            elif job.media_kind is MediaKind.AUTHOR_PHOTO:
                 if author is None:
                     prepared.append((job, None, None, _missing_target_result(job)))
                 else:
@@ -577,7 +745,9 @@ def run_pending_jobs(
     else:
         for job, edition, author in claimed:
             spec: pipeline.MediaJobSpec | None = None
-            if job.media_kind is MediaKind.AUTHOR_PHOTO and author is not None:
+            if job.media_kind is MediaKind.BRAND_PHOTO:
+                spec = _brand_spec(job, config)
+            elif job.media_kind is MediaKind.AUTHOR_PHOTO and author is not None:
                 spec = _author_spec(job, author, config)
             elif job.media_kind is not MediaKind.AUTHOR_PHOTO and edition is not None:
                 spec = _spec(job, edition, config)
@@ -592,7 +762,9 @@ def run_pending_jobs(
 
     done = failed = 0
     for job, edition, author, result in prepared:
-        if job.media_kind is MediaKind.AUTHOR_PHOTO:
+        if job.media_kind is MediaKind.BRAND_PHOTO:
+            _finalize_brand(session, job, result)
+        elif job.media_kind is MediaKind.AUTHOR_PHOTO:
             _finalize_author(session, job, result, author)
         else:
             _finalize(
@@ -661,6 +833,31 @@ def ingest_author_photo(
     job = submit_author_photo_job(
         session,
         author=author,
+        filename=filename,
+        data=data,
+        actor_id=actor_id,
+        settings=settings,
+        max_attempts=max_attempts,
+        commit=True,
+    )
+    return process_job(session, job, worker=worker, settings=settings)
+
+
+def ingest_brand_photo(
+    session: Session,
+    *,
+    asset_key: str,
+    filename: str,
+    data: bytes,
+    actor_id: int | None = None,
+    settings: Settings | None = None,
+    max_attempts: int = 3,
+    worker: Worker = pipeline.process_media,
+) -> IngestJob:
+    """Submit and run one site brand photo synchronously (import, tests)."""
+    job = submit_brand_photo_job(
+        session,
+        asset_key=asset_key,
         filename=filename,
         data=data,
         actor_id=actor_id,

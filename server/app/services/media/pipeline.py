@@ -32,6 +32,7 @@ class MediaJobSpec:
     edition_id: int | None = None
     book_id: int | None = None
     author_id: int | None = None
+    site_asset_key: str | None = None
     ghostscript_binary: str = "gs"
 
 
@@ -116,6 +117,39 @@ def process_media(spec: MediaJobSpec) -> MediaResult:
                 verified=result.watermark_verified,
                 ghostscript_applied=result.ghostscript_applied,
                 ghostscript_note=result.ghostscript_note,
+            )
+
+        if spec.kind is MediaKind.BRAND_PHOTO:
+            if spec.site_asset_key is None:
+                return _failure(errors.INTERNAL_ERROR, spec.kind)
+            image_result = images.process_image(
+                data,
+                asset_key=spec.site_asset_key,
+                kind=spec.kind,
+                media_root=spec.media_root,
+            )
+            variants = tuple(
+                {
+                    "width": variant.width,
+                    "format": variant.format,
+                    "relative_path": variant.relative_path,
+                    "url": variant.url,
+                    "bytes": variant.bytes,
+                }
+                for variant in image_result.variants
+            )
+            return MediaResult(
+                ok=True,
+                kind=spec.kind,
+                hash=image_result.hash,
+                primary_relative_path=image_result.primary_relative_path,
+                primary_url=image_result.primary_url,
+                byte_size=image_result.bytes,
+                width=image_result.width,
+                height=image_result.height,
+                variants=variants,
+                watermark_verified=False,
+                verified=image_result.verified,
             )
 
         if spec.kind is MediaKind.AUTHOR_PHOTO:

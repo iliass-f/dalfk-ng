@@ -7,6 +7,7 @@ Every path the pipeline stores is content-hash versioned:
     /media/books/{book_id}/cover-back.{hash}.jpg
     /media/books/{book_id}/summary.{hash}.pdf
     /media/authors/{author_id}/photo.{hash}.webp   (Story 1.14)
+    /media/brand/{key}.{hash}.webp                 (Story 1.17)
 
 The hash is the cache-buster — never a query string — so a new asset gets a new
 immutable URL and Caddy can cache it forever. Writes are atomic (temp file in
@@ -32,12 +33,15 @@ HASH_LENGTH = 16
 _HASH_RE = re.compile(r"^[0-9a-f]{16}$")
 _BOOK_DIR_RE = re.compile(r"^books/\d+$")
 _AUTHOR_DIR_RE = re.compile(r"^authors/\d+$")
+# A site-asset key is code-owned: lowercase, digits and dashes only.
+_ASSET_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,59}$")
 
 KIND_SLUGS: dict[MediaKind, str] = {
     MediaKind.COVER_FRONT: "cover-front",
     MediaKind.COVER_BACK: "cover-back",
     MediaKind.SUMMARY: "summary",
     MediaKind.AUTHOR_PHOTO: "photo",
+    MediaKind.BRAND_PHOTO: "brand-photo",
 }
 
 KIND_EXTENSIONS: dict[MediaKind, str] = {
@@ -45,6 +49,7 @@ KIND_EXTENSIONS: dict[MediaKind, str] = {
     MediaKind.COVER_BACK: "webp",
     MediaKind.SUMMARY: "pdf",
     MediaKind.AUTHOR_PHOTO: "webp",
+    MediaKind.BRAND_PHOTO: "webp",
 }
 
 
@@ -77,6 +82,8 @@ def relative_asset_path(
     media_kind = MediaKind(kind)
     if media_kind is MediaKind.AUTHOR_PHOTO:
         raise ValueError("author photos use relative_author_asset_path")
+    if media_kind is MediaKind.BRAND_PHOTO:
+        raise ValueError("brand photos use relative_brand_asset_path")
     suffix = extension or KIND_EXTENSIONS[media_kind]
     base = f"books/{book_id}/{KIND_SLUGS[media_kind]}.{hash_value}"
     if width is None:
@@ -109,6 +116,32 @@ def relative_author_asset_path(
         raise ValueError("hash must be 16 lowercase hex characters")
     suffix = extension or KIND_EXTENSIONS[MediaKind.AUTHOR_PHOTO]
     base = f"authors/{author_id}/{KIND_SLUGS[MediaKind.AUTHOR_PHOTO]}.{hash_value}"
+    if width is None:
+        return f"{base}.{suffix}"
+    if width <= 0:
+        raise ValueError("width must be positive")
+    return f"{base}.w{width}.{suffix}"
+
+
+def relative_brand_asset_path(
+    asset_key: str,
+    hash_value: str,
+    *,
+    width: int | None = None,
+    extension: str | None = None,
+) -> str:
+    """Build a validated site-brand asset path (Story 1.17).
+
+    A brand photo belongs to the site, not to an edition or an author, so it
+    lives under ``brand/{key}.{hash}``. It still enters the one pipeline and
+    the one media volume — only the seal watermark is skipped by kind.
+    """
+    if not isinstance(asset_key, str) or not _ASSET_KEY_RE.fullmatch(asset_key):
+        raise ValueError("asset key must be lowercase letters, digits and dashes")
+    if not _HASH_RE.fullmatch(hash_value):
+        raise ValueError("hash must be 16 lowercase hex characters")
+    suffix = extension or KIND_EXTENSIONS[MediaKind.BRAND_PHOTO]
+    base = f"brand/{asset_key}.{hash_value}"
     if width is None:
         return f"{base}.{suffix}"
     if width <= 0:

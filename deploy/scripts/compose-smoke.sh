@@ -218,6 +218,9 @@ step "migrating and seeding the catalog on a fresh data volume"
 compose run --rm --no-deps -T app uv run --no-sync alembic upgrade head
 compose run --rm --no-deps -T app uv run --no-sync python -m app.seed
 compose run --rm --no-deps -T app uv run --no-sync python -m app.seed_demo_media
+# Story 1.17: the About page's pipeline-migrated brand photo, so the seeded
+# stack's /about is complete behind Caddy (idempotent).
+compose run --rm --no-deps -T app uv run --no-sync python -m migration.import_brand_media --apply
 step "catalog seeded"
 
 step "starting Caddy, the app and the builder"

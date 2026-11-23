@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.models.catalog import Author, Edition
 from app.models.enums import MediaKind
+from app.models.site import SiteAsset
 from app.services import change_log
 from app.services.media import pdfs, storage, watermark
 
@@ -50,6 +51,7 @@ class AssetRef:
     kind: MediaKind
     url: str
     author_id: int | None = None
+    site_asset_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +113,20 @@ def published_assets(session: Session) -> list[AssetRef]:
                 author_id=author.id,
             )
         )
+
+    site_assets = session.scalars(
+        select(SiteAsset).order_by(SiteAsset.key)
+    ).all()
+    for asset in site_assets:
+        refs.append(
+            AssetRef(
+                edition_id=None,
+                book_id=None,
+                kind=asset.media_kind,
+                url=asset.path,
+                site_asset_key=asset.key,
+            )
+        )
     return refs
 
 
@@ -127,7 +143,7 @@ def verify_asset(media_root: Path | str, ref: AssetRef) -> bool:
             return False
         if ref.kind is MediaKind.SUMMARY:
             return pdfs.pdf_watermark_present(path.read_bytes())
-        if ref.kind is MediaKind.AUTHOR_PHOTO:
+        if ref.kind in (MediaKind.AUTHOR_PHOTO, MediaKind.BRAND_PHOTO):
             with Image.open(path) as stored:
                 stored.load()
                 return stored.width > 0 and stored.height > 0

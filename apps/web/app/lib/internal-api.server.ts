@@ -13,6 +13,7 @@ import type {
   CategoryPayload,
   ListingPayload,
   RebuildStatePayload,
+  SiteAssetPayload,
   SitemapPayload,
   StockFilter,
   WhatsNewPayload,
@@ -115,6 +116,13 @@ export function fetchRebuildState(): Promise<RebuildStatePayload> {
 
 export function fetchWhatsNew(): Promise<WhatsNewPayload> {
   return internalGet<WhatsNewPayload>("/api/internal/whats-new");
+}
+
+/** One site-owned pipeline asset (Story 1.17); 404 until it is migrated. */
+export function fetchSiteAsset(key: string): Promise<SiteAssetPayload> {
+  return internalGet<SiteAssetPayload>(
+    `/api/internal/site-assets/${encodeURIComponent(key)}`,
+  );
 }
 
 /** Absolute origin used for canonical links, OG tags and the sitemap. */

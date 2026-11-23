@@ -207,3 +207,18 @@ export interface RebuildStatePayload {
   latestChangeAt: string | null;
   ingestActive: boolean;
 }
+
+/**
+ * A site-owned image that went through the media pipeline (Story 1.17).
+ * `url` is the hash-versioned stored path; `width`/`height` are its intrinsic
+ * size, so the About page reserves the right box before the image loads.
+ */
+export interface SiteAssetPayload {
+  key: string;
+  url: string;
+  /** The pipeline's JPEG sibling — the WhatsApp-safe share image. */
+  ogUrl?: string | null;
+  width: number | null;
+  height: number | null;
+  verified: boolean;
+}

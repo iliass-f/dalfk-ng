@@ -62,6 +62,9 @@ jobs:
           mkdir -p data
           uv run --directory server alembic upgrade head
           uv run --directory server python -m app.seed
+          # Story 1.17: the About page's brand photo through the pipeline, so
+          # the prerender and its no-JS gate see the real asset reference.
+          uv run --directory server python -m migration.import_brand_media --apply
           # Launch from the venv binary, NOT `uv run`: the API lives for the
           # rest of the job, and a `uv run` parent holds uv's cache lock,
           # which makes the post-run `uv cache prune --ci` time out and fail

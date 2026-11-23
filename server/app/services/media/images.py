@@ -101,22 +101,37 @@ def process_image(
     *,
     book_id: int | None = None,
     author_id: int | None = None,
+    asset_key: str | None = None,
     kind: MediaKind | str,
     media_root: Path | str,
     apply_watermark: bool = True,
 ) -> ImageResult:
     """Run the image pipeline end-to-end and return what was stored.
 
-    Covers carry the seal; author portraits (Story 1.14) are the deliberate
-    exception. They still pass through validation, metadata stripping, the same
-    resize breakpoints and the one storage writer — only the watermark stage is
-    skipped by kind. The stored file is reopened and verified either way.
+    Covers carry the seal; author portraits (Story 1.14) and site brand photos
+    (Story 1.17) are the deliberate exceptions. They still pass through
+    validation, metadata stripping, the same resize breakpoints and the one
+    storage writer — only the watermark stage is skipped by kind. The stored
+    file is reopened and verified either way.
     """
     media_kind = MediaKind(kind)
     if media_kind is MediaKind.SUMMARY:
         raise ValueError("summary assets are PDFs and never enter the image pipeline")
 
-    if media_kind is MediaKind.AUTHOR_PHOTO:
+    if media_kind is MediaKind.BRAND_PHOTO:
+        if asset_key is None:
+            raise ValueError("brand photos require an asset_key")
+        # A brand photo is not a published scan: no seal, same as a portrait.
+        stamp = False
+
+        def path_for(
+            hash_value: str, *, width: int | None = None, extension: str
+        ) -> str:
+            return storage.relative_brand_asset_path(
+                asset_key, hash_value, width=width, extension=extension
+            )
+
+    elif media_kind is MediaKind.AUTHOR_PHOTO:
         if author_id is None:
             raise ValueError("author photos require an author_id")
         # A portrait is never a published scan; do not let a caller re-enable
