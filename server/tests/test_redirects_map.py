@@ -119,19 +119,23 @@ def test_written_artifacts_are_single_hop_caddy_301s(tmp_path: Path) -> None:
     assert payload["count"] == 2
     assert payload["redirects"] == report.redirects
 
-    lines = [
-        line
-        for line in caddy_path.read_text(encoding="utf-8").splitlines()
-        if line.startswith("redir")
-    ]
-    pattern = re.compile(r'^redir "([^"]+)" "([^"]+)" 301$')
-    parsed = [pattern.match(line) for line in lines]
-    assert all(parsed)
-    sources = {match.group(1) for match in parsed if match}
-    targets = {match.group(2) for match in parsed if match}
-    assert len(lines) == 2
+    fragment = caddy_path.read_text(encoding="utf-8")
+    pattern = re.compile(r'^    "([^"]+)" "([^"]+)"$')
+    parsed = [pattern.match(line) for line in fragment.splitlines()]
+    parsed = [match for match in parsed if match]
+    sources = {match.group(1) for match in parsed}
+    targets = {match.group(2) for match in parsed}
+    assert len(parsed) == len(report.redirects)
+    assert sources == set(report.redirects)
     assert sources.isdisjoint(targets)
     assert targets == set(report.redirects.values())
+    # One hash lookup, one conditional redir — never a route per path.
+    assert "map {path} {dalfk_legacy_target} {" in fragment
+    assert 'default ""' in fragment
+    assert (
+        'redir @has_dalfk_legacy_target {dalfk_legacy_target} 301'
+        in fragment
+    )
 
 
 def test_unpublished_legacy_books_have_no_public_target(tmp_path: Path) -> None:
@@ -217,16 +221,25 @@ def test_committed_deploy_artifacts_match_the_dump_and_wire_caddy() -> None:
     assert committed["count"] == generated.total_urls == 2088
     assert committed["skipped"] == []
 
-    caddy_lines = [
+    fragment = caddy_path.read_text(encoding="utf-8")
+    # The map form: one pair per legacy path inside the single map block,
+    # then exactly one conditional redir for the whole artifact.
+    caddy_pairs = [
         line
-        for line in caddy_path.read_text(encoding="utf-8").splitlines()
-        if line.startswith("redir")
+        for line in fragment.splitlines()
+        if line.startswith('    "')
     ]
-    assert len(caddy_lines) == committed["count"]
-    assert all(line.endswith(" 301") for line in caddy_lines)
-    sources = {line.split('"')[1] for line in caddy_lines}
-    targets = {line.split('"')[3] for line in caddy_lines}
+    assert len(caddy_pairs) == committed["count"]
+    assert all(pair.endswith('"') for pair in caddy_pairs)
+    sources = {pair.split('"')[1] for pair in caddy_pairs}
+    targets = {pair.split('"')[3] for pair in caddy_pairs}
     assert sources.isdisjoint(targets)
+    redir_lines = [
+        line for line in fragment.splitlines() if line.startswith("redir ")
+    ]
+    assert redir_lines == [
+        'redir @has_dalfk_legacy_target {dalfk_legacy_target} 301'
+    ]
 
     caddyfile = (root / "deploy" / "Caddyfile").read_text(encoding="utf-8")
     site_caddy = (root / "deploy" / "caddy" / "site.caddy").read_text(
@@ -238,6 +251,13 @@ def test_committed_deploy_artifacts_match_the_dump_and_wire_caddy() -> None:
     assert "import /etc/caddy/redirects/legacy-301.caddy" in site_caddy
     compose = (root / "deploy" / "compose.dev.yaml").read_text(encoding="utf-8")
     assert "./redirects:/etc/caddy/redirects:ro" in compose
-    assert caddy_fragment(generated.redirects).count("\nredir ") == min(
-        generated.total_urls, len(generated.redirects)
+    assert (
+        caddy_fragment(generated.redirects).count("\n    \"") == min(
+            generated.total_urls, len(generated.redirects)
+        )
     )
+    # The map form: one hash lookup per request, never a route per path.
+    fragment = caddy_fragment(generated.redirects)
+    assert "map {path} {dalfk_legacy_target} {" in fragment
+    assert 'default ""' in fragment
+    assert fragment.count("\nredir ") == 1
