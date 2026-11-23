@@ -165,7 +165,7 @@
 ### The Seamless Inheritance — Legacy Migration & SEO Preservation
 > Goal: The owner moves the legacy Django catalog into the new system without losing a record, a media asset, or a Google ranking: the import remaps books-as-unique-editions with 100% record-count reconciliation and a dry-run report that lists every skipped row; every cover and summary migrates through the watermarking ingest pipeline; a validated single-hop 301 map covers every legacy book URL; and the cutover runbook is scripted, checklisted, and rehearsed end-to-end before the live execution in Epic 4.
 
-- [ ] Story 3.1: Legacy Data Import Pipeline
+- [x] Story 3.1: Legacy Data Import Pipeline
   > As a **the owner (J-9, migration cutover)**
   > I want **the legacy SQL dump remapped into the new books-as-editions schema with a dry-run report that hides nothing**
   > So that **I can prove nothing was lost before anything goes live**.

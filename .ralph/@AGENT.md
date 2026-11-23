@@ -672,3 +672,41 @@ These standards ensure:
 - **Tests** — `tests/test_owner_recovery.py` covers the emailed link (fake
   sender), single use, expiry, enumeration safety, SSH reset and the lockout
   copy; manager QR re-issue is covered by `tests/test_admin_accounts.py`.
+
+## Legacy Import (Story 3.1)
+
+`server/migration/import_legacy.py` reads the PostgreSQL dump directly (COPY
+blocks, no restore), remaps every `books_book` row to one Book + one Edition,
+and reports every skipped row with a reason.
+
+```bash
+# Dry run (default): parses and reports, touches no tables.
+uv run --directory server python -m migration.import_legacy \
+  --dump ../legacy_backup/daralafak_2026_11_22_21_35_27.sql \
+  --report /tmp/legacy-dry-run.json
+
+# Apply (idempotent; re-running matches the deterministic legacy-* keys).
+uv run --directory server python -m migration.import_legacy \
+  --dump ../legacy_backup/daralafak_2026_11_22_21_35_27.sql --apply
+```
+
+- **Mapping** — title verbatim (Arabic/French untouched), description, authors
+  (M2M order), category, dimensions cm → mm (`24 × 17` → `170 × 240`), price
+  MAD → integer centimes, pages, ISBN, print year (`date_published` → Jan 1),
+  stock (`is_published` false → neutral draft; else `is_available` true →
+  available, false → out of print).
+- **Attribution** — our own imprints (names containing «دار الأفاق/الآفاق») →
+  `published_by` with no name; any other publisher → `distributed_for` with its
+  exact legacy name. Legal role defaults to doctrine (import cannot infer the
+  search facet).
+- **Identity** — deterministic natural keys: `legacy-<book id>` editions,
+  `legacy-author-<id>`, `legacy-cat-<id>`. A re-run reports `alreadyPresent`
+  instead of duplicating; apply is safe on a live database.
+- **Report** — counts, planned/imported totals, `skipped` with reasons (empty
+  list is explicit), reconciliation of active books/authors/categories against
+  the DB, and a 50-book field-level spot check (title, price, stock, category,
+  authors). Exit code is non-zero only when reconciliation fails.
+- **Evidence** — tests run the real dump end-to-end: 2,100 books, 989 authors,
+  306 categories, 100% reconciliation, 50/50 spot checks.
+- Media stays Story 3.2 and canonical 301s Story 3.3; nothing in this pipeline
+  copies media paths or fabricates URLs.

@@ -45,6 +45,7 @@ COPY server/pyproject.toml server/uv.lock server/README.md ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY server/app ./app
+COPY server/migration ./migration
 COPY server/alembic.ini ./
 COPY server/alembic ./alembic
 

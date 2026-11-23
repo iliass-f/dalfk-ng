@@ -43,7 +43,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-src = ["app", "tests"]
+src = ["app", "tests", "migration"]
 extend-exclude = ["alembic"]
 
 [tool.ruff.lint]
@@ -51,6 +51,6 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["E501"]
 
 [tool.pyright]
-include = ["app", "tests"]
+include = ["app", "tests", "migration"]
 pythonVersion = "3.13"
 typeCheckingMode = "basic"
