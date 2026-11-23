@@ -1,0 +1,33 @@
+---
+# Story 4.4 — standing production-check cadence defaults.
+#
+# The host cron beside the backup role runs three NFR checks, not one-time
+# launch notes: weekly production Lighthouse (NFR-1), a TLS-grade scan after
+# Caddy renews (NFR-9), and the monthly pdf.js pin review against the NFR-15
+# device floor.
+
+dalfk_checks_report_dir: /var/lib/dalfk/reports
+dalfk_checks_log: /var/log/dalfk/checks.log
+dalfk_checks_env_file: /etc/dalfk/checks.env
+
+dalfk_lighthouse_weekday: "1"
+dalfk_lighthouse_hour: "4"
+dalfk_lighthouse_minute: "0"
+
+dalfk_tls_hour: "4"
+dalfk_tls_minute: "30"
+
+dalfk_pin_review_day: "1"
+dalfk_pin_review_hour: "5"
+dalfk_pin_review_minute: "0"
+
+# Read the pin from the repository, so the tickler can never review a stale
+# hand-copied number.
+dalfk_pdfjs_pin: >-
+  {{ (lookup('file', playbook_dir + '/../../apps/web/package.json') | from_json).dependencies['pdfjs-dist'] | regex_replace('^[^0-9]*', '') }}
+dalfk_checks_origin: >-
+  https://{{ lookup('env', 'SITE_DOMAIN') | default('daralafak.com', true) }}
+dalfk_psi_api_key: >-
+  {{ lookup('env', 'DALFK_PSI_API_KEY') | default('', true) }}
+dalfk_uptime_status_url: >-
+  {{ lookup('env', 'DALFK_UPTIME_STATUS_URL') | default('', true) }}

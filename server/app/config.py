@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     public_origin: str = "http://localhost:8443"
     recovery_link_ttl_seconds: int = 15 * 60
 
+    # Story 4.4 — the weekly production Lighthouse capture calls PageSpeed
+    # Insights (Google's hosted Lighthouse, mobile strategy). No key is
+    # required for the anonymous quota; setting one avoids shared throttling.
+    psi_api_key: SecretStr | None = None
+
     # Outbound email through the shop's existing mailbox, via the jobs table
     # (Story 2.7; Epic 5's parrot reuses this service). Empty host disables
     # real delivery in local development and tests.

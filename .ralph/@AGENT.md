@@ -494,6 +494,42 @@ the only driver; `python -m app.backup` is the in-container command it calls.
   `tests/test_backup_deploy.py` (scripts/role/compose/gauge/runbook contract);
   `apps/admin/src/backups.test.tsx` covers the screen.
 
+## Uptime Probe & Standing Production Checks (Story 4.4)
+
+Two planes, one owner. The **external** free prober (UptimeRobot-class) watches
+`https://<domain>/api/health` every **5 minutes** and alerts by **email + ntfy**;
+Grafana stays the **on-box** plane for app faults (5xx rate, p95, stale backup,
+ingest failures). A dead droplet cannot report its own death.
+
+- **External setup** — `docs/runbooks/uptime-monitoring.md` (bilingual) names the
+  monitor, the 5-minute interval, the email contact, the webhook to
+  `https://<domain>/ntfy/uptime`, the public **status page** (also recorded in
+  `DALFK_UPTIME_STATUS_URL`), and the monthly NFR-6 ≥ 99.5% evidence table.
+- **ntfy ACL** — `ntfy-provision.sh` opens exactly one anonymous **write-only**
+  topic, `uptime` (a free prober cannot send auth headers); a service-name
+  outage payload carries no customer data (DR-3). The device user gets
+  read-only on it, and `orders` stays read-write only for that user.
+- **Host cadence** — the `checks` Ansible role installs `/srv/dalfk/checks.sh`
+  beside the backup script and `/etc/cron.d/dalfk-checks`:
+  - Monday 04:00 — weekly production Lighthouse on home, catalog and the first
+    published book pages (NFR-1/2/3; PageSpeed Insights, mobile).
+  - Daily 04:30 — external TLS grade, fired only when Caddy logged
+    `certificate obtained` / `certificate renewed`; `DALFK_TLS_FORCE=1` overrides
+    (NFR-9).
+  - 1st 05:00 — pdf.js pin review (<code>2.16.x</code> vs the NFR-15 floor);
+    advisory, a human runs the reference-device pass before any bump.
+  Reports: `/var/lib/dalfk/reports/{lighthouse,tls,pin-review}-*.json`; log:
+  `/var/log/dalfk/checks.log`.
+- **CLI/service** — `python -m app.production_checks {lighthouse,tls,pin-review}`
+  in the app container; the judgement lives in `app/services/monitoring.py`
+  (score ≥ 90, LCP ≤ 2.5 s, ≤ 1 MB; TLS grade A/A+; semver lines).
+  `DALFK_PSI_API_KEY` is optional; the sitemap supplies the top book URLs.
+- **Launch record** — `deploy/scripts/cutover-checklist.md` lists the three
+  cadences and the external monthly report as standing, for Story 4.6.
+- **Tests** — `tests/test_monitoring.py` (budgets, grade ranking, pin review,
+  sitemap discovery, fetch wiring) and `tests/test_uptime_ops.py`
+  (script/role/cron/runbook/ntfy contract).
+
 ## Production Platform & One-Command Deploy (Story 4.1)
 
 The droplet is provisioned, hardened and deployed by one owner command. Ansible

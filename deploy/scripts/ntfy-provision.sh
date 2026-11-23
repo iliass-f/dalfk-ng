@@ -52,6 +52,15 @@ fi
 compose exec -T ntfy ntfy access "$NTFY_USER" "$NTFY_TOPIC" read-write
 echo "ntfy ACL: $NTFY_USER -> $NTFY_TOPIC read-write"
 
+# Story 4.4 — the external uptime prober posts a plain webhook URL (free plans
+# do not offer custom headers), so this one topic is write-only for everyone.
+# It carries infrastructure alerts only: service name + up/down, never customer
+# data (DR-3). Reading it still requires the device token below.
+NTFY_ALERT_TOPIC="${NTFY_UPTIME_TOPIC:-uptime}"
+compose exec -T ntfy ntfy access everyone "$NTFY_ALERT_TOPIC" write-only
+compose exec -T ntfy ntfy access "$NTFY_USER" "$NTFY_ALERT_TOPIC" read-only
+echo "ntfy ACL: everyone -> $NTFY_ALERT_TOPIC write-only; $NTFY_USER read-only"
+
 if [ ! -s "$TOKEN_FILE" ]; then
   umask 077
   raw_token="$(compose exec -T ntfy ntfy token add --label=dalfk-orders "$NTFY_USER")"

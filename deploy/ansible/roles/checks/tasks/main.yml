@@ -1,0 +1,75 @@
+---
+# Story 4.4 — install the standing check script, its config and the cron
+# entries beside the backup cadence. The script runs the checks inside the app
+# container, so the host needs only Docker; reports land on the host where the
+# owner can read them after an incident.
+
+- name: Create the report and log directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ dalfk_checks_report_dir }}", mode: "0755" }
+    - { path: "/var/log/dalfk", mode: "0755" }
+
+- name: Install the standing checks script
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/checks.sh"
+    dest: /srv/dalfk/checks.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the standing-checks environment (0600)
+  ansible.builtin.copy:
+    content: |
+      # Written by Ansible — Story 4.4 cadences. The pin comes from
+      # apps/web/package.json; override DALFK_UPTIME_STATUS_URL with the
+      # external prober's public status page.
+      DALFK_PUBLIC_ORIGIN={{ dalfk_checks_origin }}
+      DALFK_PDFJS_PIN={{ dalfk_pdfjs_pin }}
+      DALFK_PSI_API_KEY={{ dalfk_psi_api_key }}
+      DALFK_UPTIME_STATUS_URL={{ dalfk_uptime_status_url }}
+    dest: "{{ dalfk_checks_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Schedule the weekly production Lighthouse capture (NFR-1)
+  ansible.builtin.cron:
+    name: dalfk weekly lighthouse
+    minute: "{{ dalfk_lighthouse_minute }}"
+    hour: "{{ dalfk_lighthouse_hour }}"
+    weekday: "{{ dalfk_lighthouse_weekday }}"
+    user: root
+    job: >-
+      /srv/dalfk/checks.sh lighthouse >> {{ dalfk_checks_log }} 2>&1
+    cron_file: dalfk-checks
+    state: present
+
+- name: Schedule the daily Caddy-renewal TLS scan (NFR-9)
+  ansible.builtin.cron:
+    name: dalfk tls grade after renewal
+    minute: "{{ dalfk_tls_minute }}"
+    hour: "{{ dalfk_tls_hour }}"
+    user: root
+    job: >-
+      /srv/dalfk/checks.sh tls >> {{ dalfk_checks_log }} 2>&1
+    cron_file: dalfk-checks
+    state: present
+
+- name: Schedule the monthly pdf.js pin review (NFR-15)
+  ansible.builtin.cron:
+    name: dalfk pdfjs pin review
+    minute: "{{ dalfk_pin_review_minute }}"
+    hour: "{{ dalfk_pin_review_hour }}"
+    day: "{{ dalfk_pin_review_day }}"
+    user: root
+    job: >-
+      /srv/dalfk/checks.sh pin-review >> {{ dalfk_checks_log }} 2>&1
+    cron_file: dalfk-checks
+    state: present

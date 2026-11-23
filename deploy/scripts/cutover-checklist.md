@@ -28,6 +28,22 @@ evidence bundle. `./deploy/scripts/cutover.sh status` shows every step's state.
 A failure stops the run, marks that step **failed**, releases the admin freeze,
 and leaves the evidence directory in place.
 
+## Standing cadences (Story 4.4 — recorded at launch, not one-time checks)
+
+The `checks` Ansible role installs `/etc/cron.d/dalfk-checks` beside the backup
+cadence. Story 4.6's launch checklist records these as **standing**:
+
+| Cadence | Where | Evidence |
+| --- | --- | --- |
+| Weekly production Lighthouse (home, catalog, top book pages) | Monday 04:00, `/srv/dalfk/checks.sh lighthouse` | `/var/lib/dalfk/reports/lighthouse-*.json` |
+| External TLS grade A or better after Caddy renewal | daily watcher, fires on the renewal log | `/var/lib/dalfk/reports/tls-*.json` |
+| Monthly pdf.js pin review against the NFR-15 floor | 1st 05:00, `/srv/dalfk/checks.sh pin-review` | `/var/lib/dalfk/reports/pin-review-*.json` |
+| External Uptime monthly report (NFR-6 ≥ 99.5%) | owner, first working day | `docs/runbooks/uptime-monitoring.md` table |
+
+The uptime monitor itself (external plane) and the Grafana alerts (on-box
+plane) are described in `docs/runbooks/uptime-monitoring.md`; both are part of
+the launch gate, not an afterthought.
+
 ## Rehearsal (Story 3.4 AC2)
 
 ```bash

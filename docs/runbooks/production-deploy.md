@@ -112,3 +112,11 @@ At 1 GB, the controls are load-bearing, not decoration: per-service
 builder's defer-while-ingesting rule. Story 4.5's load test measures the real
 box; if it cannot hold, the pre-authorized 2 GB vertical bump happens at the
 Story-4.6 flip gate.
+
+## 7. Uptime and standing checks (المراقبة والفحوص الدورية)
+
+The external prober (email + ntfy, 5-minute interval, NFR-6 ≥ 99.5% monthly),
+the on-box Grafana alerts, and the cron cadences installed beside the backups
+(weekly production Lighthouse, post-renewal TLS grade, monthly pdf.js pin
+review) are documented in **`docs/runbooks/uptime-monitoring.md`**. Story 4.6's
+launch checklist records them as standing, not one-time, checks.
