@@ -73,18 +73,39 @@
     tags:
       - "{{ dalfk_tag }}"
     unique_name: true
-    wait: true
-    wait_timeout: 600
-    sleep_interval: 10
+    # wait:false is load-bearing: with wait:true the module posts a
+    # power_on ACTION after create, and droplet actions need
+    # droplet:update — a scope this create-only token deliberately
+    # lacks (HTTP 403). The playbook waits for the box itself below.
+    wait: false
     state: present
   register: dalfk_created
+  when: dalfk_reuse is none
+
+- name: Wait for the fresh droplet to go active and hand out its IP (read-only poll)
+  ansible.builtin.uri:
+    url: "https://api.digitalocean.com/v2/droplets/{{ dalfk_created.data.droplet.id }}"
+    headers:
+      Authorization: "Bearer {{ do_api_token }}"
+    return_content: true
+  register: dalfk_fresh
+  until: >-
+    dalfk_fresh.json.droplet.status is defined
+    and dalfk_fresh.json.droplet.status == 'active'
+    and (dalfk_fresh.json.droplet.networks.v4
+         | selectattr('type', 'equalto', 'public') | list | length) > 0
+  retries: 60
+  delay: 10
+  no_log: true
   when: dalfk_reuse is none
 
 - name: Resolve the droplet address
   ansible.builtin.set_fact:
     dalfk_ip: >-
       {{
-        dalfk_created.data.droplet.ip_address if dalfk_reuse is none
+        (dalfk_fresh.json.droplet.networks.v4
+         | selectattr('type', 'equalto', 'public')
+         | map(attribute='ip_address') | first) if dalfk_reuse is none
         else (dalfk_reuse.networks.v4 | selectattr('type', 'equalto', 'public')
               | map(attribute='ip_address') | first)
       }}
