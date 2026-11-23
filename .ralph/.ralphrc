@@ -108,7 +108,9 @@ CB_AUTO_RESET=false
 # Test command to verify TESTS_STATUS claims (e.g. "npm test", "pytest")
 # When set, runs after each loop to confirm the agent's test status report.
 # Leave empty to trust the agent's TESTS_STATUS without verification.
-TEST_COMMAND="${TEST_COMMAND:-}"
+# Set to the real server suite (same form CI runs; ~10 s, well under the
+# 120 s gate timeout) so "tests pass" claims get independently verified.
+TEST_COMMAND="${TEST_COMMAND:-uv run --directory server pytest -q}"
 
 # Semicolon-separated quality gate commands (e.g. "npm run lint;npm run type-check")
 # Each command runs after the loop iteration completes.
