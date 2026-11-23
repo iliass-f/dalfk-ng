@@ -1068,9 +1068,13 @@ So that **the shop's server is mine to run, not a developer's to visit**.
 
 **Acceptance Criteria:**
 
-**Given** a fresh 2 GB DigitalOcean droplet
+**Given** a fresh 1 GB DigitalOcean droplet on a Debian 13 host (owner decision C, provisioned by the playbook from the DO API token)
 **When** the Ansible playbook runs (`provision → harden → docker → stack → seed-restore`)
 **Then** SSH is hardened, the firewall is up, and the full Compose stack serves the site: app + Caddy 2.11 + builder + VictoriaMetrics + VictoriaLogs + Grafana + ntfy, with SQLite, media, and telemetry as volumes
+
+**Given** the DO API token the playbook consumes (guardrails, owner request 2026-11-23)
+**When** the playbook runs
+**Then** it acts create-only: the token contract is `droplet:create` + `droplet:read` + `ssh_key:read` — no delete/update scopes exist, so no existing droplet (including the legacy 9-year one) can ever be removed by automation; a droplet named `dalfk-ng` already existing aborts the run with a clear message instead of touching it; the created droplet is tagged `dalfk-ng` and only tagged resources are referenced; the token is revoked by the owner after cutover
 
 **Given** the ntfy service in the Compose stack
 **When** provisioned by the Ansible role
@@ -1211,6 +1215,10 @@ So that **the shop wakes up on its new site with rankings, content, and dignity 
 **Given** Epics 1–3 complete, the ops plane green (4.1–4.5), and the CSP-hydration verification green (Story 1.12 probe re-run + Story 1.13 compose-smoke through the production-shaped stack) — **flip gate added 2026-11-23, sprint change proposal**
 **When** launch night arrives
 **Then** the rehearsed runbook executes live in order: Search Console baseline captured on the legacy site → admin freeze → final legacy import → 301 map activation → DNS flip → post-cutover crawl
+
+**Given** the two unused GoDaddy CNAMEs (`gestion`, `logs` — legacy-box services the owner confirmed unused on 2026-11-23)
+**When** the DNS flip edits the apex A record
+**Then** no runbook step depends on them; they resolve to the new droplet and break harmlessly (nothing consumes them), and deleting the two records is the owner's optional post-launch tidy-up
 
 **Given** the post-cutover crawl
 **When** it completes

@@ -1,7 +1,7 @@
 # Specs Index
 
-Generated: 2026-11-23T17:11:12.611Z
-Total: 17 files (746 KB)
+Generated: 2026-11-23T17:37:01.126Z
+Total: 17 files (747 KB)
 
 ## Reading Order
 
@@ -12,7 +12,7 @@ Total: 17 files (746 KB)
 2. **planning-artifacts/architecture-dalfk-ng-2026-11-22.md** (71 KB) [LARGE]
    Architecture Decision Document - scan headers, read relevant sections
 
-3. **planning-artifacts/epics.md** (130 KB) [LARGE]
+3. **planning-artifacts/epics.md** (131 KB) [LARGE]
    dalfk-ng - Epic Breakdown - scan headers, read relevant sections
 
 4. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run1.md** (60 KB) [LARGE]

@@ -12,6 +12,14 @@ The script is the source of truth; this page is the printed companion.
 | 5 | Final media migration | `./deploy/scripts/cutover.sh step media` | `media.json`, watermark audit |
 | 6 | 301 map generated, validated, activated | `./deploy/scripts/cutover.sh step redirects` | `redirects.json`; Caddy reload |
 | 7 | DNS flip (manual) then confirm | `CUTOVER_DNS_CONFIRMED=1 ./deploy/scripts/cutover.sh step dns` | `dns.txt` |
+
+> **DNS flip note (owner, 2026-11-23):** at GoDaddy, edit only the apex `@` A
+> record (legacy `104.248.16.157` → the new droplet's IP; TTL already 600).
+> The `www` CNAME follows the apex automatically. The two unused CNAMEs
+> (`gestion`, `logs`) resolve to the new droplet afterwards and break
+> harmlessly — nothing consumes them; deleting those two records is an
+> optional post-launch tidy-up, not a runbook step. The legacy droplet keeps
+> serving through the 600 s TTL window, then the owner may retire it.
 | 8 | Post-cutover crawl | `CUTOVER_BASE_URL=https://shop.example ./deploy/scripts/cutover.sh step crawl` | `crawl.json` 0 failures |
 | 9 | Admin freeze released | `./deploy/scripts/cutover.sh step unfreeze` | `unfreeze.json` |
 
