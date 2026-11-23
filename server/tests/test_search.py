@@ -6,15 +6,17 @@ the empty-state categories, and the graceful rate limit.
 """
 
 import time
+import unittest.mock
 from collections.abc import Iterator
 
 import pytest
 from app.config import Settings, get_settings
 from app.db import Base, create_db_engine
 from app.main import create_app
+from app.models import ChangeLog
 from app.models.enums import LegalRole, StockState
 from app.seed import seed_catalog
-from app.services import catalog
+from app.services import catalog, listing
 from app.services.ratelimit import SlidingWindowLimiter
 from app.services.search import normalize_arabic
 from fastapi.testclient import TestClient
@@ -178,3 +180,36 @@ def test_search_rate_limit_can_be_disabled_for_the_load_test(search_app) -> None
     ]
 
     assert statuses == [200] * 70
+
+
+def test_category_shelf_is_cached_by_catalog_revision(search_app) -> None:
+    """The shelf costs ~228 ms of Python per uncached call on the 1 GB
+    droplet — GIL-bound, so every concurrent search queued behind it.
+    It only changes when the catalog changes, so the router caches it by
+    the change-log revision and recomputes exactly once per revision.
+    """
+    client, factory, _ = search_app
+
+    calls = {"n": 0}
+    real_category_index = listing.category_index
+
+    def counting(session: Session) -> list[dict]:
+        calls["n"] += 1
+        return real_category_index(session)
+
+    with (
+        unittest.mock.patch.object(listing, "category_index", counting),
+    ):
+        first = client.get("/api/search", params={"q": "قانون"}).json()
+        second = client.get("/api/search", params={"q": "المسطرة"}).json()
+        assert calls["n"] == 1
+
+        # A catalog change (new change_log row) invalidates the cache.
+        with factory() as session:
+            session.add(ChangeLog(event="test_reindex"))
+            session.commit()
+        third = client.get("/api/search", params={"q": "قانون"}).json()
+        assert calls["n"] == 2
+
+    assert first["suggestedCategories"] == second["suggestedCategories"]
+    assert third["suggestedCategories"] == first["suggestedCategories"]

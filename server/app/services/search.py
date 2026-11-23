@@ -105,6 +105,29 @@ def _latest_revision(session: Session) -> int:
     return int(session.scalar(select(func.max(ChangeLog.id))) or 0)
 
 
+def latest_revision(session: Session) -> int:
+    """Public alias: the catalog revision a derived surface can cache by."""
+    return _latest_revision(session)
+
+
+def category_shelf(session: Session, *, limit: int = 3) -> list[dict[str, Any]]:
+    """The suggested-categories shelf shown beside the search empty state.
+
+    Computing the full category index is measured at ~228 ms of Python on
+    the 1 GB droplet — three quarters of a warm search — and it only
+    changes when the catalog changes. Callers cache this by
+    :func:`latest_revision`; the shape is unchanged for the frontend.
+    """
+    return [
+        {
+            "slug": category["slug"],
+            "nameAr": category["nameAr"],
+        }
+        for category in listing.category_index(session)
+        if category["bookCount"] > 0
+    ][:limit]
+
+
 def _indexed_revision(session: Session) -> int:
     value = session.execute(
         text("SELECT last_change_id FROM search_index_meta WHERE id = 1")
@@ -299,17 +322,19 @@ def suggest_catalog(
 
 
 def search_catalog(
-    session: Session, query: str, *, per_role: int = PER_ROLE_LIMIT
+    session: Session, query: str, *, per_role: int = PER_ROLE_LIMIT,
+    suggested_categories: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Grouped, ranked search results plus the empty-state category shelf."""
-    categories = [
-        {
-            "slug": category["slug"],
-            "nameAr": category["nameAr"],
-        }
-        for category in listing.category_index(session)
-        if category["bookCount"] > 0
-    ][:3]
+    """Grouped, ranked search results plus the empty-state category shelf.
+
+    ``suggested_categories`` lets callers inject a revision-cached shelf;
+    when omitted (and only then) it is computed from the live index —
+    which costs ~228 ms of Python per call on the 1 GB droplet.
+    """
+    categories = (
+        category_shelf(session) if suggested_categories is None
+        else suggested_categories
+    )
 
     empty = {
         "query": query.strip(),

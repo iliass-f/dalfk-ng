@@ -21,6 +21,26 @@ router = APIRouter(prefix="/search", tags=["search"])
 RATE_LIMIT_MESSAGE = "طلبات بحث كثيرة. انتظر قليلاً ثم أعد المحاولة."
 
 
+def _cached_category_shelf(request: Request, session) -> list[dict]:
+    """The suggested-categories shelf, cached by catalog revision.
+
+    The shelf only changes when the catalog changes; computing it per
+    request costs ~228 ms of Python (GIL-bound, so every concurrent
+    search queues behind it). Cache on ``app.state`` keyed by the
+    change-log revision the builder already uses for rebuilds.
+    """
+    revision = search.latest_revision(session)
+    cache = getattr(request.app.state, "dalfk_category_shelf", None)
+    if cache is not None and cache.get("revision") == revision:
+        return cache["categories"]
+    categories = search.category_shelf(session)
+    request.app.state.dalfk_category_shelf = {
+        "revision": revision,
+        "categories": categories,
+    }
+    return categories
+
+
 @router.get("")
 def search_catalog(
     request: Request,
@@ -38,5 +58,9 @@ def search_catalog(
         )
 
     with session_scope_for(request.app.state.settings) as session:
-        payload = search.search_catalog(session, q)
+        payload = search.search_catalog(
+            session,
+            q,
+            suggested_categories=_cached_category_shelf(request, session),
+        )
     return JSONResponse(payload)
