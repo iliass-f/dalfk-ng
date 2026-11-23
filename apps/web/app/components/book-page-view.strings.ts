@@ -28,16 +28,18 @@ export const bookPageStrings = {
   publisherName: "دار الآفاق المغربية للنشر والتوزيع",
   noAuthor: "دار الآفاق المغربية",
   breadcrumbBooks: "الكتب",
-  // Story 1.7 — the inspectable book.
+  // Story 1.7 — the inspectable book. The artifact is the فهرس scan the
+  // legacy site serves (/media/summaries/…/sommaire_*.pdf) — the copy says
+  // فهرس, never ملخّص, so the label matches what actually opens.
   descriptionTitle: "عن الكتاب",
   lookInside: "انظر داخله",
-  lookInsideAria: "افتح ملخّص الكتاب المحمي بعلامة مائية",
+  lookInsideAria: "افتح فهرس الكتاب المحمي بعلامة مائية",
   lookInsideError:
-    "تعذّر عرض الملخّص الآن. يمكنك الاتصال بالمكتبة وسنقرأ لك ما تحتاجه.",
+    "تعذّر عرض الفهرس الآن. يمكنك الاتصال بالمكتبة وسنقرأ لك ما تحتاجه.",
   lookInsideRetry: "أعد المحاولة",
-  summaryLoading: "جارٍ تحميل الملخّص…",
-  summaryClose: "أغلق الملخّص",
-  summaryDialogLabel: "ملخّص الكتاب",
+  summaryLoading: "جارٍ تحميل الفهرس…",
+  summaryClose: "أغلق الفهرس",
+  summaryDialogLabel: "فهرس الكتاب",
   jacketOpen: (title: string) => `افتح غلاف كتاب ${title} من الداخل`,
   jacketDialogLabel: "غلاف الكتاب",
   jacketClose: "أغلق الغلاف",

@@ -349,7 +349,7 @@ describe("the inspectable book (Story 1.7)", () => {
     expect(reader).toContain('role="dialog"');
     expect(reader).toContain('aria-modal="true"');
     expect(reader).toContain('aria-labelledby="');
-    expect(reader).toContain("ملخّص الكتاب");
-    expect(reader).toContain("جارٍ تحميل الملخّص…");
+    expect(reader).toContain("فهرس الكتاب");
+    expect(reader).toContain("جارٍ تحميل الفهرس…");
   });
 });
