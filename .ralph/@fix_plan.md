@@ -44,15 +44,6 @@
 
 - [x] Story 5.1: Order Ledger Core & the 30-Second Quick-Add Row
 - [x] Story 5.2: The Order Card — Three Taps of Truth
-  > As a **staff member**
-  > I want **to advance an order with one tap per state and have nothing depend on memory**
-  > So that **the shop closes every order the same working day and no order hides**.
-  > AC: Given an order in the Ledger, When its card renders, Then the state row shows the shop's own words in operational order — جديد / تم التواصل / تم التجهيز / تم — as a radiogroup of buttons with `aria-pressed`, ≥ 56px targets
-  > AC: Given any state button, When tapped, Then the transition commits in one tap with a timestamp — no confirmation dialog; a mis-tap is corrected by tapping the next state (FR-20)
-  > AC: Given cancellation, When chosen, Then it requires a reason, is recorded distinctly from done, and the change log notes it (stock state consequences flow per the record)
-  > AC: Given an order uncontacted for more than 4 working hours, When the Ledger renders, Then the order flags itself visually and the flag is announced to screen readers — working hours read from config (Africa/Casablanca + shop hours), never hardcoded
-  > AC: Given the Ledger, When it refreshes, Then the 30-second poll updates rows in place — never flashing a loading state over existing rows
-  > Spec: specs/planning-artifacts/epics.md#story-5-2
 - [ ] Story 5.3: The Parrot — Three Channels in 60 Seconds
   > As a **staff member (my hands are full)**
   > I want **every new order to announce itself three ways — sound, push, and email**
