@@ -82,8 +82,9 @@ development_status:
   1-12-csp-hydration-repair: backlog
   1-13-compose-smoke-e2e-through-real-caddy: backlog
   1-14-author-photos-bios: backlog
-  1-15-infinite-scroll: backlog
-  1-16-search-autocomplete: backlog
+  1-15-infinite-scroll: done
+  1-16-search-autocomplete: done
+  1-17-about-page: backlog
   epic-1-retrospective: optional
 
   # ── Epic 2: The Five-Minute Edition — Frictionless Admin & Named Staff Accounts (FR-9..13) ──
@@ -243,6 +244,12 @@ story_context:
     release: R1
     depends_on: ["1-12", "1-9"]
     summary: GET /api/suggest (top 5 books + 3 authors, Arabic normalization, p95 ≤ 100 ms); debounced + AbortController client; RTL WCAG combobox; Enter → /search/?q=; dedicated 300/min/IP throttle.
+  "1-17-about-page":
+    title: The About Page — the Company's Own Trust Surface
+    frs: []
+    release: R1
+    depends_on: ["1-4"]
+    summary: Static prerendered /about carrying the legacy daralafak.com/about content (founded 1990, رؤيتنا/رسالتنا/خدماتنا/قيمنا + books photo), «عن الدار» nav + footer link, sitemap-listed so the legacy URL survives cutover with no redirect; FR-30 (Epic 6) links here.
   "2-1-named-staff-accounts-totp-only-sign-in":
     title: Named Staff Accounts & TOTP-Only Sign-In
     frs: [FR-13]

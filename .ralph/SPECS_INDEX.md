@@ -1,7 +1,7 @@
 # Specs Index
 
-Generated: 2026-11-23T11:07:02.136Z
-Total: 18 files (747 KB)
+Generated: 2026-11-23T15:19:05.880Z
+Total: 17 files (743 KB)
 
 ## Reading Order
 
@@ -12,7 +12,7 @@ Total: 18 files (747 KB)
 2. **planning-artifacts/architecture-dalfk-ng-2026-11-22.md** (71 KB) [LARGE]
    Architecture Decision Document - scan headers, read relevant sections
 
-3. **planning-artifacts/epics.md** (127 KB) [LARGE]
+3. **planning-artifacts/epics.md** (129 KB) [LARGE]
    dalfk-ng - Epic Breakdown - scan headers, read relevant sections
 
 4. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run1.md** (60 KB) [LARGE]
@@ -48,17 +48,14 @@ Total: 18 files (747 KB)
    UX Design Workflow Handoff — dalfk-ng
 
 ### Low Priority (Optional)
-14. **MORNING-BRIEFING-STOP3.md** (4 KB)
-   ☀️ Morning Briefing — STOP 3 reached (2026-11-23, ~01:14)
+14. **SESSION-HANDOFF.md** (9 KB)
+   Session Handoff v3 — dalfk-ng (BMAD/BMALPH accompaniment)
 
-15. **SESSION-HANDOFF.md** (11 KB)
-   Session Handoff v2 — dalfk-ng (BMAD/BMALPH accompaniment)
-
-16. **brainstorming/brainstorming-session-2026-11-22-0014.md** (26 KB)
+15. **brainstorming/brainstorming-session-2026-11-22-0014.md** (26 KB)
    Brainstorming Session Results
 
-17. **implementation-artifacts/1-1-repository-initialization-via-the-starter-commands.md** (19 KB)
+16. **implementation-artifacts/1-1-repository-initialization-via-the-starter-commands.md** (19 KB)
    Story 1.1: Repository Initialization via the Starter Comm...
 
-18. **workflow-status.md** (17 KB)
+17. **workflow-status.md** (17 KB)
    Workflow Status — dalfk-ng

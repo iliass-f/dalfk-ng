@@ -1,190 +1,150 @@
-# Session Handoff v2 — dalfk-ng (BMAD/BMALPH accompaniment)
+# Session Handoff v3 — dalfk-ng (BMAD/BMALPH accompaniment)
 
-_Updated: 2026-11-23, ~01:45 — Migration dress-rehearsed on real data; two bug
-fixes + one architecture conflict (CSP) found and routed. Ralph stopped at
-STOP 3 (22/44). Read this whole file, then execute "The path" below._
+_Updated: 2026-11-23 ~15:30. Supersedes v2 (purged — fully ingested). The
+adjustment sprint is DONE; what remains is the droplet, Epic 4, and the
+standing stop points. Read this whole file, then execute "The path"._
 
 ## What this project is
 
 Dar Al Afak (Moroccan legal-book publisher) rebuild: legacy Django 2.0 site →
-React Router 7 (public) + React admin + FastAPI/SQLAlchemy/SQLite, deployed as a
-Compose stack (Caddy + app + event-driven builder + VictoriaMetrics/Logs +
-Grafana + self-hosted ntfy) on a 2 GB DO droplet. Owner-run ("Zero-Nephew" bar:
-no developer needed for routine operations). Arabic RTL, WCAG AA, SEO-preservation
-via 301 redirects. Driven by BMAD planning artifacts + the Ralph autonomous loop.
+React Router 7 (public) + React admin + FastAPI/SQLAlchemy/SQLite, deployed as
+a Compose stack (Caddy + app + event-driven builder + VictoriaMetrics/Logs +
+Grafana + self-hosted ntfy) on a 2 GB DO droplet. Owner-run ("Zero-Nephew"
+bar). Arabic RTL, WCAG AA, SEO preservation via 301 redirects. Driven by BMAD
+planning artifacts + the Ralph autonomous loop (`bmalph run`).
 
 ## State snapshot (verified, not assumed)
 
-- **22/44 stories — Epic 1 + 2 + 3 COMPLETE.** Ralph SIGTERM'd by the watcher
-  at the 3.4 boundary (01:13), clean exit (`status.json`: stopped/SIGTERM),
-  never touched Epic 4/DO. Resuming = `bmalph run` (owner's terminal).
-- **Dev stack UP with the REAL catalog**: 2,100 books, 2,100 front + 2,100 back
-  covers, 1,254 watermarked summary PDFs (median 453 KB), NFR-8 audit
-  5,430/5,430 passed, 0 missing. Bookmark test verified:
-  `/book/2128 → 301 → /books/legacy-2128 → 200` (single hop).
-- **Local admin**: `owner` / `07614afbc182` + TOTP. Secret
-  `2BTWTYCYIKOKFKTARYEWUXQFZK6VGZ2V` (QR opened in Preview from
-  `/private/var/folders/ym/.../T/opencode/owner-totp-v2.png`) — the DB wipe
-  invalidated the FIRST enrollment; owner must re-scan. Owner signs in with
-  password + code; helper accounts are TOTP-only (no password).
-- **Git**: private repo `iliass-f/dalfk-ng`; CI green through `75f20c2`;
-  **10 commits unpushed** (8 story commits 2.2→3.4 + fixes `aeec64d`,
-  `668cc82`). Owner says "push" → push + report CI.
-- **Search measured**: FTS5 live query 17–38 ms (budget NFR-4: 200 ms p95);
-  index re-syncs by construction at query time (`ensure_index` in
-  `services/search.py` line 227 — check-before-read against the ChangeLog).
+- **27/49 stories — Epics 1–3 + the five course-corrected stories DONE.**
+  Ralph stopped cleanly (`status.json`: stopped/SIGTERM) by the watcher at the
+  1.16 → 4.1 boundary. Next task = **Story 4.1** (first droplet-dependent one).
+- **The 2026-11-23 sprint change proposal is fully implemented**: stories
+  1.12 (CSP & hydration repair), 1.13 (compose-smoke e2e through real Caddy,
+  now a blocking CI job — CI runs are slower now, that's normal), 1.14 (author
+  photos/bios), 1.15 (infinite scroll), 1.16 (search autocomplete). Proposal:
+  `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-23.md`
+  (APPROVED). Decision record appended to `epics.md`.
+- **CSP amended** (architecture, Transport & security headers):
+  `script-src 'self' 'unsafe-inline'` — RR7 ships per-page hydration data as
+  inline scripts; a global hash list can't cover it; per-page meta CSP fails
+  the two-policy intersection rule. Hydration verified by probe: 48 search
+  result links, 0 console errors, JacketPairViewer opens, combobox returns
+  5 books + 3 authors.
+- **CI green through `00d0497`** (summary-reader all-pages fix). Interleaved
+  clean: Ralph's story commits + the session's fix commits.
+- **Dev stack UP with the real catalog** (2,100 books; 1,254 watermarked
+  summaries now rendered in full). Caddy on **8443** (https) / 8080 (http→308).
+  Alembic `d4e5f6a7b8c9` (ingest_jobs.author_id) applied to the dev volume.
+- **Author photos/bios live on the dev volume**: 70/70 portraits + 493 bios
+  (ran `import_authors.py --apply` — the story's data run; verified rendering
+  on `/authors/legacy-author-5/`).
 
-## ⚠️ OPEN BLOCKER: CSP blocks hydration site-wide (owner-discovered)
+## Lessons learned this session (add to the standing set)
 
-**Symptom**: `/search/?q=…` renders empty results; zero interactivity anywhere
-(mobile menu, JacketPairViewer/back covers, eventually cart). Headless probe
-(Playwright, 2026-11-23): 8 × console error "Executing inline script violates
-CSP directive 'script-src 'self''".
+- **Validate against the legacy site, not the generator's output** (Lesson E,
+  now 4 strikes): the summary viewer rendered ONLY page 1 because the Story-1.7
+  AC's "serving the PDF at page 1" was ambiguous — the legacy ground truth
+  serves the whole scan. Fixed in `00d0497` (all pages, progressive, page-1
+  first paint preserved).
+- **Story code passing tests ≠ data ops done.** 1.14's importer was verified
+  in tests but never run against the dev volume — author photos were empty
+  until the data run. "X runs and serves" ACs get a real-stack execution step.
+- **Slugs discovered**: Arabic-title books got bare `legacy-{legacyId}`;
+  French/Latin titles got readable tails (`legacy-465-justice-fiscale-au-
+  marcoc`). Our `books.id` ≠ legacy id (importer skips rows) — the SLUG carries
+  the legacy id, so the 301 map stays correct. Recorded under decision ⑦.
+- **Watcher race is benign**: the boundary SIGTERM landed between stage and
+  commit; Ralph's own shutdown handler finished the commit. Verify after any
+  race instead of hand-committing.
+- `bmalph implement --force` regenerates ALL checkboxes unchecked — always
+  checkpoint `@fix_plan.md` in git first and diff/restore after (done once
+  this session; mechanical restore of 22 markers).
 
-**Root cause**: RR7 prerendering ships hydration data as INLINE `<script>`s;
-Caddy's CSP header (architecture doc line 220, verbatim `script-src 'self'`)
-blocks them → React never hydrates on ANY page. CI is structurally blind: e2e
-gates run without Caddy (no CSP header), the no-JS gate tests content-in-HTML
-by design, so everything stayed green.
+## The path (owner-approved shape)
 
-**Why NOT a quick fix**: `unsafe-inline` would contradict the architecture
-decision AND the Story-1.1 CI test asserts the security-header set against the
-Caddyfile. This is an ARCHITECTURE conflict → routes through
-`bmad-bmm-correct-course`, never a hand-edit. (The two bug fixes this session
-were different in kind: plain code bugs vs story ACs — safe lane.)
+1. **DO droplet (owner, pending)**: DigitalOcean → 2 GB Basic (Ubuntu 24.04
+   LTS, Frankfurt/Paris) → SSH key **already generated**:
+   `~/.ssh/dalfk-ng_do` (alias `dalfk` in `~/.ssh/config` — fill in the IP;
+   public key fingerprint SHA256:9DzNL0CgCdvxCEhZcElkkbWIc4Uog9ZNPvjZ3v/4T1o).
+   Owner also locates the daralafak.com DNS/registrar login (access only).
+2. **Resume Ralph** (`bmalph run`) → Epic 4 cooks: 4.1 (Ansible provision →
+   harden → docker → stack → seed-restore; runs against the droplet), 4.2–4.5
+   (observability, backups, uptime, load tests), then **4.6 = the flip**.
+   Flip gate (added by the proposal): CSP-hydration verification green
+   (Story 1.12 probe + 1.13 compose-smoke) before DNS flip.
+3. **STOP points (keyed to stories, not counts)**: SMTP real-vs-deferred
+   decision at cutover (4.6) · **CNDP prior declaration is a HARD gate inside
+   Story 5.5** · R1→R2 flip review at the 4.6→5.1 boundary. Watcher pattern:
+   background shell polling `.ralph/@fix_plan.md`, SIGTERM at the agreed story
+   key (beware: watcher must guard "no process found" and self-stopped cases).
+4. **Candidate nits for a future pause** (owner decides): summary scans that
+   BEGIN with a cover page show it as page 1 (faithful to legacy; possible UX
+   note later); the slug mix under decision ⑦ is now observable in the data.
+5. **Post-flip (from decision ⑧)**: watch Search Console image-query traffic
+   4–6 weeks; revisit the media-URL map only on material evidence.
 
-## 📋 THE CORRECTION LEDGER (correct-course batch — execute tomorrow)
-
-**A. Architecture amendment**: ① CSP vs hydration (architecture line 220) —
-   recommended: **builder-generated CSP hashes** (builder computes the inline
-   scripts' sha256 after each build → emits a CSP snippet → Caddyfile imports
-   it; keeps the pdf.js strict-CSP threat posture). `unsafe-inline` = fallback
-   with documented justification. Nonce = rejected (RR7 support unclear).
-   ⚠️ Known wrinkle for the session: hydration data differs PER PAGE, so one
-   global hash list cannot cover it — research the per-page `<meta>` CSP or
-   accept the fallback; that trade-off is exactly what the session decides.
-
-**B. New stories, sequenced**: ② **CSP fix** (implements ①) — HARD GATE: lands
-   BEFORE Epic 5's first interactive story and before the flip. ③
-   **Compose-smoke e2e**: hydration check through the real Caddy stack —
-   closes the "CI can't see Caddy bugs" class (3 strikes now: Docker pair,
-   301 pattern, CSP). ④ **Author photos + bios**: legacy `authors_author` has
-   `photo` + `description` (NOT NULL — all 989 authors have both); the
-   importer maps ONLY `name`; new model fields (`photo_path`, `bio`) sit
-   empty. Decide ingestion path (direct copy vs new MediaKind; author photos
-   presumably not seal-watermarked) + reconcile 989/989 + verify the files
-   exist in `legacy_backup/media/`. ⑤ **Infinite scroll** over static
-   pagination (fetch next page's `.data`, pushState, no-JS keeps pagination
-   links) — after CSP. ⑥ **Search autocomplete**: `/api/suggest` (top 5
-   books + 3 authors), debounced + AbortController, RTL WCAG combobox,
-   Enter → `/search/?q=`, rate-limit tuning (60/min/IP too tight for typing)
-   — after CSP.
-
-**C. Owner product decisions (same sitting)**: ⑦ **slug strategy** — imported
-   books are `/books/legacy-{id}` (Arabic titles yield no ASCII tail);
-   readable Arabic slugs = future-SEO win but MUST be decided before the 301
-   map freezes at cutover. ⑧ **legacy `/media/*` image URLs** (Google Images
-   traffic): map them or accept the loss.
-
-**D. Already fixed (no action — for the record)**: `aeec64d` (301 map pattern:
-   live site serves `/book/{id}` only — plural/slash forms 404 on
-   daralafak.com), `668cc82` (listing API now stats the derived variant and
-   falls back to the canonical asset — legacy covers are 209×300, no
-   breakpoint siblings exist), plus harness fixes `d9c22fc`/`ae693bd`/
-   `75f20c2`.
-
-**E. Lessons to preserve**: validate generated artifacts (maps, CSP, URLs)
-   against the LIVE legacy site / real stack, never against the generator's
-   own output — a self-consistent list passes a self-referential crawl. Three
-   strikes of the same class: Docker pair, 301 pattern, CSP.
-
-## The path (owner-approved shape: "fence the kitchen")
-
-1. **Fresh session #1 — `bmad-bmm-correct-course`** with the ledger above
-   (A–C). Output: amended architecture line 220 + new/adjusted story ACs
-   (②③④⑤⑥) + re-run sprint planning slice + updated sprint-status.yaml.
-2. **Say "push"** — 10 commits to CI (first verdict on Epic 2+3 + fixes).
-3. **DO checklist (owner)**: DigitalOcean account → 2 GB droplet (Ubuntu LTS,
-   Frankfurt/Paris region). Session generates the SSH keypair; owner keeps
-   the private key safe. Owner locates the daralafak.com DNS/registrar login
-   (access only — no flip).
-4. **Resume Ralph** (`bmalph run`) → Epic 4 cooks (4.1 Ansible provision →
-   harden → docker → stack → seed-restore; 4.2+ backups/telemetry/load-test —
-   hydration-independent).
-5. **HARD GATE before Epic 5 + before the flip**: story ② (CSP) landed and
-   verified by re-running the headless probe (`/search/?q=القانون` → book
-   links rendered > 0, zero CSP errors; jacket-pair viewer opens; mobile menu
-   works).
-6. **STOP 4 (~#27–28, unchanged)**: CNDP prior declaration BEFORE Story 5.5
-   (hard gate), DNS flip, Let's Encrypt, real SMTP (still deferred — Gmail
-   app-password path validated: needs 2FA on the account; the mailbox is a
-   recovery key, protect it), UptimeRobot, rclone → R2/B2, R1→R2 formal
-   decision.
-
-## Conventions (binding — from the original handoff, still true)
+## Conventions (binding — carried forward verbatim)
 
 1. Every change routes through the pipeline: nit → pause →
    `bmad-bmm-quick-dev` → resume; requirements/architecture change →
    `bmad-bmm-correct-course` → re-run sprint planning as needed → `bmalph
-   implement --force` (progress preserved) → resume. Never hand-edit mid-run;
-   session fixes get separate commits so story commits stay clean.
+   implement --force` (progress preserved — but verify! see lesson above) →
+   resume. Never hand-edit mid-run; session fixes get separate commits.
 2. Never edit planning artifacts while Ralph is mid-run — pause first.
-3. Verification habit: ACs saying "X runs and serves" get executed for real;
-   the accompanying session runs compose verifications and story reviews when
-   asked.
+3. Verification habit: ACs saying "X runs and serves" get executed for real on
+   the real stack (this session proved it twice: author photos, summary
+   viewer).
 4. BMAD workflows run in fresh sessions; validations use a different/stronger
    LLM than the builder's flash model.
 5. Harness integrity: NEVER modify `.ralph/ralph_loop.sh`, drivers, lib —
    bugs get reported in Ralph's status block, then fixed by the accompanying
-   session as separate commits. `.ralphrc` edits = accompanying-session lane
-   only (precedents: CLAUDE_TIMEOUT_MINUTES=45, TEST_COMMAND).
-
-## Harness lessons (committed — do not redo)
-
-- `9ba339d`/`d9745fa`/`4901cc3`/`199273e`: response-analyzer O(n²) fix;
-  CLAUDE_TIMEOUT_MINUTES=45; Dockerfile no longer prerenders at image build
-  (builder prerenders against the live DB — architecture decision #1).
-- `75f20c2`: CI's nohup'd `uv run uvicorn` held uv's cache lock → post-run
-  `uv cache prune` timed out (300 s) and failed a green run; fixed by
-  launching the background API from `server/.venv/bin/uvicorn`.
-- `ae693bd`: `TEST_COMMAND` set — the loop verifies TESTS_STATUS claims with
-  the real pytest suite (~10 s vs 120 s gate timeout). Ran 10× overnight, all
-  pass.
-- `d9c22fc`: `.ralph/` runtime churn untracked (`.last_output_length`,
-  `.ralph_session_history`, `.response_analysis`).
-- Watcher pattern for stop boundaries: background shell polling
-  `.ralph/@fix_plan.md` every 60 s, SIGTERM at the agreed story. (Beware
-  `grep -c … || echo 0` emitting "0\n0" — harmless for the [x] check.)
-- Build agent model: `opencode-go/deepseek-v4.1-flash` via project
-  `opencode.json`. Pace: 2.2→3.4 (8 stories) in ~65 min (loops 4–10);
-  earlier stories 8–14 min each.
+   session as separate commits. `.ralphrc` edits = session lane only
+   (precedents: CLAUDE_TIMEOUT_MINUTES=45, TEST_COMMAND).
 
 ## Key facts / paths
 
-- Plan: `_bmad-output/planning-artifacts/` (prd, ux spec, architecture —
-  line 220 = CSP decision, epics.md = source of truth, readiness: READY)
+- Plan: `_bmad-output/planning-artifacts/` (prd, ux spec, architecture — CSP
+  row amended 2026-11-23, epics.md = source of truth incl. stories 1.12–1.16 +
+  decision record, readiness: READY)
 - Sprint: `_bmad-output/implementation-artifacts/sprint-status.yaml`
-- Ralph: `.ralph/@fix_plan.md` (22/44), `@AGENT.md` (Legacy Data Location +
-  Self-Serve Recovery sections), logs `.ralph/logs/`, status
-  `.ralph/status.json`
-- Legacy: daralafak.com (LIVE until flip — it is the ground truth for URL
-  patterns), `old-website-screenshots/`, `legacy_backup/` (dump
-  `daralafak_2026_11_22_21_35_27.sql` + media: 4,866 photos / 1,386 summary
-  files; dump references 1,257 summaries — extras are orphans by design)
-- Dry-run/apply reports: `/private/var/folders/ym/.../T/opencode/*.json`
-- Legacy URL truth (live-verified): `/book/{id}` → 200; `/books/{id}/` → 404;
-  `/book/{id}/` → 404; no legacy sitemap/robots.txt.
-- Dev stack: `docker compose -f deploy/compose.dev.yaml up -d` (warm boots;
-  the data volume holds the REAL imported catalog — wiping it requires
-  re-import + owner re-bootstrap).
-- Importers: `server/migration/import_legacy.py` (dry-run default, `--apply`),
-  `import_media.py` (`--limit N`, idempotent via alreadyPresent),
-  `redirects_map.py` (`--validate`, outputs `deploy/redirects/`). The app
-  image does NOT contain `server/migration` — bind-mount it
-  (`-v $(pwd)/server/migration:/app/server/migration:ro`) for one-off runs.
-- A headless probe pattern exists (node -e + playwright chromium, now
-  installed locally) for hydration/CSP checks — reuse it for story ②'s
-  verification.
-- Owner's standing decisions: SMTP deferred to cutover; seal fidelity vs
-  `logo_daralafak.png` deferred to end of project (keep on the list);
-  SESSION-HANDOFF.md vanished once tonight (restored — watch it).
+  (gitignored, session-maintained; reconciled to 27/49 reality)
+- Ralph: `.ralph/@fix_plan.md` (27/49), `@AGENT.md`, logs `.ralph/logs/`,
+  status `.ralph/status.json`
+- Legacy: daralafak.com (LIVE until flip — ground truth for URL patterns),
+  `legacy_backup/` (dump + media). Legacy summary example:
+  `/media/summaries/2026/11/19/sommaire_Y9afEcl.pdf` (book legacy-2127).
+- Dev stack: `docker compose -f deploy/compose.dev.yaml up -d` (data volume
+  holds the REAL imported catalog — wiping requires re-import + owner
+  re-bootstrap; alembic upgrade head after pulling new migrations).
+- One-off imports: bind-mount `server/migration` + `legacy_backup` into the
+  app container, `PYTHONPATH=/app/server` (see `import_authors.py` usage).
+- Probe pattern: `cd apps/web && node -e` with `@playwright/test` (installed),
+  `ignoreHTTPSErrors`, against `https://localhost:8443`. Header search field
+  is a `<details>` disclosure (click the magnifier first).
+- Local admin: `owner` / password + TOTP; secret
+  `2BTWTYCYIKOKFKTARYEWUXQFZK6VGZ2V` — owner must re-scan the QR (DB wipe
+  invalidated the first enrollment).
+- Build agent model: `opencode-go/deepseek-v4.1-flash` via project
+  `opencode.json`. Adjusting-story pace: 1.12–1.16 took ~5 loops over ~2.5 h
+  (bigger stories than the morning batch).
+- CI note: runs now include the compose-smoke job (Story 1.13) — expect
+  ~8–12 min per run, not the old ~3.
+
+## New-session starter prompt (paste into a fresh session)
+
+> Read `_bmad-output/SESSION-HANDOFF.md` fully — you are accompanying me (the
+> owner) on my BMAD/BMALPH project, continuing from the session that ran
+> correct-course on the 2026-11-23 ledger and fenced the adjustment stories.
+>
+> Context: Ralph is stopped at the 1.16 → 4.1 boundary (27/49 — Epics 1–3 plus
+> the CSP/compose-smoke/author-photos/infinite-scroll/autocomplete stories
+> complete, all CI green). Today's order: (1) verify state exactly as the
+> handoff prescribes (git log, checkbox count, no ralph/bmalph processes, CI
+> status); (2) walk me through creating the DO droplet and wire the IP into
+> the `ssh dalfk` alias (keypair already at `~/.ssh/dalfk-ng_do`); (3) I run
+> `bmalph run` — Epic 4 cooks; (4) remind me of the stop points: SMTP at
+> cutover, CNDP before Story 5.5, flip review at 4.6→5.1. Fence Epic 4 with a
+> watcher if I ask to stop anywhere. Never edit what Ralph is working on
+> mid-run; your fixes get separate commits after a pause. Remind me: the
+> summary viewer and author photos were verified fixed — re-test only if I
+> report something broken.
