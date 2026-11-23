@@ -318,9 +318,43 @@ The public release is blocked by mechanical gates, not review notes:
   mutations use; pass `actor_id=account.id` into catalog services so
   `change_log` records the person (`actor_kind=staff`). `tests/test_staff_auth.py`
   proves a representative mutation is attributed.
-- **Admin UI** — `apps/admin/src/App.tsx` has the RTL staff form (name + code,
-  no password input) and a separate owner mode with the password field; it
-  checks the session on load and offers logout.
+- **Admin UI** — `apps/admin/src/router.tsx` is the react-router declarative
+  router at `/admin/`. Public-to-admin boundary: the root loader checks
+  `/api/auth/session` and redirects unauthenticated visitors to `/login`; the
+  login route has both staff (name + code) and owner (password + optional code)
+  modes. See the Story 2.2 section below for the shell and catalog list.
+
+## Admin App (Story 2.2)
+
+`apps/admin/` is the auth-gated SPA served at `/admin/`. The build is a static
+bundle; FastAPI mounts `DALFK_ADMIN_ROOT` with a history fallback so a page
+refresh on `/admin/books` returns `index.html` instead of a 404.
+
+```bash
+pnpm --filter admin dev       # Vite on 5174, /api proxied to :8000, base /admin/
+pnpm --filter admin build     # dist/ → mount with DALFK_ADMIN_ROOT=apps/admin/dist
+```
+
+- **Router** — react-router declarative mode (`createBrowserRouter`,
+  `basename: "/admin"`). Loaders are the only server-state boundary; catalog
+  rows are never copied into Zustand. The root loader is the auth gate and the
+  books loader redirects a 401 to `/login`.
+- **API** — `apps/admin/src/lib/api.ts` normalizes both error envelopes
+  (`{detail, code}` and `{error: {code, message_ar}}`) into `ApiError`, whose
+  `message` is the Arabic sentence the UI renders. No stack traces or machine
+  codes reach staff.
+- **Shell** — RTL header → primary nav → main landmarks, Arabic labels, and
+  56px targets (`min-h-14`). `ADMIN_NAV_ITEMS` in `src/strings.ts` lists only
+  shipped surfaces; do not add ledger/stats/accounts entries before their
+  stories land.
+- **Books list** — `GET /api/admin/books?q=&page=` (session-gated, 25/page,
+  includes drafts and the neutral `unknown` stock state). It lives in
+  `services/admin_catalog.py`, separate from the public listing rules.
+  `BOOK_ROW_CLASS` is shared by real rows and skeletons, so loading never
+  shifts geometry; revalidation keeps existing rows and announces itself in a
+  fixed-height status line.
+- **No dashboard cosplay** — no charts, widgets, counters, or RBAC trees
+  anywhere in the admin.
 
 
 

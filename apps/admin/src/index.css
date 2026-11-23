@@ -1,11 +1,11 @@
 @import "tailwindcss";
 @import "@dalfk/ui/tokens.css";
+@import "@dalfk/ui/fonts.css";
 
 /*
  * The component kit lives in a workspace package, outside this app's root;
  * scan it so the admin can use the same components without a purge surprise.
- * (The admin serves its fonts in Story 2.2; until then the matched system
- * Naskh fallback in --font-naskh carries Arabic.)
+ * The admin serves the same self-hosted Arabic faces as the public site.
  */
 @source "../../../packages/ui/src";
 

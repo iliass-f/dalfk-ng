@@ -101,7 +101,7 @@
   > AC: Given the owner bootstrap script, When run once on a fresh deployment, Then the boss account exists with an Argon2id password + `can_manage_users`, optionally TOTP-enrolled; he signs in with password (+ code if enrolled)
   > AC: Given any authenticated mutation through a service, When it commits, Then `change_log.actor` carries the acting account — verified by an automated test on a representative mutation; a mutation without an attributed row is a test failure (FR-13's attribution clause, wired from day one)
   > Spec: specs/planning-artifacts/epics.md#story-2-1
-- [ ] Story 2.2: Admin Framework & Arabic RTL Shell
+- [x] Story 2.2: Admin Framework & Arabic RTL Shell
   > As a **staff member**
   > I want **a calm Arabic-RTL admin home with the catalog list — big targets, stable geometry, no dashboard cosplay**
   > So that **I can work the catalog on the counter tablet in my own language**.

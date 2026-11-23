@@ -14,16 +14,37 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from slowapi.errors import RateLimitExceeded
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.responses import Response
+from starlette.types import Scope
 
 from app import __version__
 from app.config import Settings, get_settings
 from app.db import session_scope_for
-from app.routers import auth, health, internal, search
+from app.routers import admin, auth, health, internal, search
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
 from app.services.ratelimit import SlidingWindowLimiter
 
 logger = logging.getLogger(__name__)
+
+
+class AdminStaticFiles(StaticFiles):
+    """Serve the admin SPA build with history fallback.
+
+    The admin is a client-rendered router (Story 2.2): ``/admin/books`` is a
+    client route, so a full reload there must return ``index.html`` rather than
+    a 404. Asset requests (paths with an extension) that genuinely miss still
+    404, so a broken bundle stays visible instead of silently serving HTML.
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code == 404 and "." not in path.rsplit("/", 1)[-1]:
+                return await super().get_response("index.html", scope)
+            raise
 
 
 @asynccontextmanager
@@ -84,14 +105,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router, prefix="/api")
     # Public exact-match search, grouped by legal role.
     app.include_router(search.router, prefix="/api")
+    # Session-gated admin reads (Story 2.2); the SPA is the only client.
+    app.include_router(admin.router, prefix="/api")
     # Read-only window for the builder. Caddy blocks the prefix publicly; the
     # token dependency is the second fence.
     app.include_router(internal.router, prefix="/api")
 
-    # The admin SPA is a static build mounted behind auth in Story 2.2.
-    # Until then the mount is conditional so local API-only runs stay clean.
+    # The admin SPA is a static build; deep links fall back to index.html so a
+    # refresh on /admin/books never 404s.
     if settings.admin_root.is_dir():
-        app.mount("/admin", StaticFiles(directory=settings.admin_root, html=True), name="admin")
+        app.mount(
+            "/admin",
+            AdminStaticFiles(directory=settings.admin_root, html=True),
+            name="admin",
+        )
 
     if settings.otel_enabled:
         FastAPIInstrumentor.instrument_app(

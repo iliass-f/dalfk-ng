@@ -1,13 +1,31 @@
 # apps/admin — staff SPA
 
 Vite + React + TypeScript, served at `/admin/`. Client-rendered by design: the
-admin is auth-gated and has no SEO surface (Story 2.2 builds the RTL shell).
+admin is auth-gated and has no SEO surface. Story 2.1 added TOTP sign-in;
+Story 2.2 added the react-router shell and the catalog list.
 
 ```bash
 pnpm --filter admin dev      # http://localhost:5174/admin/, /api proxied to :8000
-pnpm --filter admin build    # dist/
+pnpm --filter admin build    # dist/ — mount with DALFK_ADMIN_ROOT=apps/admin/dist
 pnpm --filter admin test
 ```
 
+### Structure
+
+| Path | Role |
+|------|------|
+| `src/router.tsx` | react-router declarative router, `basename: "/admin"` |
+| `src/routes/root.tsx` | session gate + RTL shell route, Arabic error boundary |
+| `src/routes/login.tsx` | staff (name + 6-digit code) and owner (password) sign-in |
+| `src/routes/books.tsx` | catalog list: search, pagination, shared-geometry skeletons |
+| `src/lib/api.ts` | the one HTTP door; normalizes Arabic error envelopes |
+| `src/shell.tsx` | header/nav/main landmarks, 56px targets |
+| `src/strings.ts` | Arabic copy + `ADMIN_NAV_ITEMS` (shipped surfaces only) |
+
+Server state flows through router loaders — never into Zustand. `apiFetch`
+turns both API error envelopes into an `ApiError` whose message is the Arabic
+sentence staff see; the UI never renders a raw code or stack trace.
+
 The browser floor matches the public site via
-`packages/ui/src/browser-target.ts`.
+`packages/ui/src/browser-target.ts`; the Arabic fonts are self-hosted under
+`public/fonts/` and served from `/admin/fonts/`.
