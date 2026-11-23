@@ -12,6 +12,7 @@
     owner: root
     group: root
     mode: preserve
+  register: dalfk_stack_files
   loop:
     - { src: "{{ playbook_dir }}/../compose.yaml", dest: /srv/dalfk/compose.yaml }
     - { src: "{{ playbook_dir }}/../caddy/", dest: /srv/dalfk/caddy/ }
@@ -124,6 +125,15 @@
       docker compose -f {{ dalfk_compose_file }} up -d --remove-orphans --no-deps
       app caddy victoriametrics victorialogs ntfy
     chdir: /srv/dalfk
+  changed_when: true
+
+- name: Reload Caddy without downtime when its config changed
+  # The Caddyfile is a read-only bind mount: compose up -d never picks up
+  # content changes, so an edited edge config would silently stay stale.
+  ansible.builtin.command:
+    cmd: docker compose -f {{ dalfk_compose_file }} exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+    chdir: /srv/dalfk
+  when: dalfk_stack_files.changed
   changed_when: true
 
 - name: Provision the ntfy orders-topic ACL and device token
