@@ -192,7 +192,7 @@
   > AC: Given the full legacy URL list, When the validation crawl runs, Then 0 × 404, 0 × 410, and 0 redirect chains — every legacy URL resolves in one hop (FR-16's acceptance)
   > AC: Given the new pages, When canonicals are inspected, Then each book and author page carries exactly one canonical URL, with the sitemap and structured data agreeing with it (composing Story 1.5/1.8 surfaces)
   > Spec: specs/planning-artifacts/epics.md#story-3-3
-- [ ] Story 3.4: Cutover Runbook — Scripted & Rehearsed
+- [x] Story 3.4: Cutover Runbook — Scripted & Rehearsed
   > As a **the owner (the night of the flip)**
   > I want **the cutover as a checklisted, re-runnable script — rehearsed against a copy of the dump before the real flip**
   > So that **launch night is a procedure, not an adventure**.

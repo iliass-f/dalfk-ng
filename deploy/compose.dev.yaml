@@ -16,6 +16,7 @@ services:
       DALFK_MEDIA_PROCESS_POOL: "true"
       DALFK_WEB_STATIC_ROOT: /srv/web-static
       DALFK_ADMIN_ROOT: /srv/admin
+      DALFK_ADMIN_FREEZE_FILE: /data/admin-frozen
       DALFK_INTERNAL_API_TOKEN: ${DALFK_INTERNAL_API_TOKEN}
     volumes:
       - data:/data

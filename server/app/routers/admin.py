@@ -26,6 +26,7 @@ from app.models.enums import MediaKind
 from app.models.staff import StaffAccount
 from app.routers.auth import current_staff
 from app.services import admin_catalog, catalog, staff
+from app.services import freeze as freeze_service
 from app.services.catalog import CatalogError
 from app.services.media import errors as media_errors
 from app.services.media import jobs as media_jobs
@@ -55,6 +56,22 @@ def require_manager(account: CurrentStaff) -> StaffAccount:
 
 
 Manager = Annotated[StaffAccount, Depends(require_manager)]
+
+
+def require_not_frozen(request: Request) -> None:
+    """The cutover sentinel: writes are refused while the freeze file exists."""
+    state = freeze_service.status(request.app.state.settings)
+    if state["frozen"]:
+        raise HTTPException(
+            status_code=423,
+            detail=(
+                "الإدارة مجمّدة مؤقتًا لأعمال الترحيل. "
+                "يُعاد فتحها فور انتهاء العملية."
+            ),
+        )
+
+
+FrozenGate = Annotated[None, Depends(require_not_frozen)]
 
 
 class EditionUpdateBody(BaseModel):
@@ -261,6 +278,7 @@ def update_book(
     book_id: int,
     body: BookUpdateBody,
     account: CurrentStaff,
+    gate: FrozenGate,
 ) -> JSONResponse:
     """Save the work and its latest edition as one atomic form submission."""
     with session_scope_for(request.app.state.settings) as session:
@@ -315,6 +333,7 @@ def publish(
     request: Request,
     edition_id: int,
     account: CurrentStaff,
+    gate: FrozenGate,
 ) -> JSONResponse:
     with session_scope_for(request.app.state.settings) as session:
         edition = session.get(Edition, edition_id)
@@ -334,6 +353,7 @@ def clone(
     request: Request,
     edition_id: int,
     account: CurrentStaff,
+    gate: FrozenGate,
 ) -> JSONResponse:
     """Create the next edition as a draft from a published one (FR-9)."""
     with session_scope_for(request.app.state.settings) as session:
@@ -354,6 +374,7 @@ def unpublish(
     request: Request,
     edition_id: int,
     account: CurrentStaff,
+    gate: FrozenGate,
 ) -> JSONResponse:
     with session_scope_for(request.app.state.settings) as session:
         edition = session.get(Edition, edition_id)
@@ -385,6 +406,7 @@ async def upload_edition_media(
     media_kind: str,
     file: Annotated[UploadFile, File()],
     account: CurrentStaff,
+    gate: FrozenGate,
 ) -> JSONResponse:
     """Accept one jacket image or the summary scan into ``ingest_jobs``.
 
@@ -463,6 +485,7 @@ def retry_ingest_job(
     request: Request,
     job_id: int,
     account: CurrentStaff,
+    gate: FrozenGate,
 ) -> JSONResponse:
     """Return a failed job to the queue (the staged source is reused)."""
     with session_scope_for(request.app.state.settings) as session:
@@ -479,6 +502,15 @@ def retry_ingest_job(
                 detail="مهمة المعالجة غير موجودة. أعد تحميل الصفحة.",
             )
         return JSONResponse(payload)
+
+
+@router.get("/freeze-status")
+def get_freeze_status(
+    request: Request,
+    account: CurrentStaff,
+) -> JSONResponse:
+    del account
+    return JSONResponse(freeze_service.status(request.app.state.settings))
 
 
 @router.get("/accounts")
@@ -498,6 +530,7 @@ def create_staff_account(
     request: Request,
     body: AccountCreateBody,
     manager: Manager,
+    gate: FrozenGate,
 ) -> JSONResponse:
     """Create a TOTP-only helper and return the enrollment QR once."""
     with session_scope_for(request.app.state.settings) as session:
@@ -523,6 +556,7 @@ def deactivate_staff_account(
     request: Request,
     account_id: int,
     manager: Manager,
+    gate: FrozenGate,
 ) -> JSONResponse:
     with session_scope_for(request.app.state.settings) as session:
         account = session.get(StaffAccount, account_id)
@@ -543,6 +577,7 @@ def reissue_staff_totp(
     request: Request,
     account_id: int,
     manager: Manager,
+    gate: FrozenGate,
 ) -> JSONResponse:
     """Invalidate the old authenticator secret and show a new QR once."""
     with session_scope_for(request.app.state.settings) as session:

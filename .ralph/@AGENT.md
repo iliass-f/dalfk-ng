@@ -789,3 +789,40 @@ uv run --directory server python -m migration.redirects_map --dump ... \
   the deployed site (Story 3.4).
 - **Evidence** — real-dump validation: 2,088 redirects, 2,088 canonical book
   targets, 989 author pages, 0 chains, 0 missing sitemap entries.
+
+## Cutover Runbook & Admin Freeze (Story 3.4)
+
+`deploy/scripts/cutover.sh` is the scripted, re-runnable cutover checklist:
+`baseline → freeze → migrate → import → media → redirects → dns → crawl →
+unfreeze`. It stops at the first failure, records the failed step, releases the
+admin freeze, and writes an evidence bundle.
+
+```bash
+./deploy/scripts/cutover.sh run          # full cutover / rehearsal
+./deploy/scripts/cutover.sh step import  # re-run one checkpoint
+./deploy/scripts/cutover.sh status       # checklist state
+./deploy/scripts/cutover.sh unfreeze     # release the freeze manually
+```
+
+- **Modes** — `CUTOVER_MODE=docker` (default; `docker compose exec app`) or
+  `host` (rehearsal; `uv run` from `server/`). Environment, rehearsal command,
+  and required inputs are in `deploy/scripts/cutover-checklist.md`; the
+  bilingual runbook is `docs/runbooks/cutover.md`.
+- **Admin freeze** — `python -m app.admin_freeze on|off|status` writes a
+  sentinel at `DALFK_ADMIN_FREEZE_FILE` (default `../data/admin-frozen`;
+  compose pins `/data/admin-frozen`). While present, every mutating admin route
+  answers 423 with an Arabic message; catalog reads and sign-in stay available.
+  `GET /api/admin/freeze-status` reports the state. A failed cutover step
+  releases the freeze in a best-effort cleanup so the shop is never stranded.
+- **Steps** — baseline requires the Search Console export (hash recorded;
+  rehearsal can use the explicit manual bypass); import/media reuse Stories
+  3.1/3.2 with reconciliation gates; redirects regenerates + validates the map
+  (Story 3.3) and reloads Caddy; DNS is a recorded manual confirmation; crawl
+  runs the full 301 crawl; unfreeze releases the sentinel.
+- **Evidence** — `deploy/cutover-evidence/<UTC>/summary.json` plus
+  `import.json`, `media.json`, `redirects.json`, `crawl.json`, and
+  `baseline.txt` for the Epic 4 launch checklist.
+- **Tests** — `tests/test_cutover.py` runs the whole host-mode rehearsal against
+  a scratch DB, media volume and a local 301 server (import → 301 → crawl →
+  evidence), and proves a mid-run failure halts, records `failed`, and releases
+  the freeze. `tests/test_admin_freeze.py` covers the 423 gate and CLI.

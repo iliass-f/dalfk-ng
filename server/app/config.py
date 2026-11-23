@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     ingest_staging_root: Path = Path("ingest-staging")
     web_static_root: Path = Path("../data/web-static")
     admin_root: Path = Path("../data/admin")
+    # Cutover freeze (Story 3.4): the file is created by the runbook inside the
+    # shared data volume; mutating admin routes answer 423 while it exists.
+    admin_freeze_file: Path = Path("../data/admin-frozen")
 
     # Story 1.3 pipeline: the in-process runner polls the jobs table and the
     # monthly 5% audit fires through APScheduler. Both stay off in tests.

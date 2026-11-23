@@ -23,6 +23,8 @@ ALLOWED_WRITE_MODULES = {
     "server/app/services/media/pdfs.py",
     "server/app/bootstrap_owner.py",
     "server/app/create_staff.py",
+    # The cutover freeze sentinel is a data-volume flag, never a media asset.
+    "server/app/services/freeze.py",
 }
 WRITE_METHODS = {
     "write_bytes",
