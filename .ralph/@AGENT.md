@@ -320,6 +320,36 @@ behind Caddy. The architecture was amended on 2026-11-23: `script-src` carries
   links, menu open + focused, back cover loaded, admin signed in, 0 CSP
   violations. Story 1.13 wires the same probe into compose-smoke in CI.
 
+## Compose Smoke Through Real Caddy (Story 1.13)
+
+`deploy/scripts/compose-smoke.sh` is the blocking gate for the proxy-blind
+class: the Docker pair, the legacy 301 pattern, and the CSP/hydration block all
+passed CI while broken behind Caddy. The script boots the real Compose stack
+(Caddy + app + builder) on an isolated project and a fresh seeded volume, then
+runs the Story-1.12 hydration probe.
+
+```bash
+./deploy/scripts/compose-smoke.sh          # build (if needed), boot, seed, probe
+SMOKE_SKIP_BUILD=1 ./deploy/scripts/compose-smoke.sh   # use existing images
+```
+
+- **Isolation** — project `dalfk-ng-smoke`, host ports 9443/9080, so it can run
+  beside a dev stack on 8443. It removes its own volumes before and after.
+- **Seeding** — migrate + `app.seed` + `app.seed_demo_media` run in one-off
+  `app` containers *before* the services start: the app's startup queries the
+  schema and the builder's first prerender must already see the catalog.
+- **Env** — uses the root `.env` when present (never rewrites it); otherwise it
+  copies `.env.example` with fresh secrets and removes it on exit.
+- **Failures** — exits non-zero, dumps `compose ps` + all stack logs, and keeps
+  the probe evidence (console log, CSP violations) in `SMOKE_EVIDENCE_DIR` or a
+  temp dir.
+- **Budget** — the measured smoke phase (after image build) must be ≤ 300 s
+  (`SMOKE_BUDGET_SECONDS`). Recorded run 2026-11-23: **19 s** (`search-results:
+  62`, menu focused, demo jacket back cover, admin loaded, 0 CSP violations).
+- **CI** — the `compose-smoke` job is blocking (`needs: docker`), installs
+  Chromium, and runs the same script. Breaking the Caddy CSP makes the probe
+  fail and the job red — verified locally on 2026-11-23.
+
 ## Named Staff Accounts & Sign-In (Story 2.1)
 
 - **Schema** — `staff_accounts` holds account name, TOTP secret, `is_active`,
@@ -541,6 +571,9 @@ Arabic 403.
   disables all hydration; the Playwright gates could not see it because they
   serve the static volume directly. Always probe through Caddy for
   proxy-dependent behaviour.
+- The app's startup queries `ingest_jobs`, so a fresh Compose volume cannot
+  start the app before `alembic upgrade head`. Run migrations (and seeding) in
+  one-off `compose run --rm --no-deps app …` containers before `up`.
 
 ## Feature Development Quality Standards
 
