@@ -1,69 +1,64 @@
 # Specs Index
 
-Generated: 2026-11-22 (manually ordered after `bmalph implement` — the generated
-order ranked historical validation reports above the approved artifacts)
-
-Total: 14 files (688 KB)
+Generated: 2026-11-23T11:07:02.136Z
+Total: 18 files (747 KB)
 
 ## Reading Order
 
-### Primary (authoritative — read the relevant section for the current story)
+### Critical (Read When Needed for Current Story)
+1. **planning-artifacts/architecture-dalfk-ng-2026-11-22-validation-report.md** (34 KB)
+   Architecture Validation Report — dalfk-ng (2026-11-22)
 
-1. **planning-artifacts/epics.md** (118 KB) [LARGE]
-   Approved epic/story breakdown — the source of truth for every story's AC.
-   Scan headers, read the section for the story named in `@fix_plan.md`.
+2. **planning-artifacts/architecture-dalfk-ng-2026-11-22.md** (71 KB) [LARGE]
+   Architecture Decision Document - scan headers, read relevant sections
 
-2. **planning-artifacts/architecture-dalfk-ng-2026-11-22.md** (70 KB) [LARGE]
-   Architecture Decision Document — stack, schema, patterns, deployment,
-   dependency-ordered build sequence. Scan headers, read relevant sections.
+3. **planning-artifacts/epics.md** (127 KB) [LARGE]
+   dalfk-ng - Epic Breakdown - scan headers, read relevant sections
 
-3. **planning-artifacts/prd-dalfk-ng-2026-11-22.md** (39 KB)
-   PRD (approved, post-fold) — FRs, NFRs, journeys, scope, out-of-scope
-   rejections. This is the requirements baseline.
+4. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run1.md** (60 KB) [LARGE]
+   PRD Validation Report - scan headers, read relevant sections
 
-4. **planning-artifacts/ux-design-specification-dalfk-ng-2026-11-22.md** (138 KB) [LARGE]
-   UX Design Specification — Direction 1 locked, component contracts,
-   accessibility, page layouts. Scan headers, read relevant sections.
+5. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run2.md** (28 KB)
+   PRD Validation Report — Run 2 (post-revision)
 
-### Supporting (background context)
+6. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run3.md** (32 KB)
+   PRD Validation Report
 
-5. **planning-artifacts/product-brief-dalfk-ng-2026-11-22.md** (20 KB)
-   Product Brief — the product's why, audience, and positioning.
+7. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report.md** (42 KB)
+   PRD Validation Report — Run 3 (owner sign-off certification)
 
-6. **planning-artifacts/implementation-readiness-report-dalfk-ng-2026-11-22.md** (52 KB) [LARGE]
-   Implementation Readiness Assessment — READY confirmation plus the disposition
-   ledger explaining which VA/PRD findings were folded into which artifact.
+8. **planning-artifacts/prd-dalfk-ng-2026-11-22.md** (39 KB)
+   PRD: dalfk-ng — Dar Al Afak Digital Storefront Rewrite
 
-7. **planning-artifacts/ux-design-workflow-handoff.md** (13 KB)
-   UX workflow handoff — collaboration record and binding decisions.
+9. **planning-artifacts/product-brief-dalfk-ng-2026-11-22.md** (20 KB)
+   Product Brief: dalfk-ng
 
-### Historical (do NOT treat as current requirements)
+### High Priority (Reference as Needed)
+10. **planning-artifacts/implementation-readiness-report-dalfk-ng-2026-11-22.md** (52 KB) [LARGE]
+   Implementation Readiness Assessment Report - scan headers, read relevant sections
 
-These are review/validation records from earlier passes. Nearly every finding in
-them has already been folded into the primary artifacts above. Read only when a
-story's AC explicitly cites one (e.g. a disposition rationale), and never as a
-source of current requirements — where they disagree with the primary set, the
-primary set wins.
+### Medium Priority (Reference as Needed)
+11. **planning-artifacts/sprint-change-proposal-2026-11-23.md** (15 KB)
+   Sprint Change Proposal — dalfk-ng — 2026-11-23
 
-8. **planning-artifacts/architecture-dalfk-ng-2026-11-22-validation-report.md** (34 KB)
-   Independent architecture validation — Pass.
+12. **planning-artifacts/ux-design-specification-dalfk-ng-2026-11-22.md** (138 KB) [LARGE]
+   UX Design Specification dalfk-ng - scan headers, read relevant sections
 
-9. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run1.md** (60 KB)
-   PRD validation run 1 — superseded.
+13. **planning-artifacts/ux-design-workflow-handoff.md** (13 KB)
+   UX Design Workflow Handoff — dalfk-ng
 
-10. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run2.md** (28 KB)
-    PRD validation run 2 — superseded.
+### Low Priority (Optional)
+14. **MORNING-BRIEFING-STOP3.md** (4 KB)
+   ☀️ Morning Briefing — STOP 3 reached (2026-11-23, ~01:14)
 
-11. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report-run3.md** (32 KB)
-    PRD validation run 3 — superseded by the ARCH delta fold.
+15. **SESSION-HANDOFF.md** (11 KB)
+   Session Handoff v2 — dalfk-ng (BMAD/BMALPH accompaniment)
 
-12. **planning-artifacts/prd-dalfk-ng-2026-11-22-validation-report.md** (42 KB)
-    PRD validation certification run 3 — superseded.
+16. **brainstorming/brainstorming-session-2026-11-22-0014.md** (26 KB)
+   Brainstorming Session Results
 
-### Optional (process history)
+17. **implementation-artifacts/1-1-repository-initialization-via-the-starter-commands.md** (19 KB)
+   Story 1.1: Repository Initialization via the Starter Comm...
 
-13. **brainstorming/brainstorming-session-2026-11-22-0014.md** (26 KB)
-    Brainstorming Session Results.
-
-14. **workflow-status.md** (17 KB)
-    BMAD workflow status log — completed workflows and key decisions.
+18. **workflow-status.md** (17 KB)
+   Workflow Status — dalfk-ng

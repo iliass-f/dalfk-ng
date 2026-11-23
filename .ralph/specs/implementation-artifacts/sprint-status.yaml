@@ -1,0 +1,451 @@
+# generated: 2026-11-22
+# last_updated: 2026-11-23
+# project: dalfk-ng
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: _bmad-output/implementation-artifacts
+#
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - SM typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+# - Implementation runs through the Ralph loop (bmalph): SM create-story prepares the next
+#   `ready-for-dev` story from `_bmad-output/planning-artifacts/epics.md`, then the dev agent
+#   implements it. Story order below is dependency-ordered; work it top to bottom.
+#
+# SOURCE OF STORY CONTEXT:
+# ========================
+# The full, binding text of every story (user/goal/so-that + Given/When/Then acceptance
+# criteria) lives in `_bmad-output/planning-artifacts/epics.md`. The `story_context`
+# section below is a self-contained index so the sprint plan stands alone: key → title,
+# FRs served, release, dependencies, gate, and a one-line scope summary. The epics file
+# is the authority; this index never overrides it.
+#
+# RELEASE GATES (settled per the Implementation Readiness disposition ledger):
+# ===========================================================================
+# - Story 1.1 is the mandated first implementation story (repo init via ARCH starter commands).
+# - Epic 5 is gated by the R1→R2 decision gate (catalog relaunched, rankings intact, team
+#   confident) AND the owner's completed CNDP prior declaration (DR-3).
+# - The CNDP prior declaration is a HARD checklist gate inside Story 5.5 before checkout ships.
+# - Epic 6 is gated by R2 metrics proving the team trusts the order pipeline.
+# - Story 6.5 (search-inside) is gated by the 50-book pilot exit criterion: expected page hit
+#   in top-3 for ≥ 80% of a fixed 20-query Arabic test set; below the bar it stays internal.
+# - Release sign-off gates: Story 1.11 (R1), Story 5.10 (R2), the Epic 6 sign-off block (R3).
+# - Implementation note from the ledger (VA-N4): search result pages are dynamic by design and
+#   will be noindexed in Story 1.9's implementation.
+
+generated: 2026-11-22
+last_updated: 2026-11-23
+project: dalfk-ng
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+
+development_status:
+  # ── Epic 1: The Five-Second Answer — Public Catalog Relaunch (FR-1..8, FR-32) ──
+  epic-1: in-progress  # reopened 2026-11-23 — stories 1.12–1.16 added by sprint change proposal
+  1-1-repository-initialization-via-the-starter-commands: done
+  1-2-catalog-schema-change-log-substrate-seed-fixtures: done
+  1-3-watermarking-media-ingest-pipeline-monthly-audit: done
+  1-4-design-tokens-rtl-root-phase-1-component-kit: done
+  1-5-builder-internal-api-browsable-catalog: done
+  1-6-the-book-page-the-fr-2-contract-edition-truth: done
+  1-7-look-inside-the-inspectable-book: done
+  1-8-author-pages-the-share-seo-surfaces: done
+  1-9-legal-structure-search: done
+  1-10-the-whats-new-shelf: done
+  1-11-performance-accessibility-no-js-gate-hardening: done
+  1-12-csp-hydration-repair: backlog
+  1-13-compose-smoke-e2e-through-real-caddy: backlog
+  1-14-author-photos-bios: backlog
+  1-15-infinite-scroll: backlog
+  1-16-search-autocomplete: backlog
+  epic-1-retrospective: optional
+
+  # ── Epic 2: The Five-Minute Edition — Frictionless Admin & Named Staff Accounts (FR-9..13) ──
+  epic-2: done
+  2-1-named-staff-accounts-totp-only-sign-in: done
+  2-2-admin-framework-arabic-rtl-shell: done
+  2-3-book-edition-editor-rtl-forms-stock-states-publish: done
+  2-4-clone-to-new-edition: done
+  2-5-scanner-bridge-ingest-ui-jacket-pair-capture: done
+  2-6-account-management-via-the-manager-flag: done
+  2-7-self-serve-recovery-magic-link-ssh-fallback: done
+  epic-2-retrospective: optional
+
+  # ── Epic 3: The Seamless Inheritance — Legacy Migration & SEO Preservation (FR-14..16) ──
+  epic-3: done
+  3-1-legacy-data-import-pipeline: done
+  3-2-legacy-media-migration: done
+  3-3-301-redirect-map-canonical-validation: done
+  3-4-cutover-runbook-scripted-rehearsed: done
+  epic-3-retrospective: optional
+
+  # ── Epic 4: The Zero-Nephew Launch — Production Platform & Owner-Run Operations (no new FRs; NFR-4/5/6/7/9/13) ──
+  epic-4: backlog
+  4-1-production-deployment-platform: backlog
+  4-2-self-hosted-observability-plane: backlog
+  4-3-backups-one-command-restore-weekly-verification: backlog
+  4-4-uptime-probe-external-on-box: backlog
+  4-5-pre-launch-load-tests: backlog
+  4-6-launch-execute-the-cutover-verify: backlog
+  epic-4-retrospective: optional
+
+  # ── Epic 5: Orders Without Ceremony — Release 2 (FR-17..25) — gated by R1 decision gate + CNDP ──
+  epic-5: backlog
+  5-1-order-ledger-core-the-30-second-quick-add-row: backlog
+  5-2-the-order-card-three-taps-of-truth: backlog
+  5-3-the-parrot-three-channels-in-60-seconds: backlog
+  5-4-the-cart-without-an-account: backlog
+  5-5-one-screen-checkout-web-form-or-prefilled-whatsapp: backlog
+  5-6-tap-to-act-the-returning-customer: backlog
+  5-7-the-packing-slip: backlog
+  5-8-the-gulf-welcome-mat: backlog
+  5-9-customer-data-lifecycle-minimal-deletable-anonymized: backlog
+  5-10-r2-release-gates-accessibility-device-hardening: backlog
+  epic-5-retrospective: optional
+
+  # ── Epic 6: Demand Creation & the Moat — Release 3 (FR-26..31) — gated by R2 metrics ──
+  epic-6: backlog
+  6-1-restock-radar-new-since-your-last-visit: backlog
+  6-2-the-social-flywheel-one-tap-post: backlog
+  6-3-stand-qr-posters-with-per-event-tracking: backlog
+  6-4-campaign-tagged-shelf-urls: backlog
+  6-5-search-inside-the-corpus-pilot-launch: backlog
+  6-6-the-publish-with-us-path: backlog
+  epic-6-retrospective: optional
+
+# Self-contained per-story context for the Ralph loop. Statuses above are authoritative;
+# this index carries title, FRs, release, dependencies, gate, and one-line scope so each
+# story entry stands alone without this planning session. Full acceptance criteria live
+# in _bmad-output/planning-artifacts/epics.md (the binding text).
+story_context:
+  "1-1-repository-initialization-via-the-starter-commands":
+    title: Repository Initialization via the Starter Commands
+    frs: []
+    release: R1
+    depends_on: []
+    gate: Mandated first implementation story; names the NFR-15 floor mechanism (polyfill strategy or recorded prerender-first stance; React 18 fallback noted)
+    summary: Scaffold the pnpm workspace (apps/web RRv7 ssr:false+prerender, apps/admin Vite react-ts, packages/ui Tailwind v4, server/ uv FastAPI, deploy/) with the browser-floor build.target pin, health route, compose.dev with Caddy, CI skeleton (lint→typecheck→test→Docker), .env.example, and the CI-asserted security-header set.
+  "1-2-catalog-schema-change-log-substrate-seed-fixtures":
+    title: Catalog Schema, Change-Log Substrate & Seed Fixtures
+    frs: [FR-3]
+    release: R1
+    depends_on: ["1-1"]
+    summary: Alembic migration for books/editions/authors M2M/categories + append-only change_log and analytics_events; snake_case everywhere; money as integer centimes; acyclic relation rule enforced at save; every catalog mutation writes a change_log row; ≥ 30-book repeatable seed fixture.
+  "1-3-watermarking-media-ingest-pipeline-monthly-audit":
+    title: Watermarking Media Ingest Pipeline & Monthly Audit
+    frs: [FR-4, FR-10, FR-15]
+    release: R1
+    depends_on: ["1-2"]
+    summary: The ONE media pipeline (magic-byte validation → Pillow → pikepdf watermark every page → Ghostscript downsampling → hash-versioned store) with ingest_jobs restart-safe status (runner-alone writes), Arabic error envelope on rejects, per-ingest watermark check + audit row, monthly 5% audit job; the only writer of the media volume.
+  "1-4-design-tokens-rtl-root-phase-1-component-kit":
+    title: Design Tokens, RTL Root & the Phase 1 Component Kit
+    frs: [FR-8]
+    release: R1
+    depends_on: ["1-1"]
+    summary: Tailwind v4 @theme tokens in packages/ui (brand #BE1348 scale, neutrals, semantic, type scale, 4px base); RTL root with skip-link and self-hosted fonts (preload set Naskh 700 + Sans 600, ≤ 45 KB); the 8 Phase-1 components (RecordBlock, StockChip, AttributionLine, PriceTag, Seal, EditionPassport, BookCard, ThumbBar) with co-located strings.ts, logical-properties-only CSS, and spec'd contrast ratios.
+  "1-5-builder-internal-api-browsable-catalog":
+    title: Builder, Internal API & the Browsable Catalog
+    frs: [FR-1]
+    release: R1
+    depends_on: ["1-2", "1-4"]
+    summary: Event-triggered debounced react-router build against /api/internal/* writing the static volume Caddy file_server serves; catalog/category/author listings ≤ 24/page as BookCard grids with stock filter; full no-JS HTML; caching rules; sitemap + canonicals; honest empty states.
+  "1-6-the-book-page-the-fr-2-contract-edition-truth":
+    title: The Book Page — the FR-2 Contract & Edition Truth
+    frs: [FR-2, FR-3, FR-8]
+    release: R1
+    depends_on: ["1-5"]
+    summary: Nine FR-2 fields above the fold at 360×640 verified by test_book_page_fold_contract_360x640 across the fixture set and every larger breakpoint; EditionPassport current/superseded/out-of-print/unlinked states with successor links and dated archive line; AttributionLine kinds; R1 ThumbBar order path (tel:/WhatsApp, DR-4 framing); print stylesheet for the Passport.
+  "1-7-look-inside-the-inspectable-book":
+    title: Look Inside & the Inspectable Book
+    frs: [FR-4]
+    release: R1
+    depends_on: ["1-6", "1-3"]
+    summary: JacketPairViewer full-screen overlay and SummaryReader (pdf.js 2.16.x legacy pin in sandboxed iframe, ≤ 2 taps, no dead button when absent) with the full WCAG dialog pattern; nh3-allow-list sanitized DescriptionPanel with test_description_sanitizer_xss_fixtures.
+  "1-8-author-pages-the-share-seo-surfaces":
+    title: Author Pages & the Share/SEO Surfaces
+    frs: [FR-5, FR-7]
+    release: R1
+    depends_on: ["1-5"]
+    summary: Author pages (photo, bio, works grid) with canonical URLs and no-JS content; OG/Twitter cards with cover JPEG variant + server-derived plain-text excerpts; WhatsApp unfurl verified on Android + iOS; edition-aware structured data.
+  "1-9-legal-structure-search":
+    title: Legal-Structure Search
+    frs: [FR-6]
+    release: R1
+    depends_on: ["1-2", "1-5"]
+    summary: SQLite FTS5 + unicode61 + Arabic normalization (tashkeel stripped, alef folded) at index and query time; /api/search grouped by legal-structure facet with labeled sections + counts; URL-carried shareable query; honest empty state echoing the query; 60/min/IP throttle; p95 ≤ 1 s measured for Epic 4; search result pages noindexed (VA-N4).
+  "1-10-the-whats-new-shelf":
+    title: The What's-New Shelf
+    frs: [FR-32]
+    release: R1
+    depends_on: ["1-2", "1-5"]
+    summary: Home-page shelf reading change_log (edition_published + stock→available), dated newest-first, bounded to 30 days, honest current stock per entry, one tap from catalog/category pages, prerendered + indexable, honest empty state, rebuild-window freshness.
+  "1-11-performance-accessibility-no-js-gate-hardening":
+    title: Performance, Accessibility & No-JS Gate Hardening
+    frs: []
+    release: R1
+    depends_on: ["1-5", "1-6", "1-7", "1-8", "1-9", "1-10"]
+    gate: R1 release sign-off home (NFR-14/15 manual passes recorded here)
+    summary: Blocking CI gates — Lighthouse ≥ 90, LCP ≤ 2.5 s, ≤ 1 MB first-view on key pages; axe-core zero critical on all public routes; no-JS crawl of 100 most-visited URLs; fold contract at every breakpoint; three-reference-device throttled-3G pass incl. iOS 12 hydration smoke check; Arabic screen-reader pass (VoiceOver + TalkBack); reflow/forced-colors checks.
+  "1-12-csp-hydration-repair":
+    title: CSP & Hydration Repair
+    frs: []
+    release: R1
+    depends_on: ["1-11", "gate-csp-amendment-2026-11-23"]
+    gate: HARD GATE — before any interactive public story (1.15/1.16), before Epic 5, and before the flip (4.6); verified by the headless probe
+    summary: Implements the amended architecture CSP decision (script-src 'self' 'unsafe-inline', documented 2026-11-23 — RR7 inline hydration data vs the two-policy intersection rule); updates the Story-1.1 CI header assertion; headless probe verification (search links > 0, zero CSP errors, jacket viewer, mobile menu).
+  "1-13-compose-smoke-e2e-through-real-caddy":
+    title: Compose-Smoke E2E Through Real Caddy
+    frs: []
+    release: R1
+    depends_on: ["1-12"]
+    summary: deploy/scripts/compose-smoke.sh boots the real Compose stack (Caddy + app + builder, seeded volume) and runs the Story-1.12 hydration probe; blocking CI job closes the CI-blindness class (Docker pair, 301 pattern, CSP); ≤ 5 min runtime.
+  "1-14-author-photos-bios":
+    title: Author Photos & Bios
+    frs: [FR-5]
+    release: R1
+    depends_on: ["1-13", "3-2", "1-8"]
+    summary: Importer maps legacy authors_author.photo + description → photo_path + bio (verified scope 70 photos — all files present — and 493 non-empty bios); author portraits flow through the ONE pipeline minus the watermark stage as a distinct media kind with audit rows; nh3-sanitized bios; 1:1 reconciliation; author page renders photo + bio with placeholder preserved.
+  "1-15-infinite-scroll":
+    title: Infinite Scroll
+    frs: []
+    release: R1
+    depends_on: ["1-12"]
+    summary: Catalog/category/author listings append the next page via sentinel + existing pagination data with pushState URL updates; no-JS pagination links remain; polite aria-live announcement; performance budgets hold.
+  "1-16-search-autocomplete":
+    title: Search Autocomplete
+    frs: [FR-6]
+    release: R1
+    depends_on: ["1-12", "1-9"]
+    summary: GET /api/suggest (top 5 books + 3 authors, Arabic normalization, p95 ≤ 100 ms); debounced + AbortController client; RTL WCAG combobox; Enter → /search/?q=; dedicated 300/min/IP throttle.
+  "2-1-named-staff-accounts-totp-only-sign-in":
+    title: Named Staff Accounts & TOTP-Only Sign-In
+    frs: [FR-13]
+    release: R1
+    depends_on: ["1-2"]
+    summary: staff_accounts schema (account name, TOTP secret, is_active, can_manage_users; owner-only Argon2id password; NO roles table, NO JWT); pyotp + qrcode enrollment; server-side-signed session cookie (HttpOnly/Secure/SameSite=Strict, ~12 h sliding); 10-failure → 5-min lock + 5/min/IP rate limit; owner bootstrap script; change_log.actor attribution wired from day one.
+  "2-2-admin-framework-arabic-rtl-shell":
+    title: Admin Framework & Arabic RTL Shell
+    frs: [FR-11]
+    release: R1
+    depends_on: ["2-1"]
+    summary: Admin SPA (RRv7 declarative mode at /admin/) with login redirect, Arabic RTL shell, ≥ 56px targets, loaders/hooks-only server state (never Zustand), geometry-exact skeletons, no dead nav links, Arabic plain-language error envelopes, anti-dashboard-cosplay guard.
+  "2-3-book-edition-editor-rtl-forms-stock-states-publish":
+    title: Book/Edition Editor — RTL Forms, Stock States & Publish
+    frs: [FR-11, FR-12]
+    release: R1
+    depends_on: ["2-2", "1-5"]
+    summary: react-hook-form + React Aria RTL forms with autocomplete-first author/category/relation pickers (no create-entity dialog mid-selection); three-state stock control reflected publicly within the rebuild window (out-of-print shows successor link); publish/unpublish reversible with change_log events + debounced rebuild; error-preserving form rules.
+  "2-4-clone-to-new-edition":
+    title: Clone-to-New-Edition
+    frs: [FR-9]
+    release: R1
+    depends_on: ["2-3"]
+    summary: «نسخة جديدة» clones a published book into a draft carrying authors/category/dimensions/relations with zero orphan fields and neutral stock; publishing recomputes the relation graph (new inherits predecessor, old marked superseded, acyclic holds) and the old page shows the non-current badge after rebuild.
+  "2-5-scanner-bridge-ingest-ui-jacket-pair-capture":
+    title: Scanner Bridge Ingest UI & Jacket-Pair Capture
+    frs: [FR-10]
+    release: R1
+    depends_on: ["2-4", "1-3"]
+    gate: NFR-12 timed trials recorded here (each staff member, 3 editions, < 5 minutes — SC-3)
+    summary: Jacket-pair capture on the office phone (point, confirm, done), Scanner Bridge drop-zone with «جارٍ المعالجة…» progress and watermarked preview before publish, Arabic cause+next-step rejection errors, restart-safe job visibility, and the timed < 5-minute end-to-end trial evidence.
+  "2-6-account-management-via-the-manager-flag":
+    title: Account Management via the Manager Flag
+    frs: [FR-13]
+    release: R1
+    depends_on: ["2-1", "2-2"]
+    summary: can_manage_users-only user management screen (create with enrollment QR at creation, deactivate); flag is the sole gate with an automated UI-absence test proving no roles/permissions UI exists; QR re-issue invalidates the old secret; user_created/user_deactivated/totp_re_issued logged with the acting manager.
+  "2-7-self-serve-recovery-magic-link-ssh-fallback":
+    title: Self-Serve Recovery — Magic Link & SSH Fallback
+    frs: [FR-13]
+    release: R1
+    depends_on: ["2-1", "2-6"]
+    summary: Owner magic link via email (single-use, short-lived) + documented one-command SSH fallback script in deploy/scripts/ with bilingual runbook; SMTP service via pydantic-settings with jobs-table retry (the service Epic 5's parrot email leg reuses); staff lockout message names the manager-QR self-serve path in Arabic; all paths owner-run (SC-4).
+  "3-1-legacy-data-import-pipeline":
+    title: Legacy Data Import Pipeline
+    frs: [FR-14]
+    release: R1
+    depends_on: ["1-2"]
+    summary: One-shot re-runnable dry-run-capable import remapping the legacy Django SQL dump into books-as-unique-editions (authors M2M, categories, dimensions, stock states); dry-run report lists every skipped row with a reason (nothing silent); 100% record-count reconciliation + 50-book field-level spot check; intact mixed Arabic/French titles; attribution kinds normalized.
+  "3-2-legacy-media-migration":
+    title: Legacy Media Migration
+    frs: [FR-15]
+    release: R1
+    depends_on: ["3-1", "1-3"]
+    summary: Every legacy front/back cover and summary PDF flows through the Epic-1 watermarking pipeline (no parallel route); source-missing assets reported, never dropped, with fixed-aspect placeholder covers; NFR-8 100% watermark checks over the migrated set; media count reconciles against the legacy table.
+  "3-3-301-redirect-map-canonical-validation":
+    title: 301 Redirect Map & Canonical Validation
+    frs: [FR-16]
+    release: R1
+    depends_on: ["3-1"]
+    summary: redirects_map.py maps every legacy book URL to exactly one canonical /books/{slug} (single hop by construction), served by the deploy/ Caddy/app config; validation crawl proves 0 × 404/410 and 0 chains; canonical/sitemap/structured-data agreement.
+  "3-4-cutover-runbook-scripted-rehearsed":
+    title: Cutover Runbook — Scripted & Rehearsed
+    frs: [FR-14, FR-15, FR-16]
+    release: R1
+    depends_on: ["3-1", "3-2", "3-3"]
+    summary: deploy/scripts/cutover.sh + checklist covering Search Console baseline → admin freeze → final import → 301 activation → DNS flip → post-cutover crawl, each step re-runnable; rehearsed end-to-end against a dump copy in dev; failed steps halt visibly; reconciliation/media/301 evidence attached for the Epic 4 gate.
+  "4-1-production-deployment-platform":
+    title: Production Deployment Platform
+    frs: []
+    release: R1
+    depends_on: ["epics-1-2-3-complete"]
+    summary: Ansible playbook (provision → harden → docker → stack → seed-restore) turning a fresh 2 GB droplet into the serving site; Compose stack app + Caddy 2.11 + builder + VictoriaMetrics + VictoriaLogs + Grafana + ntfy with volumes; ntfy ACL provisioned by Ansible; per-service mem_limits + swap + builder heap cap + builder-defers-while-ingesting (4 GB fallback); Caddy file_server as server of record with TLS auto-renew, headers/CSP, noindex on /api+/admin; CI deploy via GHCR + alembic; seed-restore doubles as staging/DR; secrets only in droplet .env.
+  "4-2-self-hosted-observability-plane":
+    title: Self-Hosted Observability Plane
+    frs: []
+    release: R1
+    depends_on: ["4-1"]
+    summary: OTel instrumentation exporting OTLP to VictoriaMetrics + VictoriaLogs with correlation IDs; Grafana dashboards (request rate, errors, latency p95, ingest health) with ntfy+email alert rules; no silent errors; Arabic-RTL admin stats surface reading analytics_events/change_log (no third-party trackers).
+  "4-3-backups-one-command-restore-weekly-verification":
+    title: Backups, One-Command Restore & Weekly Verification
+    frs: []
+    release: R1
+    depends_on: ["4-1"]
+    summary: Daily SQLite online-backup (never a raw WAL copy) + media, rotated locally, rclone→OneDrive off-site on documented retention; weekly automated restore test (record counts + 5 random readable PDFs); Arabic backup-status screen in the admin; restore.sh one-command owner-runnable per bilingual runbook.
+  "4-4-uptime-probe-external-on-box":
+    title: Uptime Probe — External + On-Box
+    frs: []
+    release: R1
+    depends_on: ["4-2", "4-3"]
+    summary: Free external prober (5-min interval) on the public URL alerting email + ntfy, plus on-box Grafana health checks as defense in depth; monthly uptime report evidences NFR-6 ≥ 99.5%; host-cron standing cadences — weekly production Lighthouse, post-renewal TLS scan, pdf.js pin-review tickler.
+  "4-5-pre-launch-load-tests":
+    title: Pre-Launch Load Tests
+    frs: []
+    release: R1
+    depends_on: ["4-1", "epics-1-2-3-complete"]
+    summary: 100-concurrent load test on the production-shaped stack — prerendered pages p95 ≤ 200 ms (NFR-4), /api/search p95 ≤ 1 s (NFR-5); ingest-under-traffic stays in budget; the full-rebuild-during-large-ingest coincidence produces no OOM (memory controls hold); results recorded as pass/fail launch gates.
+  "4-6-launch-execute-the-cutover-verify":
+    title: Launch — Execute the Cutover & Verify
+    frs: [FR-14, FR-15, FR-16]
+    release: R1
+    depends_on: ["4-1", "4-2", "4-3", "4-4", "4-5", "3-4"]
+    gate: R1 launch — executes the rehearsed runbook live
+    summary: Live runbook execution (baseline → freeze → final import → 301 → DNS flip → post-cutover crawl); 0 × 404/410 single-hop verification; launch checks (no-JS crawl, production Lighthouse ≥ 90, A-grade TLS, standing cadences on the checklist); month-1 NFR-12 re-verification on 3 real editions + zero help-requests (SC-4); Search Console monthly tracking toward parity (SC-2 begins).
+  "5-1-order-ledger-core-the-30-second-quick-add-row":
+    title: Order Ledger Core & the 30-Second Quick-Add Row
+    frs: [FR-19]
+    release: R2
+    depends_on: ["epics-1-4-complete", "gate-r1-decision-gate-cndp"]
+    gate: Epic 5 opens only after the R1→R2 decision gate AND the owner's completed CNDP prior declaration
+    summary: orders schema storing ONLY name/phone/city/note/line-items/source/state/timestamps + server-computed integer-centime total (no payment fields — NFR-17); Ledger page with OrderQuickAddRow first-focusable (search-as-you-type title, qty, price, phone, city, note, «أضف»); ≤ 30-second staff entry; duplicate-order prompt; three-source list with honest empty state.
+  "5-2-the-order-card-three-taps-of-truth":
+    title: The Order Card — Three Taps of Truth
+    frs: [FR-20]
+    release: R2
+    depends_on: ["5-1"]
+    summary: Order Card state row (جديد / تم التواصل / تم التجهيز / تم) as a radiogroup with aria-pressed, ≥ 56px targets; one-tap transitions with timestamps, no confirmation dialogs; cancellation requires a reason and is distinct from done; uncontacted-after-4-working-hours flag (config working hours, Africa/Casablanca) announced to screen readers; 30-second in-place polling.
+  "5-3-the-parrot-three-channels-in-60-seconds":
+    title: The Parrot — Three Channels in 60 Seconds
+    frs: [FR-21]
+    release: R2
+    depends_on: ["5-1", "2-7", "4-1"]
+    gate: NFR-11 measured over 10 consecutive test orders per release
+    summary: Server-side parrot on order creation — self-hosted ntfy push (ACL-protected topic, per-device access tokens, 403 on unauthenticated, minimized payload per DR-3) + email via the Story-2.7 SMTP service through the jobs table with retry; tablet sound = tap-to-arm Web Audio on the Ledger; all three channels ≤ 60 s over 10 consecutive orders; Grafana/uptime alerts ride the same topic.
+  "5-4-the-cart-without-an-account":
+    title: The Cart Without an Account
+    frs: [FR-17]
+    release: R2
+    depends_on: ["1-4", "1-6"]
+    summary: Zustand 5 persist→localStorage cart (versioned schema with migrations, ~100-item cap, hydrates AFTER first paint, aria-live count badge); CartSheet bottom drawer (~85%) with quantity stepper, remove, polite running total, «إتمام الطلب»/«متابعة التصفّح»; no sign-up anywhere; empty state never a disabled checkout; side-sheet docking on desktop; 2016-era-Android smoothness; dialog pattern intact.
+  "5-5-one-screen-checkout-web-form-or-prefilled-whatsapp":
+    title: One-Screen Checkout — Web Form or Prefilled WhatsApp
+    frs: [FR-18]
+    release: R2
+    depends_on: ["5-4", "5-1"]
+    gate: HARD gate — CNDP prior declaration confirmed complete on the R2 launch checklist before checkout ships to production
+    summary: One-screen checkout (cart summary + computed total above; name/phone/city/note React Aria fields with blur validation, live phone hint «06X XX XX XX», never-cleared fields, never-disabled submit); honeypot + 10/min/IP throttle, no CAPTCHA; POST /api/orders re-validates book IDs and computes the total server-side (client total never trusted); Moroccan+GCC phone validation; aria-atomic DR-4 confirmation promise; wa.me prefilled option (source=WhatsApp).
+  "5-6-tap-to-act-the-returning-customer":
+    title: Tap-to-Act & the Returning Customer
+    frs: [FR-22, FR-23]
+    release: R2
+    depends_on: ["5-2"]
+    summary: Order Card phone number initiates a tel call or wa.me WhatsApp with the number preloaded, verified on the shop's Android tablet, a real accessible link; recurring phone number surfaces the customer's prior orders — recognition by number alone, no account creation anywhere.
+  "5-7-the-packing-slip":
+    title: The Packing Slip
+    frs: [FR-24]
+    release: R2
+    depends_on: ["5-2"]
+    summary: «طباعة وصل الإرسال» print stylesheet renders items with quantities, city, note, the computed total as preparer guidance, and shop contact — chrome dropped; verified on the shop's actual printer with a mixed-quantity order.
+  "5-8-the-gulf-welcome-mat":
+    title: The Gulf Welcome Mat
+    frs: [FR-25]
+    release: R2
+    depends_on: ["1-2", "1-5"]
+    summary: GCC ordering page — WhatsApp/email contact, per-order shipping quote, bank transfer, DR-4 request framing, clean OG card; contact_tap events in analytics_events visible in the admin stats surface; holds the standard performance/a11y/no-JS gates.
+  "5-9-customer-data-lifecycle-minimal-deletable-anonymized":
+    title: Customer Data Lifecycle — Minimal, Deletable, Anonymized
+    frs: []
+    release: R2
+    depends_on: ["5-1", "4-3"]
+    summary: One-action staff deletion from the Order Card removing name/phone/city/note from the live DB (verified by database inspection — NFR-17); deletion propagates to local+OneDrive backups as retention windows age (backups never queried as customer records); 24-month APScheduler anonymization to anonymous statistics; the same path serves access/rectification requests; bilingual plain-language runbook.
+  "5-10-r2-release-gates-accessibility-device-hardening":
+    title: R2 Release Gates — Accessibility & Device Hardening
+    frs: []
+    release: R2
+    depends_on: ["5-5", "5-2"]
+    gate: R2 release sign-off home — evidence attaches beside the CNDP declaration and the 10-order parrot measurement; R2 does not ship without it
+    summary: axe-core zero-critical on R2 public routes (checkout, Gulf mat); manual Arabic screen-reader pass (VoiceOver + TalkBack) on checkout and the Ledger (radiogroup reads, atomic running total/confirmation, announced stale flag); manual keyboard pass with focus restoration after CartSheet; three-reference-device throttled-3G end-to-end pass; 320px/200%-zoom/forced-colors checks.
+  "6-1-restock-radar-new-since-your-last-visit":
+    title: Restock Radar — "New Since Your Last Visit"
+    frs: [FR-26]
+    release: R3
+    depends_on: ["1-2", "1-5", "gate-r2-metrics"]
+    gate: Epic 6 opens only after R2 metrics prove the team trusts the order pipeline
+    summary: Anonymous last-visit timestamp (no PII, no account) drives a full change_log read since that visit — new editions + restocks, not the 30-day shelf window; long absence surfaces everything; first-time visitors see no personalization; honest empty state with browse CTA.
+  "6-2-the-social-flywheel-one-tap-post":
+    title: The Social Flywheel — One-Tap Post
+    frs: [FR-27]
+    release: R3
+    depends_on: ["2-5", "gate-r2-metrics"]
+    summary: «أنشئ منشورًا» on a published book renders the per-channel post (Facebook/Instagram image + Arabic copy + link) ready for manual publishing — no API integration, free posture; ≥ 1 post per new book in ≤ 1 minute staff effort, zero developer steps; generation logged for cadence measurement.
+  "6-3-stand-qr-posters-with-per-event-tracking":
+    title: Stand QR Posters with Per-Event Tracking
+    frs: [FR-28]
+    release: R3
+    depends_on: ["1-2", "1-6", "gate-r2-metrics"]
+    summary: Server-side qrcode poster generation per book/event with a tagged URL landing on the book page; qr_scan events with the event label parsed server-side into analytics_events (no third-party tracker); per-event scan counts report separately in the admin stats surface.
+  "6-4-campaign-tagged-shelf-urls":
+    title: Campaign-Tagged Shelf URLs
+    frs: [FR-31]
+    release: R3
+    depends_on: ["1-10", "gate-r2-metrics"]
+    summary: Distinct tagged what's-new shelf URLs record campaign_landing events parsed server-side into analytics_events; per-campaign reporting in the admin; the landing page is the ordinary prerendered shelf with identical performance/a11y/no-JS guarantees.
+  "6-5-search-inside-the-corpus-pilot-launch":
+    title: Search-Inside the Corpus — Pilot & Launch
+    frs: [FR-29]
+    release: R3
+    depends_on: ["1-3", "1-9", "gate-r2-metrics"]
+    gate: 50-book pilot exit criterion — expected page hit in top-3 for ≥ 80% of a fixed 20-query Arabic test set; below the bar the feature stays internal and the index improves
+    summary: Page-anchored internal FTS index over the pilot OCR corpus — raw OCR text stored server-side only, never serialized to any client (verified by network inspection); passing the gate launches page-level hits that open the watermarked PDF at the right page (page-anchored deep links composing Story 1.7); watermarked PDF remains the only public artifact; usage measured in analytics.
+  "6-6-the-publish-with-us-path":
+    title: The Publish-With-Us Path
+    frs: [FR-30]
+    release: R3
+    depends_on: ["1-8", "gate-r2-metrics"]
+    summary: Publishing-services page with a WhatsApp inquiry flow (prefilled tap-to-chat, free posture) linking back to the author-page catalog of published works; contact_tap events counted in the admin stats surface; holds the standard performance/a11y/prerender gates. Epic 6 closes with the R3 release sign-off block (axe-core zero-critical, manual Arabic screen-reader pass, three-reference-device pass, and reflow/forced-colors on all new R3 routes — NFR-14/15), evidence attached to the release checklist.

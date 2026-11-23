@@ -15,23 +15,17 @@ cp .env.example .env                  # then set DALFK_SECRET_KEY
 
 ## Running Tests
 ```bash
-pnpm test                             # JS unit tests (vitest) in app/ui packages
-uv run --directory server pytest      # Python tests
+npx vitest run
 ```
 
 ## Build Commands
 ```bash
-pnpm build                            # builds web (prerender) and admin (SPA)
-uv run --directory server ruff check .
-uv run --directory server pyright
-pnpm typecheck                        # TS typecheck
+npx tsc
 ```
 
 ## Development Server
 ```bash
-pnpm --filter web dev     # public site (React Router dev server)
-pnpm --filter admin dev   # admin SPA
-uv run --directory server uvicorn app.main:app --reload
+npm run dev
 ```
 
 ## Database (Story 1.2 onward)

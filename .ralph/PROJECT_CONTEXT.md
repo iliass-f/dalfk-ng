@@ -64,8 +64,7 @@ Each NFR follows: the system shall [metric] [condition] [measurement method].
 | NFR-14 | The system shall conform to WCAG 2.1 AA: zero critical automated-scan violations on all public routes per release, plus a manual keyboard and Arabic screen-reader pass on home, book, author, checkout, and ledger pages (dignity includes screen-reader users — Arabic assistive access is part of DR-5's language duty). |
 | NFR-15 | The system shall be fully functional on Android 6+ Chrome, iOS 12+ Safari, and the latest two versions of desktop Chrome/Firefox/Safari/Edge, verified by a manual pass on three reference devices (2016-era Android, modern Android, recent iPhone) before each release (the audience's real devices — the cracked 2016 Android is the median customer, not an edge case). |
 | NFR-16 | The system shall serve complete prerendered HTML for the 100 most-visited public URLs (title, cover, stock, edition fields present with JS disabled), measured by a scripted no-JS crawl at launch and monthly (crawlers and weak browsers get the whole page without executing JS — the SEO moat's substrate). |
-| NFR-17 | The system shall store only name, phone, city, and note per order (no payment data; the only stored credentials are the admin accounts' — the owner's password and per-account authenticator secrets), and shall let staff delete a customer's data in one action, verified by database inspection after a deletion test; the same test verifies the deletion propagates to rotating backups once they age past the documented retention window (per DR-3). |
-| NFR-18 | The system shall render all UI strings in Arabic with full RTL while preserving catalog metadata in its original language (Arabic/French), verified by a native-speaker review pass at R1 sign-off (DR-5's language duty: an Arabic-first interface without corrupting French catalog citations). |
+| NFR-17 | The system shall store only name, phone, city, and note per order (no payment data; the only stored credentials are the admin accounts' — the owner's password and per-account authenticator secrets), and shall let staff delete a customer's data in one action, verified by database inspection after a deletion test; the same test verifies the deletion propagates to rotating backups once t
 
 ## Design Guidelines
 
@@ -116,25 +115,4 @@ Tokens do the repetitive work; primitives absorb keyboard/ARIA/RTL correctness s
 - **OrderCard** — staff-side, WhatsApp state grammar: request sent → contacted → prepared → done, with the 4-working-hour stale flag
 - **BookCard** — cover-as-hero card for catalog and shelf grids; carries stock + edition chips, fixes the legacy mid-word French truncation
 - **AttributionLine** — the "Édité par Dar Al Afak" vs "Distribué pour [X]" distinction, a legal-fact component not a text field
-- **WhatsNewShelf** — the FR-32 surface: dated entries, newest first, bounded to 30 days, each showing the book's current honest stock state
-- **Seal** — the oval stamp motif rendered from `logo_daralafak.png`, used for edition-currency marks, favicons, and OG cards
-
-**Layout & performance rules.** No component library CSS at all — only Tailwind utilities and our own layer. Above-fold imagery is responsive, width-constrained, and sized to the 360×640 reference viewport; fonts are subset to Arabic (and Latin) ranges and loaded with `font-display: swap`; no icon font (inline SVG or a small sprite); the cart tray hydrates lazily and never blocks first paint. The book page's nine FR-2 elements compose into one vertical hierarchy that fits 640 px of height with no scroll.
-
-**RTL as a build invariant.** The document is `lang="ar" dir="rtl"`; logical properties (`ms-`/`me-`, `ps-`/`pe-`, `text-start`) replace physical ones so no component carries a hardcoded left/right. French metadata is rendered with `dir="ltr"` on its own element — the faithful rendering DR-5 demands.
-
-### Customization Strategy
-
-**Theming by tokens, not by override.** There is exactly one place a Dar Al Afak visual decision can live: the token file. Components read tokens; they never branch on brand. A change of maroon, a change of the Arabic reading face, or a new stock-state color is a token edit, not a component audit.
-
-**Brand continuity, evolved — not replaced.** The legacy maroon, the pink breadcrumb habit, the phone-in-header, the "إصدارات جديدة" shelf, and the "الطبع الأخير" pill survive as tokens and components. Regulars and Google keep their muscle memory and their rankings; only the craft around them changes. The seal's oval stamp language becomes the Edition Passport's visual vocabulary, so the trust widget wears the publisher's own mark.
-
-**Extension is additive, not invasive.** New needs arrive as new primitives and new components in the kit — never as patches to a third-party library's internals. This keeps the codebase inspectable and keeps the owner's server maintainable without a framework expert (NFR-13, Zero-Nephew).
-
-**Cost we are consciously accepting.** The hybrid means we author the token layer and the custom components ourselves rather than receiving styled ones — more upfront work than adopting Material outright, and a moderate learning curve for whoever builds it. The trade is deliberate: the alternative is either a generic look (contradicting the brief) or hand-built accessibility (contradicting NFR-14).
-
-**Guardrails.**
-- Accessibility is never "later": primitives inherit AA behavior; custom components are audited against NFR-14 in the same release as the feature
-- Performance is a review gate, not an afterthought: every new component is measured against the ≤ 1 MB first-view and LCP ≤ 2.5 s budgets before merge
-- RTL regressions are bugs: no physical-direction utilities in review checklists
-- Every component ships with an Arabic string table (NFR-18), never an inline literal
+- **WhatsNewShelf** — the FR-32 surface: dat
