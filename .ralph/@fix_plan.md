@@ -317,7 +317,7 @@
   > AC: Given the Ansible fresh-VPS + seed-restore path, When exercised, Then it doubles as staging validation and the disaster-recovery rehearsal (the architecture's zero-cost, one-production-environment posture)
   > AC: Given the shop's secret material, When the deployment is inspected, Then secrets live only in the droplet's `.env` / rclone config — never in the repo
   > Spec: specs/planning-artifacts/epics.md#story-4-1
-- [ ] Story 4.2: Self-Hosted Observability Plane
+- [x] Story 4.2: Self-Hosted Observability Plane
   > As a **the owner**
   > I want **the shop's health visible on my own dashboards — with alerts that reach my pocket through the same channel orders will use**
   > So that **I know about problems before customers do, with zero SaaS bills**.

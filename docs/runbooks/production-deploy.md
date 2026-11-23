@@ -77,6 +77,13 @@ victorialogs/grafana/ntfy), a healthy API, and the prerendered home page. The
 builder logs its first `react-router build` and then polls every 10 s.
 
 Grafana is at `https://<domain>/grafana/` (credentials in `/srv/dalfk/.env`).
+The `dalfk-health` dashboard covers request rate, error rate, latency p95,
+ingest-queue health, and severity-filtered error logs. Alert rules notify the
+`dalfk-alerts` contact point, which fans out to the ACL-protected ntfy
+`orders` topic and the shop's mailbox (`ALERT_EMAIL`, default
+`DALFK_SMTP_FROM`). The admin's «الإحصاءات» page reads the shop's own
+`analytics_events` / `change_log` tables — no third-party tracker.
+
 ntfy is at `https://<domain>/ntfy`; the device token was written once to
 `/etc/dalfk/ntfy-orders-token` (0600) — copy it to the staff phone's ntfy app.
 

@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: dalfk-health
+    orgId: 1
+    folder: Dalfk
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

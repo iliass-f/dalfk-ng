@@ -80,6 +80,14 @@ class Settings(BaseSettings):
     email_poll_seconds: int = 15
 
     otel_enabled: bool = True
+    # Story 4.2 — export OTLP to the self-hosted Victoria plane. These are
+    # full signal URLs (…/opentelemetry/v1/metrics, …/v1/logs). Empty means
+    # "instrument locally but export nowhere" (local dev, tests).
+    otel_service_name: str = "dalfk-ng-api"
+    otel_metrics_endpoint: str = ""
+    otel_logs_endpoint: str = ""
+    otel_export_interval_seconds: int = 10
+    request_log_enabled: bool = True
     sql_echo: bool = False
 
     @property

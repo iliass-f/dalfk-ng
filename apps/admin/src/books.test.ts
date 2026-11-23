@@ -16,15 +16,15 @@ describe("books list URLs", () => {
 });
 
 describe("admin shell guard rails", () => {
-  it("navigates only to shipped surfaces (no dead ledger/stats links)", () => {
-    expect(ADMIN_NAV_ITEMS.map((item) => item.to)).toEqual(["/books"]);
+  it("navigates only to shipped surfaces (no dead ledger/ingest links)", () => {
+    expect(ADMIN_NAV_ITEMS.map((item) => item.to)).toEqual(["/books", "/stats"]);
     expect(ADMIN_MANAGER_NAV_ITEMS.map((item) => item.to)).toEqual([
       "/accounts",
     ]);
     const all = [...ADMIN_NAV_ITEMS, ...ADMIN_MANAGER_NAV_ITEMS].map(
       (item) => item.to,
     );
-    for (const unshipped of ["/ledger", "/stats", "/ingest", "/settings"]) {
+    for (const unshipped of ["/ledger", "/ingest", "/settings"]) {
       expect(all).not.toContain(unshipped);
     }
   });

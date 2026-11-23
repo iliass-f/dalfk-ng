@@ -94,6 +94,8 @@ def test_ingest_jobs_status_is_owned_by_the_runner() -> None:
         "server/app/models/__init__.py",
         "server/app/models/ingest.py",
         "server/app/services/media/jobs.py",
+        # Story 4.2: read-only observability gauges; never constructs/changes.
+        "server/app/services/media/health.py",
     }
     offenders: list[str] = []
     for path in sorted(APP_ROOT.rglob("*.py")):

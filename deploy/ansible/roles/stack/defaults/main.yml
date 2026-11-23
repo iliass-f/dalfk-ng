@@ -15,3 +15,13 @@ ghcr_username: "{{ lookup('env', 'GHCR_USERNAME') | default('', true) }}"
 ghcr_token: "{{ lookup('env', 'GHCR_TOKEN') | default('', true) }}"
 
 dalfk_compose_file: /srv/dalfk/compose.yaml
+
+# Where Grafana's email alert leg sends. Defaults to the shop's SMTP sender.
+dalfk_alert_email: >-
+  {{
+    lookup('env', 'ALERT_EMAIL')
+    | default(
+        lookup('env', 'DALFK_SMTP_FROM') | default('owner@' ~ site_domain, true),
+        true,
+      )
+  }}

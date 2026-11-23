@@ -27,6 +27,7 @@ from app.models.staff import StaffAccount
 from app.routers.auth import current_staff
 from app.services import admin_catalog, catalog, staff
 from app.services import freeze as freeze_service
+from app.services import stats as stats_service
 from app.services.catalog import CatalogError
 from app.services.media import errors as media_errors
 from app.services.media import jobs as media_jobs
@@ -234,6 +235,17 @@ def _resolve_relations(
             )
         authors = [by_id[author_id] for author_id in ids]
     return category, authors
+
+
+@router.get("/stats")
+def get_stats(
+    request: Request,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """The owner's own numbers: analytics_events + change_log, no tracker."""
+    with session_scope_for(request.app.state.settings) as session:
+        payload = stats_service.overview(session)
+    return JSONResponse(payload)
 
 
 @router.get("/books")

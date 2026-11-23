@@ -304,8 +304,94 @@ def test_grafana_provisions_the_self_hosted_datasources() -> None:
     assert "victoriametrics" in text
     assert "victorialogs" in text
     assert "prometheus" in text
+    assert "uid: victoriametrics" in text
+    assert "uid: victorialogs" in text
     # VictoriaLogs ships as a Grafana plugin; the image must install it.
     assert "victoriametrics-logs-datasource" in _service_block("grafana")
+
+
+def test_grafana_dashboards_cover_the_health_contract() -> None:
+    import json
+
+    dashboards = DEPLOY / "grafana" / "provisioning" / "dashboards"
+    provider = (dashboards / "dashboards.yaml").read_text(encoding="utf-8")
+    assert "path: /etc/grafana/provisioning/dashboards/json" in provider
+
+    dashboard = json.loads(
+        (dashboards / "json" / "dalfk-health.json").read_text(encoding="utf-8")
+    )
+    assert dashboard["uid"] == "dalfk-health"
+    assert dashboard["title"]
+    rendered = json.dumps(dashboard, ensure_ascii=False)
+    for metric in (
+        "http_server_request_duration_seconds_count",
+        "http_server_request_duration_seconds_bucket",
+        "histogram_quantile",
+        "dalfk_ingest_jobs",
+        "dalfk_ingest_oldest_pending_seconds",
+    ):
+        assert metric in rendered, f"dashboard is missing {metric}"
+
+    titles = [panel["title"] for panel in dashboard["panels"]]
+    assert any("request rate" in title for title in titles)
+    assert any("error rate" in title for title in titles)
+    assert any("latency" in title for title in titles)
+    assert any("ingest" in title for title in titles)
+    # The error-log panel is severity-filtered over VictoriaLogs.
+    assert "severity_text:error" in rendered
+
+
+def test_grafana_alerts_notify_ntfy_and_email_for_the_required_faults() -> None:
+    alerting = DEPLOY / "grafana" / "provisioning" / "alerting"
+    rules = (alerting / "alert-rules.yaml").read_text(encoding="utf-8")
+
+    for uid in (
+        "dalfk-error-rate",
+        "dalfk-latency-p95",
+        "dalfk-backup-stale",
+    ):
+        assert uid in rules
+    # Error-rate and latency thresholds are real expressions, not placeholders.
+    assert "http_response_status_code=~\"5..\"" in rules
+    assert "histogram_quantile(0.95" in rules
+    assert "dalfk_backup_last_success_timestamp_seconds" in rules
+    # One contact point carries both channels and all rules use it.
+    assert rules.count("receiver: dalfk-alerts") == rules.count("notification_settings:")
+    assert "noDataState: OK" in rules
+
+
+def test_alert_contact_points_are_templated_with_the_generated_ntfy_token() -> None:
+    template = (
+        DEPLOY
+        / "grafana"
+        / "provisioning"
+        / "alerting"
+        / "contact-points.yaml.j2"
+    ).read_text(encoding="utf-8")
+
+    assert "name: dalfk-alerts" in template
+    assert "type: webhook" in template
+    assert "http://ntfy:80/orders" in template
+    assert "authorization_credentials: \"{{ dalfk_ntfy_token }}\"" in template
+    assert "type: email" in template
+    assert "{{ dalfk_alert_email }}" in template
+
+    stack = _role("stack")
+    assert "contact-points.yaml.j2" in stack
+    assert "ntfy-orders-token" in stack
+    assert "--force-recreate grafana" in stack
+
+
+def test_compose_wires_otlp_exporters_and_grafana_smtp() -> None:
+    app = _service_block("app")
+    assert "DALFK_OTEL_METRICS_ENDPOINT: http://victoriametrics:8428/opentelemetry/v1/metrics" in app
+    assert "DALFK_OTEL_LOGS_ENDPOINT: http://victorialogs:9428/opentelemetry/v1/logs" in app
+
+    grafana = _service_block("grafana")
+    assert "GF_SMTP_ENABLED" in grafana
+    assert "GF_SMTP_HOST" in grafana
+    assert "GF_SMTP_FROM_ADDRESS" in grafana
+    assert "GF_ALERTING_ENABLED" in grafana
 
 
 def test_the_owner_runbook_documents_one_command() -> None:

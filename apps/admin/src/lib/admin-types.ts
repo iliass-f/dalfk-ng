@@ -176,3 +176,22 @@ export interface AccountQrPayload {
   account: StaffAccountSummary;
   qr: string;
 }
+
+/** Story 4.2 — one event kind's count and latest occurrence. */
+export interface StatsEventRow {
+  event: string;
+  count: number;
+  lastAt: string | null;
+}
+
+export interface AdminStatsPayload {
+  generatedAt: string;
+  analytics: {
+    total: number;
+    events: StatsEventRow[];
+  };
+  catalog: {
+    total: number;
+    events: StatsEventRow[];
+  };
+}

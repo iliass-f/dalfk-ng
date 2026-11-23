@@ -38,6 +38,10 @@ services:
       DALFK_PUBLIC_ORIGIN: ${DALFK_PUBLIC_ORIGIN}
       DALFK_INTERNAL_API_TOKEN: ${DALFK_INTERNAL_API_TOKEN}
       DALFK_OTEL_ENABLED: ${DALFK_OTEL_ENABLED:-true}
+      # Story 4.2: OTLP straight to the on-VPS Victoria plane (no SaaS).
+      DALFK_OTEL_METRICS_ENDPOINT: http://victoriametrics:8428/opentelemetry/v1/metrics
+      DALFK_OTEL_LOGS_ENDPOINT: http://victorialogs:9428/opentelemetry/v1/logs
+      DALFK_OTEL_SERVICE_NAME: dalfk-ng-api
     volumes:
       - data:/data
       - media:/media
@@ -141,6 +145,16 @@ services:
       GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL}
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_INSTALL_PLUGINS: victoriametrics-logs-datasource
+      # Story 4.2: the email leg of the alert contact point uses the shop's
+      # own mailbox; leave disabled until SMTP is configured.
+      GF_SMTP_ENABLED: ${GRAFANA_SMTP_ENABLED:-false}
+      GF_SMTP_HOST: ${DALFK_SMTP_HOST}:${DALFK_SMTP_PORT}
+      GF_SMTP_USER: ${DALFK_SMTP_USERNAME}
+      GF_SMTP_PASSWORD: ${DALFK_SMTP_PASSWORD}
+      GF_SMTP_FROM_ADDRESS: ${DALFK_SMTP_FROM}
+      GF_SMTP_FROM_NAME: Dar Al Afak
+      GF_ALERTING_ENABLED: "true"
+      GF_UNIFIED_ALERTING_ENABLED: "true"
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro

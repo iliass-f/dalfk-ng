@@ -1,0 +1,98 @@
+{
+  "uid": "dalfk-health",
+  "title": "دار الآفاق — صحة النظام",
+  "description": "Self-hosted health: request rate, error rate, latency p95, ingest queue, error logs.",
+  "tags": ["dalfk", "self-hosted"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "معدل الطلبات — request rate",
+      "description": "sum(rate(http_server_request_duration_seconds_count[5m]))",
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_request_duration_seconds_count[5m]))",
+          "legendFormat": "requests/s"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "نسبة الأخطاء — error rate",
+      "description": "5xx share of all requests over 5m.",
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count[5m])), 0.001)",
+          "legendFormat": "5xx share"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "زمن الاستجابة p95 — latency",
+      "description": "histogram_quantile(0.95, ...) over 5m.",
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_request_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "طابور الإدخال — ingest jobs",
+      "description": "Live counts by ingest lifecycle status; oldest pending age in seconds.",
+      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (dalfk_ingest_jobs)",
+          "legendFormat": "{{status}}"
+        },
+        {
+          "refId": "B",
+          "expr": "dalfk_ingest_oldest_pending_seconds",
+          "legendFormat": "oldest pending (s)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "logs",
+      "title": "أخطاء الخدمة — error logs",
+      "description": "Severity-filtered request errors from VictoriaLogs.",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "severity_text:error OR severity_text:critical",
+          "legendFormat": "errors"
+        }
+      ],
+      "options": { "showTime": true, "wrapLogMessage": true }
+    }
+  ]
+}

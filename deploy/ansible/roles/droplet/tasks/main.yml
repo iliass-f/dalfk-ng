@@ -5,7 +5,8 @@
       - do_api_token | length > 0
     fail_msg: >-
       DO_API_TOKEN is required. Create a token with droplet:create,
-      droplet:read and ssh_key:read only, then put it in provision.env.
+      droplet:read, ssh_key:read and firewall:read only, then put it in
+      provision.env.
 
 - name: Require at least one SSH key to inject
   ansible.builtin.assert:

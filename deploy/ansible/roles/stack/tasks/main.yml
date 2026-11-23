@@ -115,7 +115,7 @@
   ansible.builtin.command:
     cmd: >-
       docker compose -f {{ dalfk_compose_file }} up -d --remove-orphans --no-deps
-      app caddy victoriametrics victorialogs grafana ntfy
+      app caddy victoriametrics victorialogs ntfy
     chdir: /srv/dalfk
   changed_when: true
 
@@ -129,3 +129,30 @@
   register: dalfk_ntfy_provision
   changed_when: "'already present' not in dalfk_ntfy_provision.stdout"
   no_log: true
+
+- name: Read the ntfy device token for the Grafana alert contact point
+  ansible.builtin.slurp:
+    src: /etc/dalfk/ntfy-orders-token
+  register: dalfk_ntfy_token_file
+  no_log: true
+
+- name: Set the alert contact-point secrets
+  ansible.builtin.set_fact:
+    dalfk_ntfy_token: "{{ dalfk_ntfy_token_file.content | b64decode | trim }}"
+  no_log: true
+
+- name: Render the Grafana alert contact points (ntfy + email)
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../grafana/provisioning/alerting/contact-points.yaml.j2"
+    dest: /srv/dalfk/grafana/provisioning/alerting/contact-points.yaml
+    owner: root
+    group: root
+    mode: "0640"
+  no_log: true
+
+- name: Start Grafana with the dashboards, alert rules and contact points
+  ansible.builtin.command:
+    cmd: >-
+      docker compose -f {{ dalfk_compose_file }} up -d --no-deps --force-recreate grafana
+    chdir: /srv/dalfk
+  changed_when: true

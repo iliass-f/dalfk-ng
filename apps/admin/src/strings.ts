@@ -3,8 +3,8 @@
  *
  * Labels are outcome-named and RTL-first; machine codes never reach a staff
  * member. Nav entries exist only for surfaces whose stories have shipped —
- * the ledger (5.x), stats (4.2), ingest (2.5) and accounts (2.6) are added to
- * this list when they land, never as disabled or dead links first.
+ * the ledger (5.x) and ingest (2.5) are added to this list when they land,
+ * never as disabled or dead links first.
  */
 
 export const adminStrings = {
@@ -12,6 +12,7 @@ export const adminStrings = {
   skipToContent: "تجاوز إلى المحتوى",
   primaryNav: "التنقل الرئيسي",
   booksNav: "الكتب",
+  statsNav: "الإحصاءات",
   accountsNav: "حسابات الفريق",
   signedInAs: "مسجّل باسم",
   logout: "تسجيل الخروج",
@@ -179,6 +180,7 @@ export const mediaStrings = {
 /** Only shipped surfaces may be navigable (Story 2.2 acceptance). */
 export const ADMIN_NAV_ITEMS = [
   { to: "/books", label: adminStrings.booksNav },
+  { to: "/stats", label: adminStrings.statsNav },
 ] as const;
 
 /** Manager-only entries; the shell renders these only with the flag. */
@@ -247,3 +249,56 @@ export const recoveryStrings = {
   accountRequired: "أدخل اسم حساب المالك أولًا.",
   generic: "تعذّر إتمام الطلب. أعد المحاولة.",
 } as const;
+
+/**
+ * Story 4.2 — the stats surface. Plain records from the shop's own event log:
+ * no charts, no counters that pretend to be a dashboard, and no raw machine
+ * event names in front of staff.
+ */
+export const statsStrings = {
+  title: "الإحصاءات",
+  intro:
+    "أرقام المتجر من سجلّه الخاص: استخدام الصفحات وحركة الكتالوج. لا متتبّعات خارجية.",
+  analyticsTitle: "أحداث الاستخدام",
+  catalogTitle: "حركة الكتالوج",
+  eventHeader: "الحدث",
+  countHeader: "العدد",
+  lastHeader: "آخر مرة",
+  total: (count: number) => `${count} إجمالًا`,
+  emptyAnalytics:
+    "لا توجد أحداث استخدام بعد. ستظهر هنا مع أول نقرة تواصل أو مسح رمز.",
+  emptyCatalog: "لا تغييرات مسجّلة بعد.",
+  loading: "جارٍ تحميل الإحصاءات…",
+  generatedAt: "وقت القراءة:",
+  unknownEvent: "نشاط آخر",
+} as const;
+
+const EVENT_LABELS: Record<string, string> = {
+  // Product events (analytics_events), from later epics too.
+  contact_tap: "نقرة تواصل",
+  qr_scan: "مسح رمز QR",
+  campaign_landing: "زيارة حملة",
+  search_inside: "بحث داخل الكتاب",
+  // Catalog/account activity (change_log).
+  edition_published: "نشر طبعة",
+  edition_cloned: "نسخ طبعة",
+  edition_superseded: "استبدال طبعة",
+  stock_changed: "تغيّر المخزون",
+  media_ingested: "إدخال وسائط",
+  media_ingest_queued: "وسائط في الانتظار",
+  media_ingest_failed: "فشل إدخال وسائط",
+  media_ingest_retried: "إعادة محاولة وسائط",
+  media_audit_completed: "تدقيق الوسائط",
+  user_created: "إنشاء حساب",
+  user_deactivated: "إيقاف حساب",
+  totp_re_issued: "إعادة إصدار رمز",
+  owner_credentials_updated: "تحديث بيانات المالك",
+  admin_frozen: "تجميد الإدارة",
+  admin_unfrozen: "فك تجميد الإدارة",
+  site_asset_updated: "تحديث أصل الموقع",
+};
+
+/** Staff never see a snake_case machine name. */
+export function eventLabel(event: string): string {
+  return EVENT_LABELS[event] ?? statsStrings.unknownEvent;
+}

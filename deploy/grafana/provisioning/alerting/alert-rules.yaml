@@ -1,0 +1,224 @@
+apiVersion: 1
+
+# Story 4.2 — alert rules for the self-hosted plane. Every rule notifies the
+# `dalfk-alerts` contact point (ntfy webhook + email), provisioned from the
+# Ansible template; the backup rule stays dormant (NoData = OK) until Story
+# 4.3 starts emitting `dalfk_backup_last_success_timestamp_seconds`.
+groups:
+  - orgId: 1
+    name: dalfk-health
+    folder: Dalfk
+    interval: 1m
+    rules:
+      - uid: dalfk-error-rate
+        title: "ارتفاع نسبة الأخطاء — error rate above 5%"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              editorMode: code
+              expr: >-
+                sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+                / clamp_min(sum(rate(http_server_request_duration_seconds_count[5m])), 0.001)
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              legendFormat: __auto
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.05]
+                  operator:
+                    type: and
+                  query:
+                    params: [C]
+                  reducer:
+                    type: last
+                  type: query
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        annotations:
+          summary: "نسبة أخطاء الخادم تجاوزت 5% خلال خمس دقائق."
+          description: "5xx share of requests is above 5%; check VictoriaLogs severity=error."
+        labels:
+          severity: critical
+        notification_settings:
+          receiver: dalfk-alerts
+        isPaused: false
+
+      - uid: dalfk-latency-p95
+        title: "بطء الاستجابة — p95 latency above 1s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              editorMode: code
+              expr: >-
+                histogram_quantile(0.95,
+                sum(rate(http_server_request_duration_seconds_bucket[5m])) by (le))
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              legendFormat: __auto
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [1.0]
+                  operator:
+                    type: and
+                  query:
+                    params: [C]
+                  reducer:
+                    type: last
+                  type: query
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        annotations:
+          summary: "زمن استجابة الصفحات p95 تجاوز ثانية واحدة خلال عشر دقائق."
+          description: "p95 latency is above 1s; check the app and the builder."
+        labels:
+          severity: warning
+        notification_settings:
+          receiver: dalfk-alerts
+        isPaused: false
+
+      - uid: dalfk-backup-stale
+        title: "نسخة احتياطية متأخرة — backup older than 36h"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              editorMode: code
+              expr: time() - dalfk_backup_last_success_timestamp_seconds
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              legendFormat: __auto
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [129600]
+                  operator:
+                    type: and
+                  query:
+                    params: [C]
+                  reducer:
+                    type: last
+                  type: query
+        # Story 4.3 emits the metric; until then NoData must not page anyone.
+        noDataState: OK
+        execErrState: Error
+        for: 1h
+        annotations:
+          summary: "لم تُسجَّل نسخة احتياطية ناجحة منذ أكثر من 36 ساعة."
+          description: "No successful backup in 36h; open the backup status screen."
+        labels:
+          severity: critical
+        notification_settings:
+          receiver: dalfk-alerts
+        isPaused: false
+
+      - uid: dalfk-ingest-failures
+        title: "فشل إدخال الوسائط — ingest failures"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              editorMode: code
+              expr: sum(dalfk_ingest_jobs{status="failed"})
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              legendFormat: __auto
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  query:
+                    params: [C]
+                  reducer:
+                    type: last
+                  type: query
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        annotations:
+          summary: "توجد مهام إدخال وسائط فاشلة."
+          description: "Ingest jobs are failing; check the Scanner Bridge job list."
+        labels:
+          severity: warning
+        notification_settings:
+          receiver: dalfk-alerts
+        isPaused: false

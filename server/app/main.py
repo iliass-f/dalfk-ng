@@ -21,6 +21,10 @@ from starlette.types import Scope
 from app import __version__
 from app.config import Settings, get_settings
 from app.db import session_scope_for
+from app.observability import (
+    RequestLogMiddleware,
+    configure_observability,
+)
 from app.routers import admin, auth, health, internal, search, suggest
 from app.services import notify
 from app.services.media import jobs as media_jobs
@@ -85,6 +89,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         await notify.stop_worker_loop(email_task)
         if scheduler is not None:
             scheduler.shutdown(wait=False)
+        observability = getattr(app.state, "observability", None)
+        if observability is not None:
+            observability.shutdown()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -100,6 +107,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=None if settings.is_production else "/api/openapi.json",
     )
     app.state.settings = settings
+    # Story 4.2: every request logs a correlation ID/route/latency line and
+    # echoes X-Request-ID; OTLP export goes to the self-hosted Victoria plane.
+    app.add_middleware(
+        RequestLogMiddleware, enabled=settings.request_log_enabled
+    )
+    observability = configure_observability(app, settings)
     # One window per app instance: tests can reset it without leaking counts
     # into another deployment of the same process.
     app.state.search_rate_limiter = SlidingWindowLimiter()
@@ -132,11 +145,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     if settings.otel_enabled:
-        FastAPIInstrumentor.instrument_app(
-            app,
-            excluded_urls="api/health",
-            tracer_provider=None,
-        )
+        if observability.meter_provider is not None:
+            FastAPIInstrumentor.instrument_app(
+                app,
+                excluded_urls="api/health",
+                meter_provider=observability.meter_provider,
+            )
+        else:
+            FastAPIInstrumentor.instrument_app(
+                app, excluded_urls="api/health"
+            )
         logger.info("OpenTelemetry FastAPI instrumentation enabled")
 
     return app

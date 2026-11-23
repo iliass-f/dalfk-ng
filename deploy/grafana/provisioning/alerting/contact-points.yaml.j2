@@ -1,0 +1,24 @@
+apiVersion: 1
+
+# Rendered by Ansible after the ntfy orders-topic token exists (Story 4.1) and
+# mounted read-only into Grafana. One contact point carries both channels:
+# the ACL-protected ntfy topic and the shop's email inbox — one notification
+# subsystem, several uses (NFR-11's parrot reuses the same topic).
+contactPoints:
+  - orgId: 1
+    name: dalfk-alerts
+    receivers:
+      - uid: dalfk-ntfy
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: "http://ntfy:80/orders"
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: "{{ dalfk_ntfy_token }}"
+      - uid: dalfk-email
+        type: email
+        disableResolveMessage: false
+        settings:
+          addresses: "{{ dalfk_alert_email }}"
+          singleEmail: false

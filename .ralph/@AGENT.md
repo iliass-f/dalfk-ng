@@ -409,8 +409,8 @@ shop's mailbox.
   Settings: `DALFK_OTEL_METRICS_ENDPOINT`, `DALFK_OTEL_LOGS_ENDPOINT`,
   `DALFK_OTEL_SERVICE_NAME`, `DALFK_OTEL_EXPORT_INTERVAL_SECONDS`. Empty
   endpoints mean local-only; `deploy/compose.yaml` points them at
-  `http://victoriametrics:8428/opentelemetry` and
-  `http://victorialogs:9428/opentelemetry`. Export failures never block a
+  `http://victoriametrics:8428/opentelemetry/v1/metrics` and
+  `http://victorialogs:9428/opentelemetry/v1/logs`. Export failures never block a
   request.
 - **Metrics** — FastAPI instrumentation emits
   `http_server_request_duration_seconds_{count,bucket}` with
