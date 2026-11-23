@@ -12,6 +12,7 @@ import type { Route } from "./+types/root";
 import "./app.css";
 import { FONT_PRELOADS } from "./fonts";
 import { DocumentShell } from "./shell";
+import { SealDefs } from "@dalfk/ui";
 import { rootStrings } from "./strings";
 
 export const links: Route.LinksFunction = () => [
@@ -36,6 +37,8 @@ export function Layout({ children }: { children: ReactNode }) {
         </>
       }
     >
+      {/* The seal sprite: one definition per document, every <Seal> a <use>. */}
+      <SealDefs />
       {children}
     </DocumentShell>
   );

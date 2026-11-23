@@ -21,7 +21,12 @@ export {
   type RecordBlockProps,
   type RecordBlockVariant,
 } from "./RecordBlock/RecordBlock";
-export { Seal, type SealProps } from "./Seal/Seal";
+export {
+  Seal,
+  SealDefs,
+  type SealDefsProps,
+  type SealProps,
+} from "./Seal/Seal";
 export {
   StockChip,
   type StockChipProps,

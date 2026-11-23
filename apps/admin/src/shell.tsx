@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Form, Link, NavLink } from "react-router";
 
-import { Seal, cx } from "@dalfk/ui";
+import { Seal, SealDefs, cx } from "@dalfk/ui";
 
 import type { StaffAccount } from "./lib/api";
 import {
@@ -36,6 +36,7 @@ export interface AdminShellProps {
 export function AdminShell({ account, children }: AdminShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-paper text-ink">
+      <SealDefs />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-14 focus:items-center focus:border focus:border-brand-700 focus:bg-paper focus:px-4 focus:font-sans-ar focus:text-body focus:text-brand-900"

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Form, redirect, useActionData, useNavigation } from "react-router";
 
-import { Seal } from "@dalfk/ui";
+import { Seal, SealDefs } from "@dalfk/ui";
 
 import { ApiError, apiFetch, fetchSession, loginAccount } from "../lib/api";
 import { RouteErrorBoundary } from "./root";
@@ -113,6 +113,7 @@ export default function LoginRoute() {
 
   return (
     <main className="mx-auto w-full max-w-md px-4 py-16">
+      <SealDefs />
       <div className="flex items-center gap-2 text-brand-900">
         <Seal size={32} />
         <span className="font-naskh text-h3 font-bold">{adminStrings.brand}</span>

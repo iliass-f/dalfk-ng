@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, redirect, useLoaderData } from "react-router";
 
-import { Seal } from "@dalfk/ui";
+import { Seal, SealDefs } from "@dalfk/ui";
 
 import { ApiError, apiFetch } from "../lib/api";
 import { adminStrings, recoveryStrings } from "../strings";
@@ -45,6 +45,7 @@ export default function RecoverRoute() {
 
   return (
     <main className="mx-auto w-full max-w-md px-4 py-16">
+      <SealDefs />
       <div className="flex items-center gap-2 text-brand-900">
         <Seal size={32} />
         <span className="font-naskh text-h3 font-bold">{adminStrings.brand}</span>
