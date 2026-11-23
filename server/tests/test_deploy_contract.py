@@ -11,6 +11,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CADDYFILE = (REPO_ROOT / "deploy" / "Caddyfile").read_text(encoding="utf-8")
+# Story 4.1: the site directives (headers/CSP, routes, caching) live once in
+# the shared snippet imported by both the dev and production Caddyfiles.
+SITE_CADDYFILE = (REPO_ROOT / "deploy" / "caddy" / "site.caddy").read_text(
+    encoding="utf-8"
+)
+CADDY = CADDYFILE + "\n" + SITE_CADDYFILE
 COMPOSE = (REPO_ROOT / "deploy" / "compose.dev.yaml").read_text(encoding="utf-8")
 ENV_EXAMPLE = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
 
@@ -45,16 +51,16 @@ REQUIRED_HEADERS = {
 
 def test_security_headers_are_set_at_the_proxy() -> None:
     for header, value in REQUIRED_HEADERS.items():
-        assert header in CADDYFILE, f"missing {header} in Caddyfile"
-        assert value in CADDYFILE, f"unexpected {header} value in Caddyfile"
+        assert header in CADDY, f"missing {header} in the Caddy config"
+        assert value in CADDY, f"unexpected {header} value in the Caddy config"
 
 
 def test_csp_amendment_carries_a_dated_justification() -> None:
-    assert "2026-11-23" in CADDYFILE, "the CSP amendment must record its decision date"
-    assert "hydration" in CADDYFILE.lower(), (
+    assert "2026-11-23" in CADDY, "the CSP amendment must record its decision date"
+    assert "hydration" in CADDY.lower(), (
         "the comment must name the RR7 hydration reason for 'unsafe-inline'"
     )
-    assert "script-src 'self' 'unsafe-inline'" in CADDYFILE
+    assert "script-src 'self' 'unsafe-inline'" in CADDY
 
 
 def test_every_declared_csp_matches_the_amended_policy() -> None:
@@ -85,11 +91,12 @@ def test_every_declared_csp_matches_the_amended_policy() -> None:
 def test_the_dev_stack_emits_the_checked_in_caddyfile() -> None:
     """compose.dev.yaml is the local prod-like stack; it must serve this policy."""
     assert "./Caddyfile:/etc/caddy/Caddyfile:ro" in COMPOSE
+    assert "./caddy/site.caddy:/etc/caddy/site.caddy:ro" in COMPOSE
 
 
 def test_api_and_admin_are_noindexed() -> None:
-    api_block = re.search(r"@api path /api/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
-    admin_block = re.search(r"@admin path /admin /admin/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
+    api_block = re.search(r"@api path /api/\*.*?\n\t\}", CADDY, re.DOTALL)
+    admin_block = re.search(r"@admin path /admin /admin/\*.*?\n\t\}", CADDY, re.DOTALL)
 
     assert api_block, "Caddyfile must route /api/*"
     assert admin_block, "Caddyfile must route /admin and /admin/*"
@@ -98,27 +105,28 @@ def test_api_and_admin_are_noindexed() -> None:
 
 
 def test_caddy_is_the_static_file_server_of_record() -> None:
-    assert "file_server" in CADDYFILE
-    assert "root * /srv/web-static" in CADDYFILE
-    assert "reverse_proxy app:8000" in CADDYFILE
+    assert "file_server" in CADDY
+    assert "root * /srv/web-static" in CADDY
+    assert "reverse_proxy app:8000" in CADDY
+    # TLS is the one deliberate difference: dev uses Caddy's local CA.
     assert "tls internal" in CADDYFILE
 
 
 def test_internal_api_is_never_exposed_by_the_proxy() -> None:
     internal_block = re.search(
-        r"@internal path /api/internal/\*.*?\n\t\}", CADDYFILE, re.DOTALL
+        r"@internal path /api/internal/\*.*?\n\t\}", CADDY, re.DOTALL
     )
     assert internal_block, "Caddyfile must answer /api/internal/* before the proxy"
     block = internal_block.group(0)
     assert 'respond "Not Found" 404' in block
     assert "reverse_proxy" not in block
     # The prefix is matched before the /api/* proxy rule.
-    assert CADDYFILE.index("/api/internal/*") < CADDYFILE.index("@api path /api/*")
+    assert CADDY.index("/api/internal/*") < CADDY.index("@api path /api/*")
 
 
 def test_static_caching_follows_the_rebuild_contract() -> None:
-    assets_block = re.search(r"handle /assets/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
-    html_block = re.search(r"\n\thandle \{.*?\n\t\}", CADDYFILE, re.DOTALL)
+    assets_block = re.search(r"handle /assets/\*.*?\n\t\}", CADDY, re.DOTALL)
+    html_block = re.search(r"\n\thandle \{.*?\n\t\}", CADDY, re.DOTALL)
 
     assert assets_block, "Caddyfile must special-case hashed assets"
     assert "max-age=31536000, immutable" in assets_block.group(0)
@@ -139,7 +147,7 @@ def test_builder_is_a_long_running_debounced_service() -> None:
 
 
 def test_media_is_served_immutably_from_the_hash_versioned_volume() -> None:
-    media_block = re.search(r"handle_path /media/\*.*?\n\t\}", CADDYFILE, re.DOTALL)
+    media_block = re.search(r"handle_path /media/\*.*?\n\t\}", CADDY, re.DOTALL)
 
     assert media_block, "Caddyfile must serve /media/* from the pipeline volume"
     assert "root * /media" in media_block.group(0)

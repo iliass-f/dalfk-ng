@@ -1,0 +1,179 @@
+# Production stack (Story 4.1) — one 1 GB Debian 13 droplet.
+#
+# Seven services, every one bounded: the app (the only database writer) gets
+# the largest cap because Ghostscript/Pillow ingest spikes live inside it; the
+# builder's Node heap is capped separately; Caddy is the static server of
+# record; VictoriaMetrics/VictoriaLogs/Grafana are the self-hosted telemetry
+# plane; ntfy is the notification plane. The Ansible role provisions ≥ 4 GB of
+# swap and the builder defers while ingest is active, because at this envelope
+# the dangerous coincidence (full rebuild × large-summary ingest) must be
+# budgeted, not hoped away (Story 4.5 measures it).
+#
+# Built and pushed by CI to GHCR; the droplet only pulls. Secrets arrive in
+# /srv/dalfk/.env, written by Ansible with mode 0600 — never in this file.
+
+name: dalfk-ng
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    image: ${DALFK_IMAGE:-ghcr.io/iliass-f/dalfk-ng:latest}
+    env_file:
+      - .env
+    environment:
+      DALFK_ENVIRONMENT: production
+      DALFK_DATABASE_URL: sqlite:////data/dalfk.db
+      DALFK_MEDIA_ROOT: /media
+      # Staged uploads must stay outside the served media volume (DR-1).
+      DALFK_INGEST_STAGING_ROOT: /ingest-staging
+      DALFK_MEDIA_PROCESS_POOL: "true"
+      DALFK_WEB_STATIC_ROOT: /srv/web-static
+      DALFK_ADMIN_ROOT: /srv/admin
+      DALFK_ADMIN_FREEZE_FILE: /data/admin-frozen
+      DALFK_PUBLIC_ORIGIN: ${DALFK_PUBLIC_ORIGIN}
+      DALFK_INTERNAL_API_TOKEN: ${DALFK_INTERNAL_API_TOKEN}
+      DALFK_OTEL_ENABLED: ${DALFK_OTEL_ENABLED:-true}
+    volumes:
+      - data:/data
+      - media:/media
+      - ingest-staging:/ingest-staging
+      # Story 4.1's seed-restore reads the legacy dump/media through one-off
+      # containers; the bind is read-only and does not exist after the import.
+      - ./seed:/seed:ro
+    # Sized above the ingest spike (Ghostscript/Pillow run in this process).
+    mem_limit: 448m
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+
+  # The debounced `react-router build` builder. Its start is the deployment's
+  # first on-droplet prerender against the live DB (architecture decision #1).
+  builder:
+    image: ${DALFK_BUILDER_IMAGE:-ghcr.io/iliass-f/dalfk-ng-builder:latest}
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DALFK_INTERNAL_API_TOKEN: ${DALFK_INTERNAL_API_TOKEN}
+      DALFK_PUBLIC_ORIGIN: ${DALFK_PUBLIC_ORIGIN}
+      # The 1 GB envelope: a rebuild may never invite the OOM killer that would
+      # take the single writer down. The image default is 448; this is tighter.
+      NODE_OPTIONS: --max-old-space-size=256
+    volumes:
+      - web-static:/srv/web-static
+    mem_limit: 320m
+    restart: unless-stopped
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2.11
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/prod.caddy:/etc/caddy/Caddyfile:ro
+      - ./caddy/site.caddy:/etc/caddy/site.caddy:ro
+      - ./redirects:/etc/caddy/redirects:ro
+      - web-static:/srv/web-static:ro
+      - media:/media:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    mem_limit: 96m
+    restart: unless-stopped
+    logging: *default-logging
+
+  # Self-hosted observability trio (Story 4.2 fills dashboards/alerts).
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.115.0
+    command:
+      - "-storageDataPath=/victoria-metrics-data"
+      - "-retentionPeriod=30d"
+      - "-httpListenAddr=:8428"
+    volumes:
+      - victoria-metrics-data:/victoria-metrics-data
+    mem_limit: 96m
+    restart: unless-stopped
+    logging: *default-logging
+
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.54.0
+    command:
+      - "-storageDataPath=/victoria-logs-data"
+      - "-retentionPeriod=30d"
+      - "-httpListenAddr=:9428"
+    volumes:
+      - victoria-logs-data:/victoria-logs-data
+    mem_limit: 96m
+    restart: unless-stopped
+    logging: *default-logging
+
+  grafana:
+    image: grafana/grafana-oss:11.6.0
+    depends_on:
+      - victoriametrics
+      - victorialogs
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_INSTALL_PLUGINS: victoriametrics-logs-datasource
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    mem_limit: 160m
+    restart: unless-stopped
+    logging: *default-logging
+
+  # ntfy is ACL-first: deny-all by default, the orders topic opened to the
+  # per-device user Ansible provisions. Caddy exposes only /ntfy/*.
+  ntfy:
+    image: binwiederhier/ntfy:v2.14.0
+    command: ["serve"]
+    environment:
+      NTFY_BASE_URL: ${NTFY_BASE_URL}
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_ENABLE_SIGNUP: "false"
+    volumes:
+      - ntfy-data:/var/lib/ntfy
+    mem_limit: 48m
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  data:
+  media:
+  ingest-staging:
+  web-static:
+  caddy-data:
+  caddy-config:
+  victoria-metrics-data:
+  victoria-logs-data:
+  grafana-data:
+  ntfy-data:

@@ -1,0 +1,29 @@
+# Production edge (Story 4.1). No local-CA TLS and no `local_certs`: Caddy
+# issues and renews the public certificate through ACME (NFR-9 by config).
+# The site directives — headers/CSP, 301s, API fence, caching — are shared
+# byte-for-byte with dev via site.caddy, so the two edges cannot drift.
+
+{
+	admin off
+	email {$ACME_EMAIL}
+}
+
+{$SITE_ADDRESS} {
+	# Observability surfaces live behind authenticated applications, never
+	# indexed, never mounted at the site root.
+	handle_path /ntfy/* {
+		header X-Robots-Tag "noindex"
+		# Only the device subscribe/publish surface is public; ntfy's account
+		# administration endpoints are managed locally by the CLI, never HTTP.
+		@ntfy_admin path /v1/users* /v1/tokens* /v1/access* /v1/config* /v1/stats*
+		respond @ntfy_admin "Not Found" 404
+		reverse_proxy ntfy:80
+	}
+
+	handle /grafana/* {
+		header X-Robots-Tag "noindex"
+		reverse_proxy grafana:3000
+	}
+
+	import /etc/caddy/site.caddy
+}

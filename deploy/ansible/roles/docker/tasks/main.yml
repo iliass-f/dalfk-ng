@@ -1,0 +1,119 @@
+---
+# Host preparation for the 1 GB envelope: Docker Engine + Compose plugin, and
+# a load-bearing 4 GB swap file. The memory story is only real if swap exists
+# before the first builder prerender.
+
+- name: Install apt for the Docker keyring
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - python3-debian
+      - rsync
+      - ufw
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the apt keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Fetch Docker's signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/debian/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Add the Docker apt repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: [deb]
+    uris: https://download.docker.com/linux/debian
+    suites: ["{{ ansible_distribution_release }}"]
+    components: [stable]
+    architectures: ["amd64"]
+    signed_by: /etc/apt/keyrings/docker.asc
+    state: present
+
+- name: Install Docker Engine and the Compose plugin
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+
+- name: Enable Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Create the swap file (4 GB)
+  ansible.builtin.command:
+    cmd: fallocate -l 4G /swapfile
+    creates: /swapfile
+
+- name: Lock down the swap file
+  ansible.builtin.file:
+    path: /swapfile
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Read the active swap devices
+  ansible.builtin.command:
+    cmd: swapon --show=NAME --noheadings
+  register: dalfk_swap_active
+  changed_when: false
+  failed_when: false
+
+- name: Format the swap file
+  ansible.builtin.command:
+    cmd: mkswap /swapfile
+  when: "'/swapfile' not in dalfk_swap_active.stdout"
+  changed_when: true
+
+- name: Enable swap now
+  ansible.builtin.command:
+    cmd: swapon /swapfile
+  when: "'/swapfile' not in dalfk_swap_active.stdout"
+  changed_when: true
+
+- name: Persist swap across reboots in fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+    state: present
+
+- name: Prefer RAM but keep swap as the pressure valve
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "10"
+    sysctl_file: /etc/sysctl.d/99-dalfk-memory.conf
+    state: present
+    reload: true
+
+- name: Create the deployment directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/dalfk, mode: "0750" }
+    - { path: /srv/dalfk, mode: "0755" }
+    - { path: /srv/dalfk/seed, mode: "0755" }
+    - { path: /srv/dalfk/secrets, mode: "0700" }

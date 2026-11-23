@@ -1,0 +1,17 @@
+---
+site_domain: "{{ lookup('env', 'SITE_DOMAIN') | default('daralafak.com', true) }}"
+acme_email: "{{ lookup('env', 'ACME_EMAIL') | default('admin@' ~ site_domain, true) }}"
+
+# CI supplies the immutable SHA tag on deploy; the wrapper defaults to latest.
+dalfk_image: "{{ lookup('env', 'DALFK_IMAGE') | default('ghcr.io/iliass-f/dalfk-ng:latest', true) }}"
+dalfk_builder_image: >-
+  {{
+    lookup('env', 'DALFK_BUILDER_IMAGE')
+    | default('ghcr.io/iliass-f/dalfk-ng-builder:latest', true)
+  }}
+
+# A token with read:packages only; empty means the packages are public.
+ghcr_username: "{{ lookup('env', 'GHCR_USERNAME') | default('', true) }}"
+ghcr_token: "{{ lookup('env', 'GHCR_TOKEN') | default('', true) }}"
+
+dalfk_compose_file: /srv/dalfk/compose.yaml

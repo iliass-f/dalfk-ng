@@ -229,7 +229,13 @@ def test_committed_deploy_artifacts_match_the_dump_and_wire_caddy() -> None:
     assert sources.isdisjoint(targets)
 
     caddyfile = (root / "deploy" / "Caddyfile").read_text(encoding="utf-8")
-    assert "import /etc/caddy/redirects/legacy-301.caddy" in caddyfile
+    site_caddy = (root / "deploy" / "caddy" / "site.caddy").read_text(
+        encoding="utf-8"
+    )
+    # Story 4.1 moved the shared site directives, including the 301 import,
+    # into the snippet both the dev and production Caddyfiles import.
+    assert "import /etc/caddy/site.caddy" in caddyfile
+    assert "import /etc/caddy/redirects/legacy-301.caddy" in site_caddy
     compose = (root / "deploy" / "compose.dev.yaml").read_text(encoding="utf-8")
     assert "./redirects:/etc/caddy/redirects:ro" in compose
     assert caddy_fragment(generated.redirects).count("\nredir ") == min(

@@ -1,0 +1,7 @@
+---
+# The deployment roles intentionally share one dalfk_* namespace across the
+# play (the droplet address, image tags and generated secrets flow between
+# roles). The naming rule is about accidental collisions, not this contract.
+profile: production
+skip_list:
+  - var-naming[no-role-prefix]

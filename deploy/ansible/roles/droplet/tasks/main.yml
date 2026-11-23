@@ -1,0 +1,108 @@
+---
+- name: Require the create-only DigitalOcean token
+  ansible.builtin.assert:
+    that:
+      - do_api_token | length > 0
+    fail_msg: >-
+      DO_API_TOKEN is required. Create a token with droplet:create,
+      droplet:read and ssh_key:read only, then put it in provision.env.
+
+- name: Require at least one SSH key to inject
+  ansible.builtin.assert:
+    that:
+      - do_ssh_keys | length > 0
+    fail_msg: >-
+      DO_SSH_KEY_FINGERPRINTS must list at least one key (fingerprint or name)
+      already added to the DigitalOcean account.
+
+# Every droplet in the account, then only the one named do_hostname is
+# considered. A droplet is "ours" only when it carries the dalfk-ng tag; only
+# tagged resources are ever referenced by the deploy path.
+- name: Look up droplets named {{ do_hostname }}
+  community.digitalocean.digital_ocean_droplet_info:
+    oauth_token: "{{ do_api_token }}"
+    name: "{{ do_hostname }}"
+  register: dalfk_lookup
+  changed_when: false
+  no_log: true
+
+- name: Classify the match by the dalfk-ng tag
+  ansible.builtin.set_fact:
+    dalfk_same_named: >-
+      {{
+        dalfk_lookup.data | selectattr('name', 'equalto', do_hostname) | list
+      }}
+    dalfk_reuse: >-
+      {{
+        (dalfk_lookup.data
+         | selectattr('name', 'equalto', do_hostname)
+         | selectattr('tags', 'contains', dalfk_tag)
+         | list | first)
+        | default(none, true)
+      }}
+
+# A same-named droplet that is not tagged is somebody else's. The playbook is
+# create-only: abort with a clear message instead of touching it.
+- name: Refuse to touch a same-named droplet this playbook did not create
+  ansible.builtin.fail:
+    msg: >-
+      A droplet named "{{ do_hostname }}" already exists and is not tagged
+      "{{ dalfk_tag }}". Aborting: this playbook is create-only and will never
+      modify or remove an existing droplet. Rename/remove it yourself, or pick
+      another DO_HOSTNAME.
+  when:
+    - dalfk_same_named | length > 0
+    - dalfk_reuse is none
+
+- name: Report the reused droplet
+  ansible.builtin.debug:
+    msg: >-
+      Reusing the existing tagged droplet {{ do_hostname }}
+      ({{ dalfk_reuse.networks.v4 | selectattr('type', 'equalto', 'public') | map(attribute='ip_address') | first }}).
+      Create-only: nothing about it is modified.
+  when: dalfk_reuse is not none
+
+- name: Create the dalfk-ng droplet (create-only)
+  community.digitalocean.digital_ocean_droplet:
+    oauth_token: "{{ do_api_token }}"
+    name: "{{ do_hostname }}"
+    region: "{{ do_region }}"
+    size: "{{ do_size }}"
+    image: "{{ do_image }}"
+    ssh_keys: "{{ do_ssh_keys }}"
+    tags:
+      - "{{ dalfk_tag }}"
+    unique_name: true
+    wait: true
+    wait_timeout: 600
+    sleep_interval: 10
+    state: present
+  register: dalfk_created
+  when: dalfk_reuse is none
+
+- name: Resolve the droplet address
+  ansible.builtin.set_fact:
+    dalfk_ip: >-
+      {{
+        dalfk_created.data.droplet.ip_address if dalfk_reuse is none
+        else (dalfk_reuse.networks.v4 | selectattr('type', 'equalto', 'public')
+              | map(attribute='ip_address') | first)
+      }}
+
+- name: Add the droplet to this run's inventory
+  ansible.builtin.add_host:
+    name: "{{ dalfk_ip }}"
+    groups: dalfk_new
+    ansible_user: root
+    ansible_host: "{{ dalfk_ip }}"
+
+- name: Wait for SSH to answer
+  ansible.builtin.wait_for:
+    host: "{{ dalfk_ip }}"
+    port: 22
+    delay: 5
+    timeout: 180
+
+- name: Print the target
+  ansible.builtin.debug:
+    msg: "dalfk-ng target: root@{{ dalfk_ip }} (tag {{ dalfk_tag }})"

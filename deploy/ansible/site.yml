@@ -1,0 +1,28 @@
+---
+# The one owner-facing command (deploy/scripts/deploy.sh) runs this playbook:
+# provision → harden → docker → stack → seed-restore. Every step is
+# idempotent, so the same command is the redeploy path forever.
+#
+# The DigitalOcean token is create-only (`droplet:create`, `droplet:read`,
+# `ssh_key:read`): no task can delete or resize an existing droplet.
+
+- name: Provision the dalfk-ng droplet (create-only)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tags: [provision]
+  roles:
+    - role: droplet
+
+- name: Harden, install Docker, deploy the stack and seed-restore
+  hosts: dalfk_new
+  become: true
+  gather_facts: true
+  tags: [harden, docker, stack, seed-restore]
+  roles:
+    - role: hardening
+    - role: docker
+    - role: stack
+    # Last on purpose: the builder's first prerender must see the restored
+    # catalog, so the seed-restore role starts the full stack at the end.
+    - role: restore

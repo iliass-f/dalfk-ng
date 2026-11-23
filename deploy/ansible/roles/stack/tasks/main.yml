@@ -1,0 +1,131 @@
+---
+# The stack role writes the deployment files, generates durable secrets once,
+# pulls the CI-built images, migrates, and starts the serving/telemetry plane.
+# The builder is deliberately started by the seed-restore role at the very
+# end, after any first-run import, so the first on-droplet prerender sees the
+# real catalog.
+
+- name: Install the checked-in deployment files
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: preserve
+  loop:
+    - { src: "{{ playbook_dir }}/../compose.yaml", dest: /srv/dalfk/compose.yaml }
+    - { src: "{{ playbook_dir }}/../caddy/", dest: /srv/dalfk/caddy/ }
+    - { src: "{{ playbook_dir }}/../redirects/", dest: /srv/dalfk/redirects/ }
+    - { src: "{{ playbook_dir }}/../grafana/", dest: /srv/dalfk/grafana/ }
+    - { src: "{{ playbook_dir }}/../scripts/ntfy-provision.sh", dest: /srv/dalfk/ntfy-provision.sh }
+
+- name: Make the ntfy provisioner executable
+  ansible.builtin.file:
+    path: /srv/dalfk/ntfy-provision.sh
+    mode: "0755"
+
+- name: Generate the app signing key once
+  ansible.builtin.copy:
+    content: "{{ lookup('password', '/dev/null length=48 chars=hexdigits') }}"
+    dest: /srv/dalfk/secrets/app_secret_key
+    owner: root
+    group: root
+    mode: "0600"
+    force: false
+
+- name: Generate the internal API token once
+  ansible.builtin.copy:
+    content: "{{ lookup('password', '/dev/null length=32 chars=hexdigits') }}"
+    dest: /srv/dalfk/secrets/internal_api_token
+    owner: root
+    group: root
+    mode: "0600"
+    force: false
+
+- name: Generate the Grafana admin password once
+  ansible.builtin.copy:
+    content: "{{ lookup('password', '/dev/null length=32 chars=hexdigits') }}"
+    dest: /srv/dalfk/secrets/grafana_admin_password
+    owner: root
+    group: root
+    mode: "0600"
+    force: false
+
+- name: Generate the ntfy orders-topic password once
+  ansible.builtin.copy:
+    content: "{{ lookup('password', '/dev/null length=32 chars=hexdigits') }}"
+    dest: /srv/dalfk/secrets/ntfy_orders_password
+    owner: root
+    group: root
+    mode: "0600"
+    force: false
+
+- name: Read the durable secrets
+  ansible.builtin.slurp:
+    src: "/srv/dalfk/secrets/{{ item }}"
+  register: dalfk_secret_files
+  loop:
+    - app_secret_key
+    - internal_api_token
+    - grafana_admin_password
+    - ntfy_orders_password
+  no_log: true
+
+- name: Expose the secrets to the env template
+  ansible.builtin.set_fact:
+    dalfk_app_secret: "{{ (dalfk_secret_files.results | selectattr('item', 'equalto', 'app_secret_key') | first).content | b64decode | trim }}"
+    dalfk_internal_api_token: "{{ (dalfk_secret_files.results | selectattr('item', 'equalto', 'internal_api_token') | first).content | b64decode | trim }}"
+    dalfk_grafana_password: "{{ (dalfk_secret_files.results | selectattr('item', 'equalto', 'grafana_admin_password') | first).content | b64decode | trim }}"
+    dalfk_ntfy_orders_password: "{{ (dalfk_secret_files.results | selectattr('item', 'equalto', 'ntfy_orders_password') | first).content | b64decode | trim }}"
+  no_log: true
+
+- name: Write the droplet environment (0600)
+  ansible.builtin.template:
+    src: env.j2
+    dest: /srv/dalfk/.env
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Log in to GHCR with the read-only package token
+  ansible.builtin.command:
+    cmd: docker login ghcr.io -u {{ ghcr_username }} --password-stdin
+    stdin: "{{ ghcr_token }}"
+  when:
+    - ghcr_username | length > 0
+    - ghcr_token | length > 0
+  changed_when: false
+  no_log: true
+
+- name: Pull the CI-built images
+  ansible.builtin.command:
+    cmd: docker compose -f {{ dalfk_compose_file }} pull
+    chdir: /srv/dalfk
+  changed_when: true
+
+- name: Apply Alembic migrations before the app serves
+  ansible.builtin.command:
+    cmd: >-
+      docker compose -f {{ dalfk_compose_file }} run --rm --no-deps -T app
+      uv run --no-sync alembic upgrade head
+    chdir: /srv/dalfk
+  changed_when: true
+
+- name: Start the serving and telemetry plane
+  ansible.builtin.command:
+    cmd: >-
+      docker compose -f {{ dalfk_compose_file }} up -d --remove-orphans --no-deps
+      app caddy victoriametrics victorialogs grafana ntfy
+    chdir: /srv/dalfk
+  changed_when: true
+
+- name: Provision the ntfy orders-topic ACL and device token
+  ansible.builtin.command:
+    cmd: /srv/dalfk/ntfy-provision.sh
+  environment:
+    COMPOSE_FILE: "{{ dalfk_compose_file }}"
+    NTFY_ORDERS_PASSWORD: "{{ dalfk_ntfy_orders_password }}"
+    NTFY_ORDERS_TOKEN_FILE: /etc/dalfk/ntfy-orders-token
+  register: dalfk_ntfy_provision
+  changed_when: "'already present' not in dalfk_ntfy_provision.stdout"
+  no_log: true

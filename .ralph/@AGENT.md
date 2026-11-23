@@ -391,6 +391,65 @@ no new API: the next page is the **existing prerendered `.data` payload**.
   and author listings; splitting "prerender paths" from "sitemap paths" is the
   follow-up that would enable filtered infinite scroll.
 
+## Production Platform & One-Command Deploy (Story 4.1)
+
+The droplet is provisioned, hardened and deployed by one owner command. Ansible
+is the developer path; `deploy/scripts/deploy.sh` is the thin owner wrapper.
+
+```bash
+cp deploy/provision.env.example ~/.dalfk-secrets/provision.env
+chmod 600 ~/.dalfk-secrets/provision.env
+./deploy/scripts/deploy.sh          # provision -> harden -> docker -> stack -> seed-restore
+```
+
+- **Compose** — `deploy/compose.yaml` runs the seven services (app, builder,
+  Caddy 2.11, VictoriaMetrics, VictoriaLogs, Grafana, ntfy). Every service has a
+  `mem_limit` and `restart: unless-stopped`. The app cap (448m) sits above the
+  ingest spike; the builder is capped at 320m with
+  `NODE_OPTIONS=--max-old-space-size=256`. Volumes: SQLite/media/staging,
+  web-static, Caddy state, and one per telemetry service.
+- **Caddy** — `deploy/caddy/site.caddy` holds the one header/CSP declaration,
+  the 301 import, the API fence and the caching rules; `deploy/Caddyfile` (dev)
+  adds `tls internal`, `deploy/caddy/prod.caddy` adds automatic ACME plus
+  `/ntfy/*` and `/grafana/*` routes (`X-Robots-Tag: noindex`). Both are
+  validated with `caddy validate` in the test/authoring loop.
+- **Ansible** — `deploy/ansible/site.yml` runs roles in order:
+  `droplet → hardening → docker → stack → restore`.
+  - `droplet` is create-only: it queries droplets tagged `dalfk-ng`, reuses the
+    tagged one on redeploys, and aborts on a same-named untagged droplet. The DO
+    token is scoped to `droplet:create` + `droplet:read` + `ssh_key:read`; no
+    delete/update scope exists, so automation cannot remove a droplet.
+  - `hardening` disables password SSH (key-only, root `prohibit-password`) and
+    enables UFW with only 22/80/443 open.
+  - `docker` installs Docker Engine + Compose, creates a 4 GB `/swapfile`
+    persisted in `/etc/fstab`, and sets `vm.swappiness=10`.
+  - `stack` installs the checked-in files, generates the app/token/Grafana/ntfy
+    secrets once under `/srv/dalfk/secrets`, writes `/srv/dalfk/.env` (0600),
+    logs in to GHCR, pulls the CI images, runs `alembic upgrade head`, starts the
+    serving/telemetry plane and provisions the ntfy orders-topic ACL.
+  - `restore` copies the real legacy dump/media on a fresh droplet, runs the
+    catalog/media/author/brand imports, writes `/srv/dalfk/.seeded`, then starts
+    the builder for the first on-droplet prerender. CI passes
+    `dalfk_seed_enabled=false` (the dump is never in the repo).
+- **ntfy** — `deploy/scripts/ntfy-provision.sh` creates the per-device `orders`
+  user, opens only the orders topic `read-write`, and writes a 0600 device token
+  to `/etc/dalfk/ntfy-orders-token`. The compose default is `deny-all`; Caddy
+  exposes only `/ntfy/*` behind that auth database.
+- **CI/CD** — `ci.yml` builds and, on a main push, pushes both images to GHCR
+  (`ghcr.io/<repo>:<sha>` + `-builder:<sha>`). `deploy.yml` waits for that CI run
+  (`workflow_run`, conclusion success), installs Ansible, writes the owner
+  provision env/SSH key from repository secrets, and runs the same playbook with
+  the immutable SHA tags. With no deploy secrets it reports
+  `deploy_enabled=false` and exits green.
+- **Runbook** — `docs/runbooks/production-deploy.md` (bilingual) is the owner
+  surface: prerequisites, the one command, verification, secrets and the
+  post-cutover token revocation.
+- **Local validation** — `docker compose -f deploy/compose.yaml config`, the two
+  `caddy validate` runs, `ansible-playbook --syntax-check` and
+  `ansible-lint deploy/ansible/site.yml` (the repo's `.ansible-lint` skips only
+  the shared-namespace naming rule) are the mechanical checks;
+  `server/tests/test_production_deploy.py` pins the contract.
+
 ## CSP & Hydration (Story 1.12)
 
 React Router 7's prerender ships per-page hydration data as inline `<script>`s.
@@ -681,6 +740,18 @@ Arabic 403.
   gate server ignore the query and serve the file. Unit tests that render a
   listing outside a router must not call `useFetcher` — `useInRouterContext`
   gates the interactive body and keeps the static fallback testable.
+- The dev and production Caddyfiles now import one shared snippet
+  (`deploy/caddy/site.caddy`). Caddy `import` is indentation-insensitive, but the
+  contract tests' block regexes expect the snippet's directives to be tab-
+  indented as if inside the site block — keep that indentation when editing.
+- Docker Buildx evaluates `push: ${{ github.event_name == 'push' && ... }}` as a
+  string boolean; the same step pushes on main and stays build-only on PRs.
+  The Deploy workflow is a `workflow_run` of CI, so a failed gate blocks both
+  the image push and the Ansible run.
+- A create-only droplet playbook and a redeploy path can coexist: query the
+  tagged droplet first, reuse it without modification, and abort only on a
+  same-named droplet that is not tagged. The DO token's missing delete scope
+  is the second, physical guard.
 - `MediaKind` values are CHECK-constrained in SQLite. Adding `author_photo`
   required a batch table rebuild (Alembic `recreate="always"` + `op.f()` for
   final constraint names); a plain `ALTER` fails. Author photos share the

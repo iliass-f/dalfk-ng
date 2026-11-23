@@ -1,0 +1,106 @@
+---
+- name: Check whether this droplet has already been seeded
+  ansible.builtin.stat:
+    path: /srv/dalfk/.seeded
+  register: dalfk_seeded
+
+- name: Verify the legacy sources exist on the control machine
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  delegate_to: localhost
+  become: false
+  register: dalfk_seed_sources
+  loop:
+    - "{{ dalfk_dump_source }}"
+    - "{{ dalfk_media_source }}"
+  when:
+    - dalfk_seed_enabled | bool
+    - not dalfk_seeded.stat.exists
+
+- name: Fail clearly when a first-run seed is requested without the dump
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+    fail_msg: >-
+      {{ item.item }} is missing on the control machine. The first deployment
+      needs the legacy dump and media (LEGACY_DUMP_PATH / LEGACY_MEDIA_PATH in
+      provision.env). Set dalfk_seed_enabled=false for a catalog-less redeploy.
+  loop: "{{ dalfk_seed_sources.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - dalfk_seed_enabled | bool
+    - not dalfk_seeded.stat.exists
+
+- name: Seed the fresh droplet exactly once
+  when:
+    - dalfk_seed_enabled | bool
+    - not dalfk_seeded.stat.exists
+  block:
+    - name: Copy the legacy SQL dump
+      ansible.builtin.copy:
+        src: "{{ dalfk_dump_source }}"
+        dest: "/srv/dalfk/seed/{{ dalfk_dump_source | basename }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Copy the legacy media tree
+      ansible.posix.synchronize:
+        src: "{{ dalfk_media_source }}"
+        dest: /srv/dalfk/seed/media/
+        mode: push
+        delete: false
+        rsync_opts:
+          - "--partial"
+
+    - name: Import the legacy catalog (Story 3.1)
+      ansible.builtin.command:
+        cmd: >-
+          docker compose -f {{ dalfk_compose_file }} run --rm --no-deps -T app
+          uv run --no-sync python -m migration.import_legacy
+          --dump /seed/{{ dalfk_dump_source | basename }} --apply
+        chdir: /srv/dalfk
+      changed_when: true
+
+    - name: Migrate every cover and summary through the watermark pipeline (Story 3.2)
+      ansible.builtin.command:
+        cmd: >-
+          docker compose -f {{ dalfk_compose_file }} run --rm --no-deps -T app
+          uv run --no-sync python -m migration.import_media
+          --dump /seed/{{ dalfk_dump_source | basename }}
+          --legacy-media /seed/media --apply
+        chdir: /srv/dalfk
+      changed_when: true
+
+    - name: Import author photos and bios (Story 1.14)
+      ansible.builtin.command:
+        cmd: >-
+          docker compose -f {{ dalfk_compose_file }} run --rm --no-deps -T app
+          uv run --no-sync python -m migration.import_authors
+          --dump /seed/{{ dalfk_dump_source | basename }}
+          --legacy-media /seed/media --apply
+        chdir: /srv/dalfk
+      changed_when: true
+
+    - name: Migrate the About page's brand photo (Story 1.17)
+      ansible.builtin.command:
+        cmd: >-
+          docker compose -f {{ dalfk_compose_file }} run --rm --no-deps -T app
+          uv run --no-sync python -m migration.import_brand_media --apply
+        chdir: /srv/dalfk
+      changed_when: true
+
+    - name: Mark the droplet as seeded
+      ansible.builtin.copy:
+        content: "seeded {{ now(fmt='%Y-%m-%dT%H:%M:%SZ', utc=true) }}\n"
+        dest: /srv/dalfk/.seeded
+        owner: root
+        group: root
+        mode: "0600"
+
+- name: Start the full stack (the builder's first prerender runs now)
+  ansible.builtin.command:
+    cmd: docker compose -f {{ dalfk_compose_file }} up -d --remove-orphans
+    chdir: /srv/dalfk
+  changed_when: true

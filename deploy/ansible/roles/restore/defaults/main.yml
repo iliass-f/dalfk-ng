@@ -1,0 +1,34 @@
+---
+# Seed-restore: the fresh-VPS path doubles as staging validation and the
+# disaster-recovery rehearsal. It imports the real legacy dump + media through
+# the same pipeline as production, then starts the builder for the first
+# on-droplet prerender. The marker makes every later deploy skip the import.
+#
+# CI redeploys set dalfk_seed_enabled=false: the legacy dump is deliberately
+# not in the repo, so only the owner's machine can perform the first restore.
+
+dalfk_seed_enabled: true
+dalfk_compose_file: /srv/dalfk/compose.yaml
+
+legacy_dump_path: >-
+  {{
+    lookup('env', 'LEGACY_DUMP_PATH')
+    | default('legacy_backup/daralafak_2026_11_22_21_35_27.sql', true)
+  }}
+legacy_media_path: >-
+  {{
+    lookup('env', 'LEGACY_MEDIA_PATH')
+    | default('legacy_backup/media/', true)
+  }}
+
+dalfk_repo_root: "{{ playbook_dir }}/../.."
+dalfk_dump_source: >-
+  {{
+    legacy_dump_path if legacy_dump_path.startswith('/')
+    else (dalfk_repo_root ~ '/' ~ legacy_dump_path)
+  }}
+dalfk_media_source: >-
+  {{
+    legacy_media_path if legacy_media_path.startswith('/')
+    else (dalfk_repo_root ~ '/' ~ legacy_media_path)
+  }}

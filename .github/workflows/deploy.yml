@@ -1,0 +1,102 @@
+name: Deploy
+
+# Story 4.1 — after CI passes on main, deploy the immutable SHA-tagged images
+# to the owner's droplet. The first provisioning run is the same playbook the
+# owner runs by hand through deploy/scripts/deploy.sh (the documented wrapper);
+# CI swaps the seed-restore off because the legacy dump is never in the repo.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   DO_API_TOKEN                    create-only DO token (see provision.env.example)
+#   DEPLOY_SSH_PRIVATE_KEY          the private key for DO_SSH_KEY_FINGERPRINTS
+#   DALFK_PROVISION_ENV             the contents of provision.env (no DO_API_TOKEN line)
+# Without them the workflow reports deploy_enabled=false and exits green, so a
+# fork or a fresh repo never fails every main push.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  gate:
+    name: Check deployment secrets
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      deploy_enabled: ${{ steps.check.outputs.deploy_enabled }}
+    steps:
+      - name: Check for the create-only DO token
+        id: check
+        env:
+          DO_TOKEN: ${{ secrets.DO_API_TOKEN }}
+        run: |
+          if [ -n "$DO_TOKEN" ]; then
+            echo "deploy_enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Deployment secrets present."
+          else
+            echo "deploy_enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No DO_API_TOKEN configured; skipping deploy (CI is still green)."
+          fi
+
+  deploy:
+    name: Ansible deploy to the dalfk-ng droplet
+    needs: gate
+    if: needs.gate.outputs.deploy_enabled == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Ansible and the pinned collections
+        run: |
+          python -m pip install --upgrade ansible
+          ansible-galaxy collection install -r deploy/ansible/requirements.yml
+
+      - name: Write the deploy SSH key
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+        run: |
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > "$HOME/.ssh/dalfk_deploy"
+          chmod 600 "$HOME/.ssh/dalfk_deploy"
+
+      - name: Write the owner provision environment
+        env:
+          PROVISION_ENV: ${{ secrets.DALFK_PROVISION_ENV }}
+          DO_API_TOKEN: ${{ secrets.DO_API_TOKEN }}
+        run: |
+          install -m 700 -d "$HOME/.dalfk-secrets"
+          printf '%s\n' "$PROVISION_ENV" > "$HOME/.dalfk-secrets/provision.env"
+          # The secret's token is authoritative; append it last so it wins.
+          printf 'DO_API_TOKEN=%s\n' "$DO_API_TOKEN" >> "$HOME/.dalfk-secrets/provision.env"
+          printf 'DEPLOY_SSH_PRIVATE_KEY_FILE=%s\n' "$HOME/.ssh/dalfk_deploy" >> "$HOME/.dalfk-secrets/provision.env"
+          chmod 600 "$HOME/.dalfk-secrets/provision.env"
+
+      - name: Deploy the CI-built images
+        run: |
+          source "$HOME/.dalfk-secrets/provision.env"
+          export DALFK_PROVISION_ENV="$HOME/.dalfk-secrets/provision.env"
+          ansible-playbook -i localhost, deploy/ansible/site.yml \
+            -e dalfk_seed_enabled=false \
+            -e dalfk_image="ghcr.io/${{ github.repository }}:${{ github.event.workflow_run.head_sha }}" \
+            -e dalfk_builder_image="ghcr.io/${{ github.repository }}-builder:${{ github.event.workflow_run.head_sha }}"
+
+      - name: Summarize the deployment
+        if: always()
+        run: |
+          {
+            echo "### Deploy"
+            echo "- Commit: \`${{ github.event.workflow_run.head_sha }}\`"
+            echo "- Result: ${{ job.status }}"
+            echo "- Manual equivalent: \`./deploy/scripts/deploy.sh\`"
+          } >> "$GITHUB_STEP_SUMMARY"

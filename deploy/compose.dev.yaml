@@ -67,6 +67,7 @@ services:
       - "${CADDY_HTTPS_PORT:-8443}:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/site.caddy:/etc/caddy/site.caddy:ro
       - ./redirects:/etc/caddy/redirects:ro
       - web-static:/srv/web-static:ro
       - media:/media:ro
