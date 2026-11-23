@@ -1,6 +1,6 @@
 ---
 # The one owner-facing command (deploy/scripts/deploy.sh) runs this playbook:
-# provision → harden → docker → stack → seed-restore. Every step is
+# provision → harden → docker → stack → backup → seed-restore. Every step is
 # idempotent, so the same command is the redeploy path forever.
 #
 # The DigitalOcean token is create-only (`droplet:create`, `droplet:read`,
@@ -18,11 +18,14 @@
   hosts: dalfk_new
   become: true
   gather_facts: true
-  tags: [harden, docker, stack, seed-restore]
+  tags: [harden, docker, stack, backup, seed-restore]
   roles:
     - role: hardening
     - role: docker
     - role: stack
+    # Story 4.3: arm the owned backup cadence before the first real catalog
+    # exists, so the fresh deployment is protected from its first night.
+    - role: backup
     # Last on purpose: the builder's first prerender must see the restored
     # catalog, so the seed-restore role starts the full stack at the end.
     - role: restore

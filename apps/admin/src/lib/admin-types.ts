@@ -195,3 +195,51 @@ export interface AdminStatsPayload {
     events: StatsEventRow[];
   };
 }
+
+/** Story 4.3 — the owner's backup status screen. */
+export interface BackupRecordCounts {
+  [table: string]: number;
+}
+
+export interface BackupLastRun {
+  at: string;
+  ok: boolean;
+  artifact: string | null;
+  sizeBytes: number;
+  counts: BackupRecordCounts;
+  mediaFileCount?: number;
+}
+
+export interface BackupFailure {
+  at: string;
+  code: string;
+  messageAr: string;
+}
+
+export interface BackupRestoreTest {
+  at: string;
+  ok: boolean;
+  counts: BackupRecordCounts;
+  sampleSize: number;
+  readable: number;
+  artifact?: string | null;
+  messageAr: string | null;
+}
+
+export interface BackupOffsiteSync {
+  at: string;
+  ok: boolean;
+  messageAr: string | null;
+}
+
+export interface BackupStatusPayload {
+  generatedAt: string;
+  nextScheduledAt: string;
+  backupCount: number;
+  totalBytes: number;
+  retention: { localDays: number; offsiteDays: number };
+  lastBackup: BackupLastRun | null;
+  lastFailure: BackupFailure | null;
+  lastRestoreTest: BackupRestoreTest | null;
+  lastOffsiteSync: BackupOffsiteSync | null;
+}

@@ -25,6 +25,11 @@ ALLOWED_WRITE_MODULES = {
     "server/app/create_staff.py",
     # The cutover freeze sentinel is a data-volume flag, never a media asset.
     "server/app/services/freeze.py",
+    # Story 4.3: the ops backup/restore path writes the backup volume and, on
+    # a confirmed disaster restore, replaces the media tree from a verified
+    # archive. It is never an ingest path — staff uploads still go through
+    # storage.py, and no route can call this service.
+    "server/app/services/backup.py",
 }
 WRITE_METHODS = {
     "write_bytes",

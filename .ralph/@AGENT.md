@@ -441,6 +441,59 @@ shop's mailbox.
   no payload leak), `apps/admin/src/stats.test.tsx` (labels/empty state), and
   the Grafana contract assertions in `test_production_deploy.py`.
 
+## Backups & One-Command Restore (Story 4.3)
+
+The shop's data is copied through SQLite's **online backup API** — never a raw
+`cp` of a live WAL file — carried with the media library in one archive, and
+proven by a weekly restore test. The host cron (`deploy/scripts/backup.sh`) is
+the only driver; `python -m app.backup` is the in-container command it calls.
+
+```bash
+# on the droplet, where cron calls them
+/srv/dalfk/backup.sh daily      # archive + local rotation + rclone OneDrive
+/srv/dalfk/backup.sh verify     # restore latest to scratch, reconcile, open 5 PDFs
+/srv/dalfk/backup.sh status     # the owner's status JSON
+/srv/dalfk/restore.sh /srv/dalfk/backups/backup-20261123T013000Z.tar.gz
+```
+
+- **Archive** — `backup-YYYYmmddTHHMMSSZ.tar.gz` holds `dalfk.db` (online-API
+  snapshot), the `media/` tree and `manifest.json` (record counts + media file
+  count). `app/services/backup.py::run_backup` rotates the last
+  `DALFK_BACKUP_LOCAL_RETENTION_DAYS` (7) archives after a successful write.
+- **Status** — `backup_root/status.json` is written atomically and is the only
+  thing the admin screen and the Grafana gauge read. `lastBackup`,
+  `lastRestoreTest`, `lastOffsiteSync`, `lastFailure` each carry an Arabic
+  sentence; a failed run never raises into cron.
+- **Verification** — `verify_latest_backup` extracts to scratch, compares the
+  manifest counts with the restored database, and opens
+  `DALFK_BACKUP_RESTORE_SAMPLE_SIZE` (5) random summary PDFs with pikepdf. A
+  corrupt archive, a count mismatch or an unreadable PDF is an honest failure.
+- **One-command restore** — `restore.sh` stops `app`/`builder`, runs
+  `python -m app.backup restore … --yes`, starts serving and waits for
+  `/api/health`. Archives with absolute or `..` members are refused; the live
+  database is staged and swapped atomically (stale `-wal`/`-shm` removed).
+- **Off-site** — `rclone copy` to the shop's OneDrive then
+  `rclone delete --min-age 30d` (`DALFK_BACKUP_OFFSITE_RETENTION_DAYS`): a
+  longer off-site history than the local week, with DR-3's age-out duty.
+  `mark-offsite` records either leg's result on the owner's screen.
+- **Cadence** — Ansible role `backup` installs rclone + cron before
+  seed-restore: daily 02:30 and Sunday 03:00 (Africa/Casablanca) in
+  `/etc/cron.d/dalfk-backup`, logs in `/var/log/dalfk/backup.log`.
+- **Admin** — `/admin/backups` (`BackupView`) answers last successful backup,
+  next run, last restore test and failures in Arabic. `GET
+  /api/admin/backup-status` is session-gated and never reads an archive.
+- **Grafana** — `register_backup_gauge` emits
+  `dalfk.backup.last_success_timestamp_seconds` (→
+  `dalfk_backup_last_success_timestamp_seconds`) from the status file; the
+  Story-4.2 rule stays `NoData = OK` until the first backup exists.
+- **Runbook** — `docs/runbooks/backup-restore.md` (bilingual) covers OneDrive
+  setup, manual checks, the disaster command and retention (7 / 30 days).
+- **Tests** — `tests/test_backup.py` (WAL snapshot, media, rotation,
+  verification, corrupt/traversal refusals), `tests/test_admin_backup.py`
+  (session gate, honest empty state, failure copy) and
+  `tests/test_backup_deploy.py` (scripts/role/compose/gauge/runbook contract);
+  `apps/admin/src/backups.test.tsx` covers the screen.
+
 ## Production Platform & One-Command Deploy (Story 4.1)
 
 The droplet is provisioned, hardened and deployed by one owner command. Ansible

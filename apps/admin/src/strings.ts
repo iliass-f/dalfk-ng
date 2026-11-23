@@ -13,6 +13,7 @@ export const adminStrings = {
   primaryNav: "التنقل الرئيسي",
   booksNav: "الكتب",
   statsNav: "الإحصاءات",
+  backupsNav: "النسخ الاحتياطي",
   accountsNav: "حسابات الفريق",
   signedInAs: "مسجّل باسم",
   logout: "تسجيل الخروج",
@@ -181,6 +182,7 @@ export const mediaStrings = {
 export const ADMIN_NAV_ITEMS = [
   { to: "/books", label: adminStrings.booksNav },
   { to: "/stats", label: adminStrings.statsNav },
+  { to: "/backups", label: adminStrings.backupsNav },
 ] as const;
 
 /** Manager-only entries; the shell renders these only with the flag. */
@@ -271,6 +273,38 @@ export const statsStrings = {
   loading: "جارٍ تحميل الإحصاءات…",
   generatedAt: "وقت القراءة:",
   unknownEvent: "نشاط آخر",
+} as const;
+
+/** Story 4.3 — the owner's backup status screen. */
+export const backupStrings = {
+  title: "النسخ الاحتياطي",
+  intro:
+    "نسخة يومية من قاعدة البيانات والوسائط، تُرفع إلى OneDrive، مع اختبار استعادة أسبوعي. لا تحتاج إلى مطوّر.",
+  lastBackupTitle: "آخر نسخة ناجحة",
+  nextRunTitle: "التشغيل القادم",
+  restoreTitle: "آخر اختبار استعادة",
+  offsiteTitle: "النسخة خارج الخادم",
+  failureTitle: "الأعطال",
+  retentionTitle: "مدة الاحتفاظ",
+  noBackup: "لا نسخة احتياطية بعد.",
+  noRestoreTest: "لم يُجرَّ اختبار الاستعادة بعد.",
+  noOffsiteYet: "لم تُرفع نسخة إلى OneDrive بعد.",
+  noFailures: "لا أعطال مسجّلة.",
+  backupSummary: (bytes: string, books: number) =>
+    `الحجم ${bytes}، وتشمل ${books} كتابًا.`,
+  restoreSuccess: (books: number, checked: number, readable: number) =>
+    `نجح اختبار الاستعادة: ${books} كتابًا، و${readable} من ${checked} ملخّصًا فُتحت سليمة.`,
+  restoreFailed: (readable: number, checked: number) =>
+    `فشل اختبار الاستعادة: ${readable} من ${checked} ملخّصًا فقط فُتحت سليمة.`,
+  nextRun: (when: string) => `التشغيل القادم: ${when}.`,
+  offsiteOk: "آخر رفع إلى OneDrive نجح.",
+  offsiteFailed: "آخر رفع إلى OneDrive فشل.",
+  retention: (local: number, offsite: number) =>
+    `على الخادم ${local} أيام، وعلى OneDrive ${offsite} يومًا.`,
+  countLine: (count: number) => `${count} نسخة محفوظة`,
+  loading: "جارٍ تحميل حالة النسخ الاحتياطي…",
+  generatedAt: "وقت القراءة:",
+  unknown: "—",
 } as const;
 
 const EVENT_LABELS: Record<string, string> = {

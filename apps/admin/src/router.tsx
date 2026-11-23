@@ -25,6 +25,11 @@ import StatsRoute, {
   StatsRouteBoundary,
   statsLoader,
 } from "./routes/stats";
+import BackupsRoute, {
+  BackupsHydrateFallback,
+  BackupsRouteBoundary,
+  backupsLoader,
+} from "./routes/backups";
 import * as logout from "./routes/logout";
 import RootRoute, {
   NotFoundRoute,
@@ -78,6 +83,13 @@ export const router = createBrowserRouter(
           loader: statsLoader,
           ErrorBoundary: StatsRouteBoundary,
           HydrateFallback: StatsHydrateFallback,
+        },
+        {
+          path: "backups",
+          Component: BackupsRoute,
+          loader: backupsLoader,
+          ErrorBoundary: BackupsRouteBoundary,
+          HydrateFallback: BackupsHydrateFallback,
         },
         {
           path: "accounts",

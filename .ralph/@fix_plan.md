@@ -326,7 +326,7 @@
   > AC: Given an error above warning severity, When it occurs, Then it is never silent: it appears in VictoriaLogs with severity filtering and, per rules, in an alert
   > AC: Given the admin's Arabic-RTL stats surface, When opened, Then it reads the shop's own `analytics_events` / `change_log` tables (server-side, no third-party trackers) and is ready to surface product usage as those events begin in later epics — DR-3's privacy regime honored
   > Spec: specs/planning-artifacts/epics.md#story-4-2
-- [ ] Story 4.3: Backups, One-Command Restore & Weekly Verification
+- [x] Story 4.3: Backups, One-Command Restore & Weekly Verification
   > As a **the owner**
   > I want **the whole business backed up daily, off-site, and proven restorable — with the status visible on my admin**
   > So that **one server is a choice, not a gamble**.

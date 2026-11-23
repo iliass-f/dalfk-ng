@@ -26,6 +26,7 @@ from app.models.enums import MediaKind
 from app.models.staff import StaffAccount
 from app.routers.auth import current_staff
 from app.services import admin_catalog, catalog, staff
+from app.services import backup as backup_service
 from app.services import freeze as freeze_service
 from app.services import stats as stats_service
 from app.services.catalog import CatalogError
@@ -246,6 +247,16 @@ def get_stats(
     with session_scope_for(request.app.state.settings) as session:
         payload = stats_service.overview(session)
     return JSONResponse(payload)
+
+
+@router.get("/backup-status")
+def get_backup_status(
+    request: Request,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """Story 4.3 — the recorded backup/restore results, in one read."""
+    del account
+    return JSONResponse(backup_service.status_report(request.app.state.settings))
 
 
 @router.get("/books")

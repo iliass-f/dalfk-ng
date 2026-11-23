@@ -2,8 +2,9 @@ apiVersion: 1
 
 # Story 4.2 — alert rules for the self-hosted plane. Every rule notifies the
 # `dalfk-alerts` contact point (ntfy webhook + email), provisioned from the
-# Ansible template; the backup rule stays dormant (NoData = OK) until Story
-# 4.3 starts emitting `dalfk_backup_last_success_timestamp_seconds`.
+# Ansible template. The backup rule reads
+# `dalfk_backup_last_success_timestamp_seconds`, emitted by Story 4.3 from the
+# host cron's status file; before the first backup NoData = OK.
 groups:
   - orgId: 1
     name: dalfk-health
@@ -158,7 +159,9 @@ groups:
                   reducer:
                     type: last
                   type: query
-        # Story 4.3 emits the metric; until then NoData must not page anyone.
+        # Story 4.3 emits this metric from the backup status file. NoData stays
+        # OK only so a brand-new shop (no backup yet) is not paged as an outage;
+        # once a success exists, 36 hours of silence is a real failure.
         noDataState: OK
         execErrState: Error
         for: 1h

@@ -1,0 +1,84 @@
+---
+# Story 4.3 — the owner's backup cadence.
+#
+# Installs the two checked-in owner scripts and the host cron entries that run
+# them:
+#
+#   daily  02:30  archive + local rotation + rclone to OneDrive
+#   weekly 03:00 Sunday  restore the latest archive and prove it (NFR-7)
+#
+# The backup command runs inside the app container (SQLite online backup API),
+# so the host only needs docker + rclone. The status file it writes is read by
+# the admin screen and the Story-4.2 Grafana stale-backup alert.
+
+- name: Install rclone and cron
+  ansible.builtin.apt:
+    name:
+      - rclone
+      - cron
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable cron
+  ansible.builtin.service:
+    name: cron
+    state: started
+    enabled: true
+
+- name: Create the backup and log directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /srv/dalfk/backups, mode: "0700" }
+    - { path: /var/log/dalfk, mode: "0755" }
+
+- name: Install the backup and restore owner scripts
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/{{ item }}"
+    dest: "/srv/dalfk/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - backup.sh
+    - restore.sh
+
+- name: Write the off-site destination for the cron wrapper
+  ansible.builtin.copy:
+    content: |
+      # Written by Ansible — the owner configures rclone once (see
+      # docs/runbooks/backup-restore.md) and names the remote here.
+      DALFK_RCLONE_REMOTE={{ dalfk_rclone_remote }}
+      DALFK_BACKUP_OFFSITE_RETENTION_DAYS={{ dalfk_backup_offsite_retention_days }}
+    dest: /etc/dalfk/backup.env
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Schedule the daily backup
+  ansible.builtin.cron:
+    name: dalfk daily backup
+    minute: "{{ dalfk_backup_minute }}"
+    hour: "{{ dalfk_backup_hour }}"
+    user: root
+    job: >-
+      /srv/dalfk/backup.sh daily >> /var/log/dalfk/backup.log 2>&1
+    cron_file: dalfk-backup
+    state: present
+
+- name: Schedule the weekly restore verification
+  ansible.builtin.cron:
+    name: dalfk weekly restore test
+    minute: "{{ dalfk_restore_verify_minute }}"
+    hour: "{{ dalfk_restore_verify_hour }}"
+    weekday: "{{ dalfk_restore_verify_weekday }}"
+    user: root
+    job: >-
+      /srv/dalfk/backup.sh verify >> /var/log/dalfk/backup.log 2>&1
+    cron_file: dalfk-backup
+    state: present

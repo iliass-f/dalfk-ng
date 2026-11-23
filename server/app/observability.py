@@ -38,6 +38,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import __version__
 from app.config import Settings
+from app.services.backup import last_backup_success_timestamp
 from app.services.media.health import (
     collect_ingest_health,
     oldest_pending_job_age,
@@ -248,6 +249,32 @@ def _register_ingest_gauges(provider: MeterProvider, settings: Settings) -> None
     )
 
 
+def register_backup_gauge(provider: MeterProvider, settings: Settings) -> None:
+    """Expose the last successful backup instant (Story 4.3).
+
+    The Story-4.2 stale-backup alert reads
+    ``dalfk_backup_last_success_timestamp_seconds``; before the first backup
+    the callback yields nothing, so the rule's ``NoData = OK`` holds until
+    there is something real to age.
+    """
+    meter = provider.get_meter("dalfk.backup", version=__version__)
+
+    def backup_callback(_options: Any) -> Iterator[Observation]:
+        try:
+            timestamp = last_backup_success_timestamp(settings)
+        except Exception:  # noqa: BLE001 - telemetry must never break the app
+            logger.warning("could not read the backup status", exc_info=True)
+            return
+        if timestamp is not None:
+            yield Observation(timestamp)
+
+    meter.create_observable_gauge(
+        "dalfk.backup.last_success_timestamp_seconds",
+        callbacks=[backup_callback],
+        description="Epoch seconds of the last successful backup",
+    )
+
+
 def configure_observability(
     app: Any,
     settings: Settings,
@@ -282,6 +309,7 @@ def configure_observability(
             provider = MeterProvider(resource=resource, metric_readers=[reader])
             metrics.set_meter_provider(provider)
             _register_ingest_gauges(provider, settings)
+            register_backup_gauge(provider, settings)
             obs.meter_provider = provider
         except Exception:  # noqa: BLE001 - telemetry is never a startup gate
             logger.exception("could not configure OTel metrics export")

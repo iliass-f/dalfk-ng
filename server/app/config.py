@@ -79,6 +79,19 @@ class Settings(BaseSettings):
     email_worker_enabled: bool = True
     email_poll_seconds: int = 15
 
+    # Story 4.3 — backups. The host cron runs `python -m app.backup` inside the
+    # app container against the mounted backup directory; the status file there
+    # feeds both the owner's admin screen and the Grafana stale-backup alert.
+    # Local rotation keeps one week; rclone ages OneDrive copies out at 30 days
+    # (DR-3's deletion-propagation window).
+    backup_root: Path = Path("../data/backups")
+    backup_local_retention_days: int = 7
+    backup_offsite_retention_days: int = 30
+    backup_schedule_hour: int = 2
+    backup_schedule_minute: int = 30
+    backup_timezone: str = "Africa/Casablanca"
+    backup_restore_sample_size: int = 5
+
     otel_enabled: bool = True
     # Story 4.2 — export OTLP to the self-hosted Victoria plane. These are
     # full signal URLs (…/opentelemetry/v1/metrics, …/v1/logs). Empty means

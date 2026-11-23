@@ -42,10 +42,15 @@ services:
       DALFK_OTEL_METRICS_ENDPOINT: http://victoriametrics:8428/opentelemetry/v1/metrics
       DALFK_OTEL_LOGS_ENDPOINT: http://victorialogs:9428/opentelemetry/v1/logs
       DALFK_OTEL_SERVICE_NAME: dalfk-ng-api
+      # Story 4.3: the daily archive/status live on a host bind so cron can
+      # rclone it and the owner can see the result; never inside a Docker-only
+      # volume the owner cannot reach.
+      DALFK_BACKUP_ROOT: /backups
     volumes:
       - data:/data
       - media:/media
       - ingest-staging:/ingest-staging
+      - ./backups:/backups
       # Story 4.1's seed-restore reads the legacy dump/media through one-off
       # containers; the bind is read-only and does not exist after the import.
       - ./seed:/seed:ro

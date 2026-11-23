@@ -18,10 +18,14 @@ services:
       DALFK_ADMIN_ROOT: /srv/admin
       DALFK_ADMIN_FREEZE_FILE: /data/admin-frozen
       DALFK_INTERNAL_API_TOKEN: ${DALFK_INTERNAL_API_TOKEN}
+      # Story 4.3: backup archives + status live on a volume so the owner's
+      # admin screen can read them without a host path.
+      DALFK_BACKUP_ROOT: /backups
     volumes:
       - data:/data
       - media:/media
       - ingest-staging:/ingest-staging
+      - backups:/backups
     healthcheck:
       test:
         [
@@ -79,6 +83,7 @@ volumes:
   data:
   media:
   ingest-staging:
+  backups:
   web-static:
   caddy-data:
   caddy-config:

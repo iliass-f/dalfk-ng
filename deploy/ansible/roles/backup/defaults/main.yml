@@ -1,0 +1,18 @@
+---
+# Story 4.3 — backup cadence defaults.
+#
+# The owner sets DALFK_RCLONE_REMOTE in provision.env after running
+# `rclone config` once (OneDrive, OAuth in the browser). Empty means the daily
+# local backup still runs; only the off-site leg is skipped and reported.
+
+dalfk_rclone_remote: >-
+  {{ lookup('env', 'DALFK_RCLONE_REMOTE') | default('', true) }}
+dalfk_backup_offsite_retention_days: >-
+  {{ lookup('env', 'DALFK_BACKUP_OFFSITE_RETENTION_DAYS') | default('30', true) }}
+
+dalfk_backup_hour: "2"
+dalfk_backup_minute: "30"
+
+dalfk_restore_verify_hour: "3"
+dalfk_restore_verify_minute: "0"
+dalfk_restore_verify_weekday: "0"
