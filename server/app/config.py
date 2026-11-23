@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     # rehearsal stack to measure NFR-5's raw search p95 at 100 concurrent users;
     # production always keeps it on (a 429 in a load report is a gate failure).
     search_rate_limit_enabled: bool = True
+    # Story 5.1's ledger day boundary and duplicate prompt window. The shop's
+    # timezone is configuration, never hardcoded in the admin UI (Story 5.2's
+    # working-hours stale flag reads the same setting).
+    shop_timezone: str = "Africa/Casablanca"
+    order_duplicate_window_minutes: int = 10
 
     # Story 4.4 — the weekly production Lighthouse capture calls PageSpeed
     # Insights (Google's hosted Lighthouse, mobile strategy). No key is

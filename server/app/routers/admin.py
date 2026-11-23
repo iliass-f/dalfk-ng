@@ -28,6 +28,7 @@ from app.routers.auth import current_staff
 from app.services import admin_catalog, catalog, staff
 from app.services import backup as backup_service
 from app.services import freeze as freeze_service
+from app.services import orders as orders_service
 from app.services import stats as stats_service
 from app.services.catalog import CatalogError
 from app.services.media import errors as media_errors
@@ -89,6 +90,19 @@ class EditionUpdateBody(BaseModel):
 
 class AccountCreateBody(BaseModel):
     account_name: str
+
+
+class OrderQuickAddBody(BaseModel):
+    title: str
+    quantity: int = 1
+    unit_price_centimes: int = 0
+    phone: str
+    city: str | None = None
+    note: str | None = None
+    name: str | None = None
+    source: str = "phone"
+    book_id: int | None = None
+    confirm_duplicate: bool = False
 
 
 class BookUpdateBody(BaseModel):
@@ -257,6 +271,89 @@ def get_backup_status(
     """Story 4.3 — the recorded backup/restore results, in one read."""
     del account
     return JSONResponse(backup_service.status_report(request.app.state.settings))
+
+
+@router.get("/orders")
+def list_ledger_orders(
+    request: Request,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """Today's orders, newest first — the ledger is the shop's memory."""
+    del account
+    settings = request.app.state.settings
+    with session_scope_for(settings) as session:
+        rows = orders_service.list_orders(
+            session, since=orders_service.shop_day_start(settings)
+        )
+        return JSONResponse(orders_service.order_payload_list(rows))
+
+
+@router.get("/orders/book-options")
+def order_book_options(
+    request: Request,
+    account: CurrentStaff,
+    q: str = Query(default="", max_length=120),
+) -> JSONResponse:
+    """Search-as-you-type over existing books; free text stays valid."""
+    del account
+    with session_scope_for(request.app.state.settings) as session:
+        return JSONResponse({"items": orders_service.book_options(session, q)})
+
+
+@router.post("/orders/quick-add", status_code=201)
+def quick_add_order(
+    request: Request,
+    body: OrderQuickAddBody,
+    account: CurrentStaff,
+    gate: FrozenGate,
+) -> JSONResponse:
+    """One row from the ledger: staff-entered WhatsApp/phone order."""
+    del gate
+    settings = request.app.state.settings
+    with session_scope_for(settings) as session:
+        try:
+            order = orders_service.create_order(
+                session,
+                title=body.title,
+                quantity=body.quantity,
+                unit_price_centimes=body.unit_price_centimes,
+                phone=body.phone,
+                source=body.source,
+                city=body.city,
+                note=body.note,
+                name=body.name,
+                book_id=body.book_id,
+                actor_id=account.id,
+                confirm_duplicate=body.confirm_duplicate,
+                duplicate_window_minutes=settings.order_duplicate_window_minutes,
+            )
+        except orders_service.DuplicateOrderError as exc:
+            session.rollback()
+            existing = session.get(orders_service.Order, exc.existing_order_id)
+            return JSONResponse(
+                {
+                    "detail": exc.message_ar,
+                    "code": exc.code,
+                    "fields": {exc.field: exc.message_ar} if exc.field else {},
+                    "duplicateOrder": (
+                        orders_service.order_payload(existing)
+                        if existing is not None
+                        else None
+                    ),
+                },
+                status_code=409,
+            )
+        except orders_service.OrderError as exc:
+            session.rollback()
+            return JSONResponse(
+                {
+                    "detail": exc.message_ar,
+                    "code": exc.code,
+                    "fields": {exc.field: exc.message_ar} if exc.field else {},
+                },
+                status_code=400,
+            )
+        return JSONResponse(orders_service.order_payload(order), status_code=201)
 
 
 @router.get("/books")

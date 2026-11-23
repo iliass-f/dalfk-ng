@@ -14,6 +14,7 @@ export const adminStrings = {
   booksNav: "الكتب",
   statsNav: "الإحصاءات",
   backupsNav: "النسخ الاحتياطي",
+  ordersNav: "الطلبات",
   accountsNav: "حسابات الفريق",
   signedInAs: "مسجّل باسم",
   logout: "تسجيل الخروج",
@@ -181,6 +182,7 @@ export const mediaStrings = {
 /** Only shipped surfaces may be navigable (Story 2.2 acceptance). */
 export const ADMIN_NAV_ITEMS = [
   { to: "/books", label: adminStrings.booksNav },
+  { to: "/orders", label: adminStrings.ordersNav },
   { to: "/stats", label: adminStrings.statsNav },
   { to: "/backups", label: adminStrings.backupsNav },
 ] as const;
@@ -305,6 +307,54 @@ export const backupStrings = {
   loading: "جارٍ تحميل حالة النسخ الاحتياطي…",
   generatedAt: "وقت القراءة:",
   unknown: "—",
+} as const;
+
+/** Story 5.1 — the Order Ledger and its inline quick-add row. */
+export const ledgerStrings = {
+  title: "سجل الطلبات",
+  intro:
+    "كل الطلبات في مكان واحد: الويب والواتساب والهاتف. سجّل طلب المكالمة من هنا دون مغادرة الصفحة.",
+  quickAddTitle: "أضف طلبًا",
+  quickAddHint:
+    "اكتب عنوان الكتاب أو اختره من القائمة؛ إن لم يكن مسجّلًا فاكتبه كما هو. السعر بالدرهم والكمية بالنسخ.",
+  titleLabel: "عنوان الكتاب",
+  titlePlaceholder: "ابحث أو اكتب عنوان الكتاب",
+  quantityLabel: "الكمية",
+  priceLabel: "السعر (د.م.)",
+  phoneLabel: "الهاتف",
+  phonePlaceholder: "06X XX XX XX",
+  cityLabel: "المدينة",
+  cityPlaceholder: "المدينة",
+  noteLabel: "ملاحظة",
+  notePlaceholder: "متى يتصل؟ أي تفصيل يفيد التجهيز",
+  sourceLabel: "مصدر الطلب",
+  sourcePhone: "هاتف",
+  sourceWhatsapp: "واتساب",
+  add: "أضف",
+  adding: "جارٍ الإضافة…",
+  empty: "لا توجد طلبات اليوم",
+  emptyHint: "أول طلب يصل اليوم سيظهر هنا، والصف جاهز دائمًا.",
+  duplicate: "هل هذا الطلب موجود؟",
+  duplicateHint: "سُجّل طلب لنفس الرقم قبل قليل.",
+  confirmDuplicate: "نعم، أضف طلبًا آخر",
+  cancel: "إلغاء",
+  totalLabel: "المجموع",
+  createdLabel: "وصل",
+  phoneAction: (phone: string) => `اتصل بالرقم ${phone}`,
+  sourceWeb: "ويب",
+  stateNew: "جديد",
+  stateContacted: "تم التواصل",
+  statePrepared: "تم التجهيز",
+  stateDone: "تم",
+  stateCancelled: "ملغى",
+  listTitle: "طلبات اليوم",
+  count: (count: number) => `${count} طلبًا`,
+  loading: "جارٍ تحميل الطلبات…",
+  genericError: "تعذّر إتمام الطلب. أعد المحاولة.",
+  requiredTitle: "أدخل عنوان الكتاب.",
+  requiredPhone: "أدخل رقم هاتف صحيحًا.",
+  quantityHint: "1 على الأقل.",
+  priceHint: "اكتب 0 إذا كان السعر غير محدد.",
 } as const;
 
 const EVENT_LABELS: Record<string, string> = {

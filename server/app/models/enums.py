@@ -51,6 +51,30 @@ class ActorKind(StrEnum):
     STAFF = "staff"
 
 
+class OrderSource(StrEnum):
+    """Where an order came from (FR-19): web, WhatsApp or phone."""
+
+    WEB = "web"
+    WHATSAPP = "whatsapp"
+    PHONE = "phone"
+
+
+class OrderState(StrEnum):
+    """The ledger's operational states (Story 5.2 uses all of them).
+
+    ``new`` is the only state a fresh order carries. The rest advance with one
+    tap each; ``cancelled`` requires a reason (Story 5.2). Persisted as lowercase
+    values so the API, SPA and database speak one dialect.
+    """
+
+    NEW = "new"
+    CONTACTED = "contacted"
+    PREPARED = "prepared"
+    DONE = "done"
+    CANCELLED = "cancelled"
+    STAFF = "staff"
+
+
 class MediaKind(StrEnum):
     """The assets the ingest pipeline owns (Stories 1.3, 1.14 and 1.17).
 

@@ -19,6 +19,7 @@ describe("admin shell guard rails", () => {
   it("navigates only to shipped surfaces (no dead ledger/ingest links)", () => {
     expect(ADMIN_NAV_ITEMS.map((item) => item.to)).toEqual([
       "/books",
+      "/orders",
       "/stats",
       "/backups",
     ]);

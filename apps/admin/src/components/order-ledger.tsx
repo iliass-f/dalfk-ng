@@ -1,0 +1,473 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+
+import { cx } from "@dalfk/ui";
+
+import type {
+  LedgerOrder,
+  LedgerPayload,
+  OrderBookOption,
+  OrderQuickAddValues,
+  OrderSourceKey,
+  OrderStateKey,
+} from "../lib/admin-types";
+import { ledgerStrings } from "../strings";
+
+/**
+ * Story 5.1 — the Order Ledger's inline quick-add row and list.
+ *
+ * The row is deliberately the first focusable element on the page: every field
+ * has a visible Arabic label, the title searches existing books while still
+ * accepting free text, and the total is computed by the server. The duplicate
+ * prompt is a confirmation, never a silent second order.
+ */
+
+const inputClass =
+  "min-h-14 w-full border border-frame bg-paper px-3 font-sans-ar text-body text-ink placeholder:text-ink-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const labelClass = "font-sans-ar text-label font-semibold text-ink";
+const errorClass = "font-sans-ar text-meta text-stock-out";
+const hintClass = "font-sans-ar text-meta text-ink-muted";
+
+const SOURCE_LABELS: Record<OrderSourceKey, string> = {
+  web: ledgerStrings.sourceWeb,
+  whatsapp: ledgerStrings.sourceWhatsapp,
+  phone: ledgerStrings.sourcePhone,
+};
+
+const STATE_LABELS: Record<OrderStateKey, string> = {
+  new: ledgerStrings.stateNew,
+  contacted: ledgerStrings.stateContacted,
+  prepared: ledgerStrings.statePrepared,
+  done: ledgerStrings.stateDone,
+  cancelled: ledgerStrings.stateCancelled,
+};
+
+const EMPTY_VALUES: OrderQuickAddValues = {
+  title: "",
+  quantity: 1,
+  priceMad: 0,
+  phone: "",
+  city: "",
+  note: "",
+  source: "phone",
+  bookId: null,
+};
+
+function formatWhen(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("ar-MA", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function money(centimes: number): string {
+  return `${(centimes / 100).toFixed(2)} د.م.`;
+}
+
+export interface OrderQuickAddRowProps {
+  suggestions?: OrderBookOption[];
+  errors?: Record<string, string>;
+  error?: string;
+  busy?: boolean;
+  duplicatePhone?: string | null;
+  resetToken?: number;
+  onSearch?: (query: string) => void;
+  onSubmit?: (
+    values: OrderQuickAddValues,
+    options?: { confirmDuplicate?: boolean },
+  ) => void;
+  onCancelDuplicate?: () => void;
+}
+
+export function OrderQuickAddRow({
+  suggestions = [],
+  errors = {},
+  error,
+  busy = false,
+  duplicatePhone = null,
+  onSearch,
+  onSubmit,
+  onCancelDuplicate,
+}: OrderQuickAddRowProps) {
+  const [values, setValues] = useState<OrderQuickAddValues>(EMPTY_VALUES);
+
+  function update<K extends keyof OrderQuickAddValues>(
+    key: K,
+    value: OrderQuickAddValues[K],
+  ) {
+    setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function onTitleChange(value: string) {
+    update("title", value);
+    const match = suggestions.find((option) => option.titleAr === value);
+    if (match) {
+      setValues((current) => ({
+        ...current,
+        title: match.titleAr,
+        bookId: match.id,
+        priceMad:
+          match.priceCentimes === null ? current.priceMad : match.priceCentimes / 100,
+      }));
+    } else {
+      update("bookId", null);
+    }
+    onSearch?.(value);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSubmit?.(values, { confirmDuplicate: Boolean(duplicatePhone) });
+  }
+
+  return (
+    <section
+      aria-labelledby="quick-add-title"
+      className="border border-frame bg-paper p-4"
+    >
+      <h2
+        id="quick-add-title"
+        className="font-naskh text-h2 font-bold text-brand-900"
+      >
+        {ledgerStrings.quickAddTitle}
+      </h2>
+      <p className="mt-1 font-sans-ar text-meta text-ink-muted">
+        {ledgerStrings.quickAddHint}
+      </p>
+
+      <form className="mt-4" onSubmit={submit} noValidate>
+        {error ? (
+          <p role="alert" className="mb-3 font-sans-ar text-body text-stock-out">
+            {error}
+          </p>
+        ) : null}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="flex flex-col gap-1 xl:col-span-2">
+            <label htmlFor="quick-add-book" className={labelClass}>
+              {ledgerStrings.titleLabel}
+            </label>
+            <input
+              id="quick-add-book"
+              name="title"
+              value={values.title}
+              onChange={(event) => onTitleChange(event.target.value)}
+              list="ledger-book-options"
+              autoComplete="off"
+              placeholder={ledgerStrings.titlePlaceholder}
+              aria-invalid={Boolean(errors.title)}
+              aria-describedby={errors.title ? "quick-add-title-error" : undefined}
+              className={inputClass}
+            />
+            <datalist id="ledger-book-options">
+              {suggestions.map((option) => (
+                <option key={option.id} value={option.titleAr}>
+                  {option.priceCentimes === null
+                    ? option.titleAr
+                    : `${option.titleAr} — ${money(option.priceCentimes)}`}
+                </option>
+              ))}
+            </datalist>
+            {errors.title ? (
+              <p id="quick-add-title-error" className={errorClass} role="alert">
+                {errors.title}
+              </p>
+            ) : null}
+          </div>
+
+          <fieldset className="flex flex-col gap-1">
+            <legend className={labelClass}>{ledgerStrings.sourceLabel}</legend>
+            <div className="flex min-h-14 items-stretch gap-2">
+              {(["phone", "whatsapp"] as const).map((source) => (
+                <label
+                  key={source}
+                  className={cx(
+                    "inline-flex min-h-14 flex-1 cursor-pointer items-center gap-2 border px-3 font-sans-ar text-label font-semibold",
+                    values.source === source
+                      ? "border-brand-700 bg-brand-50 text-brand-900"
+                      : "border-frame text-ink-muted",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="source"
+                    value={source}
+                    checked={values.source === source}
+                    onChange={() => update("source", source)}
+                  />
+                  {SOURCE_LABELS[source]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="quick-add-quantity" className={labelClass}>
+              {ledgerStrings.quantityLabel}
+            </label>
+            <input
+              id="quick-add-quantity"
+              name="quantity"
+              type="number"
+              min={1}
+              max={999}
+              inputMode="numeric"
+              value={values.quantity}
+              onChange={(event) =>
+                update("quantity", Number(event.target.value) || 0)
+              }
+              aria-invalid={Boolean(errors.quantity)}
+              className={cx(inputClass, "font-sans-latin")}
+            />
+            <p className={hintClass}>{ledgerStrings.quantityHint}</p>
+            {errors.quantity ? (
+              <p className={errorClass} role="alert">
+                {errors.quantity}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="quick-add-price" className={labelClass}>
+              {ledgerStrings.priceLabel}
+            </label>
+            <input
+              id="quick-add-price"
+              name="price"
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={values.priceMad}
+              onChange={(event) =>
+                update("priceMad", Number(event.target.value) || 0)
+              }
+              aria-invalid={Boolean(errors.unit_price_centimes)}
+              className={cx(inputClass, "font-sans-latin")}
+            />
+            <p className={hintClass}>{ledgerStrings.priceHint}</p>
+            {errors.unit_price_centimes ? (
+              <p className={errorClass} role="alert">
+                {errors.unit_price_centimes}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="quick-add-phone" className={labelClass}>
+              {ledgerStrings.phoneLabel}
+            </label>
+            <input
+              id="quick-add-phone"
+              name="phone"
+              type="tel"
+              dir="ltr"
+              inputMode="tel"
+              autoComplete="tel"
+              value={values.phone}
+              onChange={(event) => update("phone", event.target.value)}
+              placeholder={ledgerStrings.phonePlaceholder}
+              aria-invalid={Boolean(errors.phone)}
+              aria-describedby={errors.phone ? "quick-add-phone-error" : undefined}
+              className={cx(inputClass, "font-sans-latin text-start")}
+            />
+            {errors.phone ? (
+              <p id="quick-add-phone-error" className={errorClass} role="alert">
+                {errors.phone}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="quick-add-city" className={labelClass}>
+              {ledgerStrings.cityLabel}
+            </label>
+            <input
+              id="quick-add-city"
+              name="city"
+              value={values.city}
+              onChange={(event) => update("city", event.target.value)}
+              placeholder={ledgerStrings.cityPlaceholder}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1 md:col-span-2 xl:col-span-3">
+            <label htmlFor="quick-add-note" className={labelClass}>
+              {ledgerStrings.noteLabel}
+            </label>
+            <input
+              id="quick-add-note"
+              name="note"
+              value={values.note}
+              onChange={(event) => update("note", event.target.value)}
+              placeholder={ledgerStrings.notePlaceholder}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        {duplicatePhone ? (
+          <div
+            role="alert"
+            className="mt-4 border border-stock-on-order bg-paper p-3"
+          >
+            <p className="font-sans-ar text-body font-semibold text-ink">
+              {ledgerStrings.duplicate}
+            </p>
+            <p className="mt-1 font-sans-ar text-meta text-ink-muted">
+              {ledgerStrings.duplicateHint} ({duplicatePhone})
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="submit"
+                className="min-h-14 border border-brand-700 bg-brand-700 px-4 font-sans-ar text-label font-semibold text-paper"
+              >
+                {ledgerStrings.confirmDuplicate}
+              </button>
+              <button
+                type="button"
+                onClick={onCancelDuplicate}
+                className="min-h-14 border border-frame px-4 font-sans-ar text-label font-semibold text-ink"
+              >
+                {ledgerStrings.cancel}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="submit"
+            disabled={busy}
+            className="mt-4 inline-flex min-h-14 items-center border border-brand-700 bg-brand-700 px-6 font-sans-ar text-label font-semibold text-paper disabled:opacity-60"
+          >
+            {busy ? ledgerStrings.adding : ledgerStrings.add}
+          </button>
+        )}
+      </form>
+    </section>
+  );
+}
+
+function OrderRow({ order }: { order: LedgerOrder }) {
+  return (
+    <article
+      aria-labelledby={`order-${order.id}-title`}
+      className="border-b border-frame px-3 py-4"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3
+          id={`order-${order.id}-title`}
+          className="font-naskh text-h3 font-bold text-brand-900"
+        >
+          {order.title}
+        </h3>
+        <span className="font-sans-ar text-label font-semibold text-brand-700">
+          {money(order.totalCentimes)}
+        </span>
+      </div>
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans-ar text-meta text-ink-muted">
+        <span className="inline-flex min-h-8 items-center border border-frame px-2 font-semibold text-ink">
+          {SOURCE_LABELS[order.source]}
+        </span>
+        <span>{STATE_LABELS[order.state]}</span>
+        <span dir="ltr" className="font-sans-latin">
+          {order.phone}
+        </span>
+        <span>
+          {ledgerStrings.createdLabel} {formatWhen(order.createdAt)}
+        </span>
+      </p>
+      <ul className="mt-2 font-sans-ar text-body text-ink">
+        {order.lineItems.map((line, index) => (
+          <li key={`${order.id}-${index}`}>
+            {line.quantity} × {line.title}
+          </li>
+        ))}
+      </ul>
+      {order.city || order.note ? (
+        <p className="mt-1 font-sans-ar text-meta text-ink-muted">
+          {[order.city, order.note].filter(Boolean).join(" — ")}
+        </p>
+      ) : null}
+    </article>
+  );
+}
+
+export interface LedgerViewProps extends OrderQuickAddRowProps {
+  payload: LedgerPayload;
+}
+
+export function LedgerView({
+  payload,
+  suggestions,
+  errors,
+  error,
+  busy,
+  duplicatePhone,
+  resetToken,
+  onSearch,
+  onSubmit,
+  onCancelDuplicate,
+}: LedgerViewProps) {
+  return (
+    <section className="mx-auto max-w-5xl" aria-labelledby="ledger-title">
+      <h1
+        id="ledger-title"
+        className="font-naskh text-h1 font-bold text-brand-900"
+      >
+        {ledgerStrings.title}
+      </h1>
+      <p className="mt-1 font-sans-ar text-body text-ink-muted">
+        {ledgerStrings.intro}
+      </p>
+
+      <div className="mt-6">
+        <OrderQuickAddRow
+          key={resetToken}
+          suggestions={suggestions}
+          errors={errors}
+          error={error}
+          busy={busy}
+          duplicatePhone={duplicatePhone}
+          resetToken={resetToken}
+          onSearch={onSearch}
+          onSubmit={onSubmit}
+          onCancelDuplicate={onCancelDuplicate}
+        />
+      </div>
+
+      <div className="mt-8" aria-labelledby="ledger-list-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-frame pb-2">
+          <h2
+            id="ledger-list-title"
+            className="font-naskh text-h2 font-bold text-brand-900"
+          >
+            {ledgerStrings.listTitle}
+          </h2>
+          <p className="font-sans-ar text-meta text-ink-muted">
+            {ledgerStrings.count(payload.items.length)}
+          </p>
+        </div>
+
+        {payload.empty ? (
+          <div className="py-8" role="status">
+            <p className="font-sans-ar text-body font-semibold text-ink">
+              {ledgerStrings.empty}
+            </p>
+            <p className="mt-1 font-sans-ar text-meta text-ink-muted">
+              {ledgerStrings.emptyHint}
+            </p>
+          </div>
+        ) : (
+          <div>
+            {payload.items.map((order) => (
+              <OrderRow key={order.id} order={order} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

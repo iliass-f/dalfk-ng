@@ -42,7 +42,7 @@
 ### Orders Without Ceremony — Release 2
 > Goal: Gated by the R1 decision gate (catalog relaunched, rankings intact, team confident) and the owner's completed CNDP prior declaration: a customer gathers books into an account-free cart that survives reloads and computes totals from fixed prices, then checks out in one screen or sends the order as a prefilled WhatsApp message; every order — web automatic, WhatsApp and phone staff-entered in ≤ 30 seconds — lands in one Order Ledger that sounds on the tablet, pushes through self-hosted ntfy, and emails within 60 seconds; the shop closes each order with three taps of truth, recognizes returning customers by phone number, prints packing slips carrying the computed total, and serves Gulf buyers the welcome mat. Customer data stays minimal — deletable in one action, anonymized after 24 months, with deletion propagating to backups.
 
-- [ ] Story 5.1: Order Ledger Core & the 30-Second Quick-Add Row
+- [x] Story 5.1: Order Ledger Core & the 30-Second Quick-Add Row
   > As a **staff member (a phone order just ended)**
   > I want **to log the order in one row without leaving the Ledger**
   > So that **every order that arrives on any channel exists in one list — in under 30 seconds**.

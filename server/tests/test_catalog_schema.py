@@ -33,6 +33,8 @@ EXPECTED_TABLES = {
     # implementation detail and filtered below.
     "search_books",
     "search_index_meta",
+    # Story 5.1 Order Ledger; payment fields are deliberately absent.
+    "orders",
 }
 
 
@@ -54,8 +56,7 @@ def test_alembic_upgrade_creates_the_catalog_and_log_substrate(tmp_path: Path) -
             if not table.startswith("search_books_")
         } - {"alembic_version"}
         assert tables == EXPECTED_TABLES
-        # Orders and later epics' tables arrive with their own stories.
-        assert "orders" not in tables
+        # Roles/permissions never arrive: the manager flag is one boolean.
         assert "roles" not in tables
         assert "permissions" not in tables
         assert "role_permissions" not in tables

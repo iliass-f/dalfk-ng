@@ -873,6 +873,36 @@ Arabic 403.
 
 
 
+## Order Ledger (Story 5.1)
+
+The admin's `/orders` page is the shop's memory: one row per order from every
+channel, and an inline quick-add row for phone/WhatsApp orders.
+
+- **Schema** — `orders` (Alembic `f6a7b8c9d0e1`) stores only `name`, `phone`,
+  `city`, `note`, JSON `line_items`, `source` (`web`/`whatsapp`/`phone`),
+  `state` (`new`/`contacted`/`prepared`/`done`/`cancelled`), timestamps and
+  `total_centimes` (integer). No payment/card/transaction field exists.
+- **Service** — `app/services/orders.py` owns normalization, the server total
+  (`quantity × unit price`), duplicate detection and the `order_created`
+  change-log row (`actor_id` attribution; no phone/name in the payload).
+- **Quick-add** — `POST /api/admin/orders/quick-add` (session + freeze gate)
+  accepts free text or an attached `book_id`; a same-phone order inside
+  `DALFK_ORDER_DUPLICATE_WINDOW_MINUTES` (10) answers **409** with
+  «هل هذا الطلب موجود؟» and `duplicateOrder`; `confirm_duplicate: true`
+  creates the second order. Field errors are Arabic and mapped beneath fields.
+- **Ledger** — `GET /api/admin/orders` is today's list in the shop timezone
+  (`DALFK_SHOP_TIMEZONE`, default `Africa/Casablanca`), newest first, with
+  source/state labels, phone and timestamps. `GET /api/admin/orders/book-options`
+  is the title search-as-you-type endpoint (current-edition price hint).
+- **SPA** — `apps/admin/src/routes/orders.tsx` + `components/order-ledger.tsx`.
+  The quick-add row is the first thing in the main content; every field has a
+  visible Arabic label; the empty state is «لا توجد طلبات اليوم» with the row
+  still ready. The row remounts after a successful add (`resetToken`).
+- **Tests** — `tests/test_orders.py` (schema inventory, totals, attribution,
+  duplicate window, today list), `tests/test_admin_orders.py` (session gate,
+  201/409/confirm, book options, freeze) and `apps/admin/src/orders.test.tsx`
+  (labels, empty state, duplicate prompt, source words).
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass

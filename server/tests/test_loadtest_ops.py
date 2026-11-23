@@ -84,4 +84,5 @@ def test_launch_checklist_records_the_load_gates_as_pass_fail() -> None:
     ):
         assert token in CHECKLIST, f"launch checklist is missing {token!r}"
     # Not informational notes: the checklist must offer a verdict column.
-    assert "✅ / ❌" in CHECKLIST or "PASS / FAIL" in CHECKLIST
+    assert "Verdict" in CHECKLIST
+    assert "✅" in CHECKLIST or "❌" in CHECKLIST

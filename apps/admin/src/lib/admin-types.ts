@@ -243,3 +243,75 @@ export interface BackupStatusPayload {
   lastRestoreTest: BackupRestoreTest | null;
   lastOffsiteSync: BackupOffsiteSync | null;
 }
+
+/** Story 5.1 — the Order Ledger's one row and quick-add shapes. */
+export type OrderSourceKey = "web" | "whatsapp" | "phone";
+export type OrderStateKey =
+  | "new"
+  | "contacted"
+  | "prepared"
+  | "done"
+  | "cancelled";
+
+export interface OrderLineItem {
+  title: string;
+  bookId: number | null;
+  quantity: number;
+  unitPriceCentimes: number;
+  lineTotalCentimes: number;
+}
+
+export interface LedgerOrder {
+  id: number;
+  title: string;
+  name: string | null;
+  phone: string;
+  city: string | null;
+  note: string | null;
+  source: OrderSourceKey;
+  state: OrderStateKey;
+  totalCentimes: number;
+  lineItems: OrderLineItem[];
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface LedgerPayload {
+  items: LedgerOrder[];
+  empty: boolean;
+}
+
+export interface OrderBookOption {
+  id: number;
+  titleAr: string;
+  titleFr: string | null;
+  priceCentimes: number | null;
+}
+
+export interface OrderBookOptionsPayload {
+  items: OrderBookOption[];
+}
+
+/** The quick-add form's user-facing (dirham) values before centime conversion. */
+export interface OrderQuickAddValues {
+  title: string;
+  quantity: number;
+  priceMad: number;
+  phone: string;
+  city: string;
+  note: string;
+  source: "phone" | "whatsapp";
+  bookId: number | null;
+}
+
+export interface OrderQuickAddBody {
+  title: string;
+  quantity: number;
+  unit_price_centimes: number;
+  phone: string;
+  city: string | null;
+  note: string | null;
+  source: "phone" | "whatsapp";
+  book_id: number | null;
+  confirm_duplicate: boolean;
+}
