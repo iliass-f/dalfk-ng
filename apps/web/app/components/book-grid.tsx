@@ -1,6 +1,7 @@
 import { BookCard, type StockState } from "@dalfk/ui";
 
 import type { BookCardPayload } from "~/lib/listing-types";
+import { AddToCartButton } from "./cart/add-to-cart-button";
 import { bookGridStrings } from "./book-grid.strings";
 
 export interface BookGridProps {
@@ -42,7 +43,8 @@ export function editionBadge(editionNumber: number): string | undefined {
  * The catalog grid: 2-up at 360px, 3-up at 640px (24px gutters), 4-up at
  * 1024px+ inside the 1200px content cap. Each card carries its honest stock
  * chip and fixed price; an out-of-print card links to its successor when one
- * exists (never a dead chip).
+ * exists (never a dead chip). Orderable cards carry the tray action (Story
+ * 5.4) — an unavailable book never offers an add it cannot honour.
  */
 export function BookGrid({
   items,
@@ -62,6 +64,18 @@ export function BookGrid({
             stock={bookCardStock(item)}
             editionBadge={editionBadge(item.editionNumber)}
             priority={index < priorityCount}
+            action={
+              item.stockState === "available" || item.stockState === "on-order" ? (
+                <AddToCartButton
+                  item={{
+                    slug: item.slug,
+                    title: item.titleAr,
+                    coverUrl: item.coverUrl,
+                    priceCentimes: item.priceCentimes,
+                  }}
+                />
+              ) : undefined
+            }
           />
           {showEditions && item.editions.length > 0 && (
             <ul

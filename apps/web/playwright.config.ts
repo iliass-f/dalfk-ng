@@ -66,5 +66,10 @@ export default defineConfig({
       testMatch: /search-suggest\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
+    {
+      name: "cart",
+      testMatch: /cart\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+    },
   ],
 });

@@ -982,6 +982,46 @@ transaction that creates the order — no open admin tab is involved.
   quick-add route) and `tests/test_parrot_ops.py` (deny-all compose config,
   read-write-only ACL, enrollment helper, in-network credentials, runbook).
 
+## The Cart Without an Account (Story 5.4)
+
+A visitor gathers titles in a light tray that survives reloads and never asks
+for an account. The cart is the **only** persisted client state and its total is
+derived from the fixed per-book price on every read.
+
+- **Store** — `apps/web/app/components/cart/cart-store.ts`: Zustand 5 +
+  `persist` → localStorage key `dalfk-cart`, `version: 1`, `partialize` storing
+  only `items`, `migrate` dropping foreign shapes / deduping / clamping and
+  capping at **100 line items** (quantity 1…99). `skipHydration: true`; the
+  header calls `persist.rehydrate()` in an effect, so the prerendered page is
+  identical with no count (NFR-16). A no-op storage keeps the build and unit
+  tests free of `localStorage`.
+- **Open state** — `cart-ui.ts` is a non-persisted store: a reload never
+  reopens an overlay.
+- **Add** — `AddToCartButton` on every orderable `BookCard` (available /
+  on-order; an out-of-print card never offers an add it cannot honour) and the
+  book page's ThumbBar primary `«اطلبه الآن»` (`onPrimaryClick`); the `tel:`
+  href remains the complete no-JS order path. Adding keeps the visitor in
+  place; the header's polite live region announces the new count.
+- **Header** — `CartIndicator` (trigger + lazily imported sheet) sits in the
+  nav row beside search; at 360px the trigger is icon + count and the nav gap
+  tightens (`gap-x-2 sm:gap-x-5`) so the book page's fold contract is untouched.
+- **Sheet** — `CartSheet` is a native modal `<dialog>` (focus trap, inert
+  background, Escape/backdrop/swipe-down close, focus + scroll restoration via
+  `use-modal-dialog`): `~85dvh` bottom drawer on mobile, inline-end side sheet
+  (`md:w-[24rem]`) on desktop. `CartSheetContent` is presentational and
+  store-free: cover thumb, title, stepper («زد/أنقص كمية …»), line total,
+  remove («احذف «…»»), a polite running total, «إتمام الطلب» → `/checkout`
+  (Story 5.5 ships the route) and «متابعة التصفّح» to close. Empty state:
+  «سلّتك فارغة» + «تصفّح الإصدارات» — never a disabled checkout.
+- **Bundles** — the sheet is a dynamic import (`lazy`), entering no bundle
+  until the tray opens.
+- **Tests** — `tests/cart-store.test.ts` (add/merge/cap/clamp/remove/total,
+  versioned migration, persist options), `tests/cart-surfaces.test.tsx`
+  (prerender trigger, dialog pattern and breakpoints, empty state, line-item
+  labels, totals, card gating) and `tests/e2e/cart.spec.ts` (add → badge →
+  sheet → stepper → reload persistence → remove; desktop side sheet; the book
+  page's primary action).
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
@@ -1057,6 +1097,11 @@ transaction that creates the order — no open admin tab is involved.
 - ntfy is published to from inside the compose network (`http://ntfy:80`) as
   the provisioned `orders` user; staff devices enroll their own revocable
   tokens instead of sharing the service credential.
+- The 360px header has no spare room: adding a 44px control to the nav row
+  wrapped it and broke the book page's fold contract. Keep the cart icon-only
+  below `sm` and the nav `gap-x-2 sm:gap-x-5` — the fold suite is the guard.
+- `BookCard` grew an `action` slot instead of importing app state, so the kit
+  stays store-free (same pattern as `ThumbBar`'s click hooks).
 
 ## Feature Development Quality Standards
 

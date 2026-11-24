@@ -9,6 +9,11 @@ export interface ThumbBarProps {
   /** «انظر داخله» — omitted when the book has no summary (no dead button). */
   secondaryHref?: string;
   secondaryLabel?: string;
+  /**
+   * Progressive enhancement (Story 5.4): with JavaScript the primary action
+   * joins the cart; the `tel:` href stays the complete no-JS order path.
+   */
+  onPrimaryClick?: () => void;
   /** Progressive enhancement: open the in-page reader instead of the PDF. */
   onSecondaryClick?: () => void;
   /** Shop phone as `tel:` — the fallback that never needs JavaScript. */
@@ -32,6 +37,7 @@ export function ThumbBar({
   primaryLabel,
   secondaryHref,
   secondaryLabel,
+  onPrimaryClick,
   onSecondaryClick,
   phoneHref,
   whatsappHref,
@@ -54,6 +60,14 @@ export function ThumbBar({
       <div className="mx-auto flex w-full max-w-content flex-col gap-2 md:mx-0 md:max-w-none">
         <a
           href={primaryHref}
+          onClick={
+            onPrimaryClick
+              ? (event) => {
+                  event.preventDefault();
+                  onPrimaryClick();
+                }
+              : undefined
+          }
           aria-label={thumbBarStrings.orderAria}
           className={cx(
             "flex w-full items-center justify-center bg-brand-500 px-4 font-sans-ar font-semibold text-paper",

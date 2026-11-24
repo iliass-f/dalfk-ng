@@ -24,6 +24,11 @@ export interface BookCardProps {
   isNew?: boolean;
   /** Above-the-fold cards skip lazy loading. */
   priority?: boolean;
+  /**
+   * An optional card action (Story 5.4's add-to-cart button). Kept as a slot
+   * so the kit stays store-free and every app supplies its own behaviour.
+   */
+  action?: ReactNode;
   className?: string;
 }
 
@@ -44,6 +49,7 @@ export function BookCard({
   editionBadge,
   isNew,
   priority,
+  action,
   className,
 }: BookCardProps) {
   const titleDir = titleLang === "ar" ? "rtl" : "ltr";
@@ -118,6 +124,8 @@ export function BookCard({
           <StockChip {...stock} />
           <PriceTag centimes={priceCentimes} size="sm" />
         </div>
+
+        {action && <div className="mt-2">{action}</div>}
 
         {editionBadge && (
           <p className="font-sans-ar text-micro text-ink-faint">

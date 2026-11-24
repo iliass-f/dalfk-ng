@@ -45,15 +45,7 @@
 - [x] Story 5.1: Order Ledger Core & the 30-Second Quick-Add Row
 - [x] Story 5.2: The Order Card — Three Taps of Truth
 - [x] Story 5.3: The Parrot — Three Channels in 60 Seconds
-  > As a **staff member (my hands are full)**
-  > I want **every new order to announce itself three ways — sound, push, and email**
-  > So that **no order waits unseen, even if I missed the sound**.
-  > AC: Given an order created on any source (web automatic or staff quick-add), When it commits, Then the parrot fires server-side: a push to the self-hosted ntfy orders topic and an email through the Story-2.7 SMTP service via the jobs table with retry — independent of any open tab
-  > AC: Given the ntfy orders topic, When its access control and payload are inspected, Then it is ACL-protected per DR-3: staff subscribe with per-device access tokens issued at enrollment, unauthenticated subscribe/publish attempts are rejected (403), and the push payload is minimized — order id plus a plain Arabic «طلب جديد»; customer details are read from the Ledger, never broadcast
-  > AC: Given 10 consecutive test orders, When measured, Then all three channels deliver within 60 seconds of order creation against the ACL-protected topic (NFR-11's protocol, per release)
-  > AC: Given the ntfy topic, When other alert rules fire (Grafana, uptime), Then they ride the same topic — one notification subsystem, several uses
-  > Spec: specs/planning-artifacts/epics.md#story-5-3
-- [ ] Story 5.4: The Cart Without an Account
+- [x] Story 5.4: The Cart Without an Account
   > As a **a visitor (Haj Larbi building a restock list)**
   > I want **a light cart tray that survives reloads and never asks me to sign up**
   > So that **I can gather the code and its commentary before checking out**.

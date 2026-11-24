@@ -13,6 +13,7 @@ import type { BookDetailPayload } from "~/lib/listing-types";
 import { formatArabicDate } from "~/lib/format";
 import { Breadcrumb } from "./breadcrumb";
 import { bookPageStrings } from "./book-page-view.strings";
+import { useCartStore } from "./cart/cart-store";
 import { JacketPairViewer } from "./jacket-pair-viewer";
 import { SummaryReader } from "./summary-reader";
 
@@ -44,6 +45,20 @@ export function BookPageView({ book }: BookPageViewProps) {
   )}`;
   const [jacketOpen, setJacketOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const addItem = useCartStore((state) => state.addItem);
+  // An unavailable book never joins the tray; its Passport/successor carries
+  // the honest next step instead.
+  const canOrder =
+    book.stockState === "available" || book.stockState === "on-order";
+  const addToCart = canOrder
+    ? () =>
+        addItem({
+          slug: book.slug,
+          title: book.titleAr,
+          coverUrl: book.coverUrl,
+          unitPriceCentimes: book.priceCentimes,
+        })
+    : undefined;
 
   const coverArt = (
     <div className="relative aspect-[2/3] overflow-hidden border border-frame">
@@ -226,6 +241,7 @@ export function BookPageView({ book }: BookPageViewProps) {
         <div className="print:hidden">
           <ThumbBar
             primaryHref={bookPageStrings.phoneHref}
+            onPrimaryClick={addToCart}
             secondaryHref={book.summaryUrl ?? undefined}
             onSecondaryClick={
               book.summaryUrl ? () => setSummaryOpen(true) : undefined

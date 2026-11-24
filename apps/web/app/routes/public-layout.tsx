@@ -1,6 +1,7 @@
 import { Seal } from "@dalfk/ui";
 import { Outlet } from "react-router";
 
+import { CartIndicator } from "~/components/cart/cart-indicator";
 import { SearchField } from "~/components/search-field";
 import { layoutStrings } from "./public-layout.strings";
 
@@ -31,7 +32,7 @@ export function PublicHeader() {
           aria-label={layoutStrings.mainNavLabel}
           className="order-3 w-full sm:order-none sm:w-auto"
         >
-          <ul className="flex flex-wrap gap-x-5 gap-y-1 font-sans-ar text-body">
+          <ul className="flex flex-wrap gap-x-2 gap-y-1 font-sans-ar text-body sm:gap-x-5">
             {NAV_LINKS.map((link) => (
               <li key={link.href}>
                 <a
@@ -42,7 +43,8 @@ export function PublicHeader() {
                 </a>
               </li>
             ))}
-            <li className="ms-auto">
+            <li className="ms-auto flex items-center gap-2">
+              <CartIndicator />
               <SearchField />
             </li>
           </ul>
