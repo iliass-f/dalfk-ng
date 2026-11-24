@@ -272,3 +272,35 @@ describe("customer data lifecycle", () => {
     expect(html).not.toContain("0612345678");
   });
 });
+
+
+describe("R2 keyboard and announcement contract", () => {
+  const stale: LedgerOrder = { ...order, isStale: true };
+
+  it("uses native, orderable controls with no positive tabindex", () => {
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [stale], empty: false }} />,
+    );
+
+    // No tabindex traps or positive ordering anywhere in the ledger.
+    expect(html).not.toMatch(/tabindex="[1-9]/);
+    // The state row is a radiogroup whose members announce their pressed state.
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('aria-pressed="true"');
+    // Cancellation and the customer tools are native disclosures.
+    expect(html).toContain("<details");
+    expect(html).toContain("<summary");
+    // Every action is a real button/link, never a div-with-click.
+    expect(html).not.toContain('role="button"');
+  });
+
+  it("announces the stale flag and the state timestamps in words", () => {
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [stale], empty: false }} />,
+    );
+
+    expect(html).toContain('role="status"');
+    expect(html).toContain("متأخر");
+    expect(html).toContain("طلب متأخر");
+  });
+});

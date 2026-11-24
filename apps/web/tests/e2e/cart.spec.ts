@@ -36,6 +36,8 @@ test("a book joins the tray, survives a reload, adjusts and removes", async ({
 
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
+  // Story 5.10: the tray restores focus to the trigger that opened it.
+  await expect(page.getByRole("button", { name: "افتح السلة" })).toBeFocused();
 
   await page.reload({ waitUntil: "load" });
   await expect(page.getByRole("button", { name: "افتح السلة" })).toContainText(

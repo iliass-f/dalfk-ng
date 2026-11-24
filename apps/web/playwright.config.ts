@@ -81,5 +81,10 @@ export default defineConfig({
       testMatch: /gulf\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
+    {
+      name: "keyboard",
+      testMatch: /checkout-keyboard\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+    },
   ],
 });

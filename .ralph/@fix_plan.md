@@ -51,16 +51,7 @@
 - [x] Story 5.7: The Packing Slip
 - [x] Story 5.8: The Gulf Welcome Mat
 - [x] Story 5.9: Customer Data Lifecycle — Minimal, Deletable, Anonymized
-  > As a **the owner (a customer asked to be forgotten / the law requires the schedule)**
-  > I want **customer data kept to the minimum, deletable in one action, and reduced to anonymous statistics on schedule**
-  > So that **the shop honors Law 09-08 without ceremony — and the sales history survives the identity**.
-  > AC: Given a customer's deletion request, When a staff member performs the one-action deletion from the Order Card, Then the personal identifiers (name, phone, city, note) are removed from the live database immediately — verified by database inspection (NFR-17's test)
-  > AC: Given the rotating backups (local + OneDrive), When copies age past their documented retention windows, Then the deletion propagates as each ages out — backups are never queried directly as customer records (DR-3)
-  > AC: Given completed orders older than 24 months, When the APScheduler anonymization job runs, Then their personal identifiers are automatically reduced to anonymized order statistics — the record survives as sales history, the identity does not
-  > AC: Given an access or rectification request, When a staff member handles it, Then the same one-action staff path serves it — copy or correction, no developer involved
-  > AC: Given the runbook, When read, Then the retention schedule, deletion procedure, and backup-propagation behavior are documented in plain language (bilingual, Arabic-first)
-  > Spec: specs/planning-artifacts/epics.md#story-5-9
-- [ ] Story 5.10: R2 Release Gates — Accessibility & Device Hardening
+- [x] Story 5.10: R2 Release Gates — Accessibility & Device Hardening
   > As a **visitor on a cracked 2016-era Android — including screen-reader users at the moment of checkout — and the staff working the Ledger**
   > I want **checkout and the Ledger held to the same blocking accessibility and device gates as the R1 catalog**
   > So that **dignity holds at the moment of commitment, on every device, whatever the assistive technology**.

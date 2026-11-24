@@ -1208,6 +1208,36 @@ history.
   scheduler wiring, runbook contract, API session/404/freeze/validation),
   plus the admin lifecycle render cases and the slip's deleted-customer case.
 
+## R2 Release Gates (Story 5.10)
+
+The R2 public and staff surfaces are held to the same blocking gates as R1;
+this story extends the automated suites and records the manual evidence.
+
+- **axe** — `a11y.spec.ts` keeps the sitemap sweep (Gulf included) and adds
+  `/checkout` explicitly in both states: the empty tray and the real form
+  (seeded through `tests/e2e/cart-seed.ts` writing the versioned `dalfk-cart`
+  payload before boot). Zero critical violations, 99 routes.
+- **Reflow / forced colors** — `reflow.spec.ts` adds `/pages/gulf` and a
+  seeded `/checkout` at 320px, plus a forced-colors pass asserting the field
+  labels, running total and primary action stay textual.
+- **Keyboard** — `checkout-keyboard.spec.ts` (Playwright project `keyboard`):
+  tab order is summary link → name → phone → city → note → submit; the focus
+  ring is 2px; a failed submit focuses the first invalid field. `cart.spec.ts`
+  proves Escape returns focus to the header trigger. The Ledger's keyboard
+  contract (native radiogroup, `<details>` disclosures, no positive
+  `tabindex`) is pinned by `apps/admin/src/orders.test.tsx`.
+- **Manual evidence** — `docs/accessibility-release-checklist.md` now carries
+  the R2 five-page letter (home, book, author, checkout, Ledger), the
+  VoiceOver/TalkBack scripts for checkout and the Ledger (atomic confirmation,
+  polite running total, radiogroup state row, announced stale flag), the
+  keyboard pass, the three-device throttled-3G matrix, 320px/200%/forced
+  colors, and an R2 bundle sign-off table.
+- **Launch gate** — `docs/runbooks/r2-launch-checklist.md` row 12 requires the
+  bundle beside the CNDP prior declaration and the 10/60 parrot table; the flip
+  step names gates 1–12.
+- **Tests** — `server/tests/test_r2_gates.py` pins the spec coverage, the
+  announced-contract source hooks and both checklists' evidence requirements.
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
@@ -1315,6 +1345,12 @@ history.
   non-media services (or the guard fails).
 - Retention arithmetic is calendar months (`months_before`), never 730 days;
   a legal schedule must survive leap years.
+- A blur-validated field inserts its error on mousedown, which can shift the
+  submit button between Playwright's point calculation and the click; the
+  keyboard test blurs first so the click lands on the button it measured.
+- The R2 axe gate cannot rely on the sitemap alone: `/checkout` is `noindex`,
+  so the spec lists it explicitly in both states with the persisted cart
+  seeded before boot.
 
 ## Feature Development Quality Standards
 

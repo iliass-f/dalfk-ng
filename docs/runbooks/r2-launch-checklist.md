@@ -25,6 +25,7 @@ evidence bundle).
 | 9 | **Tap-to-act verified on the shop's Android tablet (FR-22):** the Order Card's phone link opens the dialer (`tel:`); the WhatsApp link opens `wa.me` with the customer number preloaded | Staff | tablet screenshots (both intents) | ☐ |
 | 10 | **Packing slip on the shop's actual printer (FR-24):** a mixed-quantity order prints legibly — lines, quantities, city/note, computed total and shop contact, with page chrome dropped | Staff | printed sheet + photo | ☐ |
 | 11 | **Customer data lifecycle (NFR-17):** on-request deletion clears the live row's identifiers; the 24-month anonymization job is scheduled; the lifecycle runbook (retention + backup propagation) is attached | Dev / owner | `tests/test_customer_data.py` + `docs/runbooks/customer-data-lifecycle.md` | ☐ |
+| 12 | **R2 accessibility & device gates (NFR-14/NFR-15, Story 5.10):** axe-core zero criticals on checkout, the Gulf page and the Ledger; the Arabic VoiceOver/TalkBack passes on checkout and the Ledger; the keyboard/focus/first-error pass; the three reference devices on throttled 3G; 320px/200%/forced-colors — attach the evidence bundle beside the CNDP declaration and the 10/60 parrot table | Dev / owner | `docs/accessibility-release-checklist.md` + the Playwright run | ☐ |
 
 ## Hard stops (توقّفات إلزامية)
 
@@ -35,13 +36,14 @@ evidence bundle).
 
 ## The flip (التبديل)
 
-1. Confirm gates 1–8 and attach the evidence bundle to the R1→R2 decision record.
+1. Confirm gates 1–12 and attach the evidence bundle to the R1→R2 decision record.
+   R2 does not ship without this bundle.
 2. Deploy the release; verify `/checkout` is prerendered, carries
    `robots: noindex`, and never appears in `sitemap.xml`.
 3. Place one order from the shop phone (web) and one from WhatsApp; confirm the
    Ledger, the parrot (sound/push/email), and the confirmation promise.
 4. Record the date, the deploy SHA and the tester names below.
 
-| Date | Deploy SHA | CNDP ref. | Parrot 10/60 | a11y | Devices | Signed by |
+| Date | Deploy SHA | CNDP ref. | Parrot 10/60 | axe/a11y bundle | Devices | Signed by |
 | --- | --- | --- | --- | --- | --- | --- |
 | _YYYY-MM-DD_ | _sha_ | _reference_ | ✅ / ❌ | ✅ / ❌ | ✅ / ❌ | _names_ |
