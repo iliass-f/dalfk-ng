@@ -86,6 +86,8 @@ services:
     environment:
       DALFK_INTERNAL_API_TOKEN: ${DALFK_INTERNAL_API_TOKEN}
       DALFK_PUBLIC_ORIGIN: ${DALFK_PUBLIC_ORIGIN}
+      # Story 5.8: the Gulf page's inquiry mailbox is baked at build time.
+      DALFK_CONTACT_EMAIL: ${DALFK_CONTACT_EMAIL:-contact@daralafak.com}
       # The 1 GB envelope: a rebuild may never invite the OOM killer that would
       # take the single writer down. The image default is 448; this is tighter.
       NODE_OPTIONS: --max-old-space-size=256

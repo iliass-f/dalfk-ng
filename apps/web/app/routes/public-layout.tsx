@@ -79,6 +79,14 @@ export function PublicFooter() {
                 </a>
               </li>
             ))}
+            <li>
+              <a
+                href="/pages/gulf"
+                className="underline-offset-2 hover:text-brand-700 hover:underline"
+              >
+                {layoutStrings.gulf}
+              </a>
+            </li>
           </ul>
         </nav>
         <p className="mt-3">{layoutStrings.footerNote}</p>

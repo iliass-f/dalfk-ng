@@ -28,6 +28,7 @@ const targets = [
   "/",
   "/catalog",
   "/about",
+  "/pages/gulf",
   ...(await bookPaths(limit > 0 ? limit : 10)),
 ];
 

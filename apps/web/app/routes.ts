@@ -23,6 +23,7 @@ export default [
     route("about", "routes/about.tsx"),
     route("search", "routes/search.tsx"),
     route("checkout", "routes/checkout.tsx"),
+    route("pages/:slug", "routes/page.tsx"),
   ]),
   route("sitemap.xml", "routes/sitemap.tsx"),
   route("robots.txt", "routes/robots.tsx"),

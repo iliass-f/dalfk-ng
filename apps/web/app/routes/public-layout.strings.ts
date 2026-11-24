@@ -8,6 +8,7 @@ export const layoutStrings = {
   categories: "الفئات",
   authors: "المؤلفون",
   about: "عن الدار",
+  gulf: "الطلب من دول الخليج",
   phoneLabel: "اتصل بنا: 05 22 83 33 99",
   phoneNumber: "05 22 83 33 99",
   phoneHref: "tel:+212522833399",

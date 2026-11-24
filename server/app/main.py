@@ -25,7 +25,16 @@ from app.observability import (
     RequestLogMiddleware,
     configure_observability,
 )
-from app.routers import admin, auth, health, internal, orders, search, suggest
+from app.routers import (
+    admin,
+    analytics,
+    auth,
+    health,
+    internal,
+    orders,
+    search,
+    suggest,
+)
 from app.services import notify, parrot
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
@@ -135,6 +144,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         limit=orders.ORDER_RATE_LIMIT,
         window_seconds=orders.ORDER_RATE_WINDOW_SECONDS,
     )
+    # Story 5.8's contact taps: a person taps once; a script cannot inflate
+    # SC-12's number faster than this window allows.
+    app.state.contact_tap_rate_limiter = SlidingWindowLimiter(
+        limit=analytics.CONTACT_TAP_LIMIT,
+        window_seconds=analytics.CONTACT_TAP_WINDOW_SECONDS,
+    )
     app.state.limiter = auth.limiter
     app.add_exception_handler(RateLimitExceeded, auth.rate_limit_handler)
 
@@ -148,6 +163,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(suggest.router, prefix="/api")
     # Public one-screen checkout (Story 5.5): the site's only open write.
     app.include_router(orders.router, prefix="/api")
+    # Public contact-tap counting for the Gulf welcome mat (Story 5.8).
+    app.include_router(analytics.router, prefix="/api")
     # Session-gated admin reads (Story 2.2); the SPA is the only client.
     app.include_router(admin.router, prefix="/api")
     # Read-only window for the builder. Caddy blocks the prefix publicly; the

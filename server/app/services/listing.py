@@ -632,6 +632,9 @@ def sitemap_paths(session: Session, *, with_views: bool = False) -> dict[str, An
     # The search shell is prerendered; the query runs at runtime through
     # /api/search. Results are shareable via ?q= and the page is crawlable.
     paths.append("/search")
+    # The Gulf welcome mat (Story 5.8) — a real page international buyers
+    # land on; canonical, sitemap-listed and contact taps are counted.
+    paths.append("/pages/gulf")
     # The company's own trust surface (Story 1.17). The legacy URL survives
     # the cutover without a redirect, so it is canonical and sitemap-listed.
     paths.append("/about")

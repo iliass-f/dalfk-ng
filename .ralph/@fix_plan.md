@@ -49,13 +49,7 @@
 - [x] Story 5.5: One-Screen Checkout — Web Form or Prefilled WhatsApp
 - [x] Story 5.6: Tap-to-Act & the Returning Customer
 - [x] Story 5.7: The Packing Slip
-  > As a **the order preparer**
-  > I want **a printed slip per order carrying what I need at the shelf**
-  > So that **preparation doesn't depend on the tablet being free**.
-  > AC: Given an order in any state, When «طباعة وصل الإرسال» is tapped, Then the print stylesheet renders the slip: line items with quantities, the customer's city and note, the computed total as preparer guidance, and the shop's contact details — page chrome dropped
-  > AC: Given a mixed-quantity order (multiple titles, varying quantities), When printed on the shop's printer, Then the slip is correct and legible — verified on the shop's actual printer (FR-24)
-  > Spec: specs/planning-artifacts/epics.md#story-5-7
-- [ ] Story 5.8: The Gulf Welcome Mat
+- [x] Story 5.8: The Gulf Welcome Mat
   > As a **a Gulf buyer (GCC states)**
   > I want **the site to finally tell me how to order from abroad**
   > So that **I can start the conversation I'm already used to having by phone**.

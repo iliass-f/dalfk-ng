@@ -76,5 +76,10 @@ export default defineConfig({
       testMatch: /checkout\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
+    {
+      name: "gulf",
+      testMatch: /gulf\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+    },
   ],
 });

@@ -1132,6 +1132,43 @@ contact details — admin chrome dropped.
   (mixed quantities, customer block, state, shop contact, guidance wording,
   print classes), and the card-link case in `orders.test.tsx`.
 
+## The Gulf Welcome Mat (Story 5.8)
+
+`/pages/gulf` is the page a GCC buyer finally lands on: how ordering works
+here, and a conversation start that is counted without a third-party tracker.
+
+- **Route** — `apps/web/app/routes/page.tsx` (`pages/:slug`); the only known
+  slug is `gulf` (anything else is a 404). It is prerendered, canonical and
+  sitemap-listed, and linked from the public footer.
+- **Copy** — `components/gulf-page-view.tsx` + `gulf-page.strings.ts`: WhatsApp
+  and email CTAs, three steps (message the titles → a per-order shipping quote
+  → bank transfer after confirmation), what to include in the message, the
+  DR-4 framing («لا دفع على الموقع، ولا حساب مطلوب») and a catalog link. No
+  images on the page itself, so weak 3G pays only for text.
+- **OG card** — `meta` uses `shareMeta` with the canonical `/pages/gulf`, an
+  Arabic title/description and the brand photo's WhatsApp-safe JPEG sibling
+  (the page's only image, loaded by chat clients, not by the page).
+- **Contact mailbox** — `DALFK_CONTACT_EMAIL` (default
+  `contact@daralafak.com`) is read by the build-time loader and passed to the
+  builder by both compose files; `.env.example` documents it.
+- **Contact taps** — `POST /api/analytics/contact-tap` `{page, channel}`:
+  the server allow-lists `page=gulf` and `channel ∈ {whatsapp,email}`,
+  derives `/pages/gulf` itself, and appends one `contact_tap` row with
+  `{channel, page}` — no identity, no referrer. 204 on success, Arabic 400 for
+  an unknown tap, Arabic 429 after 30 taps/min/IP. The client beacon
+  (`lib/contact-tap.client.ts`) is `fetch(..., keepalive)` in `onClick`; it
+  never prevents the real link from opening and ignores every failure.
+- **Measurement** — the existing admin stats surface (`/admin/stats`) already
+  counts and Arabic-labels `contact_tap` (Story 4.2), so SC-12 begins with no
+  schema or UI change.
+- **Gates** — the sitemap entry places the page in the axe suite automatically;
+  `reflow.spec.ts` (320px) and `scripts/lighthouse-gate.mjs` include it.
+- **Tests** — `server/tests/test_contact_tap.py` (row shape, channels, invalid
+  taps, throttle, stats count, sitemap), `apps/web/tests/gulf-page.test.tsx`
+  (copy, real links, DR-4 framing, OG card) and
+  `apps/web/tests/e2e/gulf.spec.ts` (content, the counted WhatsApp tap, footer
+  reachability).
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
@@ -1230,6 +1267,10 @@ contact details — admin chrome dropped.
 - Print chrome belongs at the shell boundary (`print:hidden` on the header and
   skip link, `print:p-0` on `main`); the printable document only owns its own
   rules and print-safe borders (`print:border-ink`).
+- A contact-tap beacon must never delay the conversation: fire it with
+  `keepalive` inside `onClick` and let the anchor navigate (no
+  `preventDefault`). The server derives the canonical path from an allow-list,
+  so only a page key and a channel travel.
 
 ## Feature Development Quality Standards
 

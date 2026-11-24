@@ -5,7 +5,7 @@ import { bookPaths, firstAuthorPath } from "./urls";
 const book = bookPaths(1)[0];
 const author = firstAuthorPath();
 
-const pages = ["/", "/catalog", book, author];
+const pages = ["/", "/catalog", "/pages/gulf", book, author];
 
 for (const path of pages) {
   test(`reflow at 320px: ${path}`, async ({ page }) => {
