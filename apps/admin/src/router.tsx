@@ -35,6 +35,11 @@ import OrdersRoute, {
   OrdersRouteBoundary,
   ordersLoader,
 } from "./routes/orders";
+import PackingSlipRoute, {
+  PackingSlipHydrateFallback,
+  PackingSlipRouteBoundary,
+  packingSlipLoader,
+} from "./routes/packing-slip";
 import * as logout from "./routes/logout";
 import RootRoute, {
   NotFoundRoute,
@@ -102,6 +107,13 @@ export const router = createBrowserRouter(
           loader: ordersLoader,
           ErrorBoundary: OrdersRouteBoundary,
           HydrateFallback: OrdersHydrateFallback,
+        },
+        {
+          path: "orders/:orderId/slip",
+          Component: PackingSlipRoute,
+          loader: packingSlipLoader,
+          ErrorBoundary: PackingSlipRouteBoundary,
+          HydrateFallback: PackingSlipHydrateFallback,
         },
         {
           path: "accounts",

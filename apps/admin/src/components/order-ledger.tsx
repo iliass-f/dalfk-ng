@@ -11,8 +11,10 @@ import type {
   OrderSourceKey,
   OrderStateKey,
 } from "../lib/admin-types";
+import { formatWhen } from "../lib/datetime";
+import { money } from "../lib/money";
 import { telHref, whatsappHref } from "../lib/phone";
-import { ledgerStrings } from "../strings";
+import { ledgerStrings, slipStrings } from "../strings";
 
 /**
  * Story 5.1 — the Order Ledger's inline quick-add row and list.
@@ -67,20 +69,6 @@ const STATE_TIMESTAMP: Record<OrderStateKey, keyof LedgerOrder> = {
   prepared: "preparedAt",
   done: "doneAt",
   cancelled: "cancelledAt",
-}
-
-function formatWhen(value: string | null): string {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("ar-MA", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
-
-function money(centimes: number): string {
-  return `${(centimes / 100).toFixed(2)} د.م.`;
 }
 
 function PhoneIcon() {
@@ -475,6 +463,14 @@ function OrderRow({
         <span>
           {ledgerStrings.createdLabel} {formatWhen(order.createdAt)}
         </span>
+        {/* Story 5.7 — one tap to the printable slip (FR-24). */}
+        <a
+          href={`/admin/orders/${order.id}/slip`}
+          aria-label={slipStrings.printAria(order.title)}
+          className="inline-flex min-h-11 items-center border border-frame px-2 font-semibold text-ink hover:border-brand-500 hover:bg-brand-50"
+        >
+          {slipStrings.printAction}
+        </a>
       </div>
 
       <ul className="mt-2 font-sans-ar text-body text-ink">

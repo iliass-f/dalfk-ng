@@ -1100,6 +1100,38 @@ profile anywhere in the product.
   `apps/admin/src/phone.test.ts`, and the tap/history/no-account assertions in
   `apps/admin/src/orders.test.tsx`.
 
+## The Packing Slip (Story 5.7)
+
+One sheet per order, printable at the shelf (FR-24): lines and quantities, the
+customer's city and note, the computed total as guidance, and the shop's
+contact details — admin chrome dropped.
+
+- **API** — `GET /api/admin/orders/{id}` (session-gated) reads one order in any
+  state or day, with an Arabic 404. It is the slip route's only data source.
+- **Route** — `/admin/orders/:orderId/slip` (`routes/packing-slip.tsx`), under
+  the auth-gated shell; 401 redirects to `/login`, other failures reach the
+  shared `ErrorPanel`.
+- **Sheet** — `components/packing-slip.tsx`: shop name + phone/WhatsApp links,
+  order number, date, state word, customer name/phone/city/note, a table of
+  book/quantity/unit price/line total, the computed total labelled «المجموع
+  للتوجيه عند التجهيز», and the shop contact block. The screen keeps
+  «اطبع الوصل» (`window.print()`) and «العودة إلى السجل».
+- **Card action** — every Order Card carries «طباعة وصل الإرسال» as a real link
+  to the slip, with an accessible name including the book title.
+- **Print stylesheet** — the shell's skip link and header carry `print:hidden`
+  and `main` drops its padding/width (`print:p-0 print:max-w-none`); the sheet
+  switches its rules to `print:border-ink` for monochrome legibility, and its
+  own controls are `print:hidden`.
+- **Shared helpers** — `lib/money.ts` and `lib/datetime.ts` are now the single
+  display formatters for the ledger, the card and the slip, so screen and paper
+  can never disagree.
+- **Evidence** — R2 checklist row 10 records the actual-printer run with a
+  mixed-quantity order.
+- **Tests** — `tests/test_admin_orders.py` (single-order read, session gate,
+  Arabic 404, checklist contract), `apps/admin/src/packing-slip.test.tsx`
+  (mixed quantities, customer block, state, shop contact, guidance wording,
+  print classes), and the card-link case in `orders.test.tsx`.
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
@@ -1192,6 +1224,12 @@ profile anywhere in the product.
   has; each card then excludes itself in Python.
 - `wa.me` needs the international number without a plus (`212…`), while the
   dialer wants the local digits; `apps/admin/src/lib/phone.ts` owns both.
+- React Router's `<Link>` throws without a router context, so presentational
+  admin pieces (the slip, the ledger) use plain `<a href="/admin/…">` and stay
+  renderable by the static-markup unit tests.
+- Print chrome belongs at the shell boundary (`print:hidden` on the header and
+  skip link, `print:p-0` on `main`); the printable document only owns its own
+  rules and print-safe borders (`print:border-ink`).
 
 ## Feature Development Quality Standards
 

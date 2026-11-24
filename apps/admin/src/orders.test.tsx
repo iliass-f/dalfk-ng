@@ -217,3 +217,16 @@ describe("tap-to-act and the returning customer", () => {
     expect(html).not.toContain("طلبات أخرى لهذا الرقم");
   });
 });
+
+
+describe("the packing slip entry point", () => {
+  it("gives every card one-tap access to its printable slip", () => {
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [order], empty: false }} />,
+    );
+
+    expect(html).toContain('href="/admin/orders/7/slip"');
+    expect(html).toContain("طباعة وصل الإرسال");
+    expect(html).toContain("طباعة وصل الإرسال — قانون الشغل");
+  });
+});

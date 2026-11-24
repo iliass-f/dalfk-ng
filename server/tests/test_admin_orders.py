@@ -340,3 +340,60 @@ def test_the_ledger_wire_carries_the_returning_customer_history(ledger_app) -> N
     assert all(
         entry["id"] != newest["id"] for entry in newest["customerHistory"]
     )
+
+
+def test_a_single_order_can_be_read_for_its_packing_slip(ledger_app) -> None:
+    """Story 5.7 — the slip route needs the order whether or not it is today's."""
+    client, factory, _ = ledger_app
+    _sign_in(client, factory)
+    created = client.post("/api/admin/orders/quick-add", json=BODY).json()
+
+    response = client.get(f"/api/admin/orders/{created['id']}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == created["id"]
+    for key in (
+        "name",
+        "phone",
+        "city",
+        "note",
+        "lineItems",
+        "totalCentimes",
+        "state",
+        "source",
+        "createdAt",
+    ):
+        assert key in body, key
+    assert body["lineItems"][0]["title"] == "قانون الشغل"
+    assert body["lineItems"][0]["quantity"] == 2
+    assert body["lineItems"][0]["lineTotalCentimes"] == 14000
+    assert body["totalCentimes"] == 14000
+
+
+def test_the_slip_read_requires_a_session_and_answers_an_arabic_404(
+    ledger_app,
+) -> None:
+    client, factory, _ = ledger_app
+
+    assert client.get("/api/admin/orders/1").status_code == 401
+
+    _sign_in(client, factory)
+    missing = client.get("/api/admin/orders/99999")
+
+    assert missing.status_code == 404
+    assert "الطلب غير موجود" in missing.json()["detail"]
+
+
+def test_the_r2_checklist_records_the_shop_printer_verification() -> None:
+    checklist = (
+        Path(__file__).resolve().parents[2]
+        / "docs"
+        / "runbooks"
+        / "r2-launch-checklist.md"
+    ).read_text(encoding="utf-8")
+
+    assert "FR-24" in checklist
+    assert "packing slip" in checklist.lower()
+    assert "printer" in checklist.lower()
+    assert "mixed-quantity" in checklist.lower()

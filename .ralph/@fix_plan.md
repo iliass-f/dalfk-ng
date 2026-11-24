@@ -48,14 +48,7 @@
 - [x] Story 5.4: The Cart Without an Account
 - [x] Story 5.5: One-Screen Checkout — Web Form or Prefilled WhatsApp
 - [x] Story 5.6: Tap-to-Act & the Returning Customer
-  > As a **staff member calling the customer back**
-  > I want **their number one tap away and their history one glance away**
-  > So that **the human close is fast and personal — without any account machinery**.
-  > AC: Given an Order Card, When the customer's number is tapped, Then it initiates a call (`tel:`) or opens WhatsApp (`wa.me`) with the number preloaded — both intents verified on the shop's Android tablet (FR-22)
-  > AC: Given an order from a previously seen phone number, When its card renders, Then that customer's prior orders display (FR-23) — recognition by number alone, with no account-creation prompt anywhere in the product
-  > AC: Given the phone link, When inspected, Then it is a real link that dials on any device, announced accessibly as the action it performs
-  > Spec: specs/planning-artifacts/epics.md#story-5-6
-- [ ] Story 5.7: The Packing Slip
+- [x] Story 5.7: The Packing Slip
   > As a **the order preparer**
   > I want **a printed slip per order carrying what I need at the shelf**
   > So that **preparation doesn't depend on the tablet being free**.

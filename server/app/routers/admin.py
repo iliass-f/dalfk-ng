@@ -308,6 +308,27 @@ def order_book_options(
         return JSONResponse({"items": orders_service.book_options(session, q)})
 
 
+@router.get("/orders/{order_id}")
+def get_ledger_order(
+    request: Request,
+    order_id: int,
+    account: CurrentStaff,
+) -> JSONResponse:
+    """One order, any state and any day — the packing slip's source."""
+    del account
+    settings = request.app.state.settings
+    with session_scope_for(settings) as session:
+        order = session.get(Order, order_id)
+        if order is None:
+            raise HTTPException(
+                status_code=404,
+                detail="الطلب غير موجود. أعد تحميل السجل.",
+            )
+        return JSONResponse(
+            orders_service.order_payload(order, settings=settings)
+        )
+
+
 @router.post("/orders/quick-add", status_code=201)
 def quick_add_order(
     request: Request,

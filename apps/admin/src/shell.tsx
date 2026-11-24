@@ -39,12 +39,12 @@ export function AdminShell({ account, children }: AdminShellProps) {
       <SealDefs />
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-14 focus:items-center focus:border focus:border-brand-700 focus:bg-paper focus:px-4 focus:font-sans-ar focus:text-body focus:text-brand-900"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-14 focus:items-center focus:border focus:border-brand-700 focus:bg-paper focus:px-4 focus:font-sans-ar focus:text-body focus:text-brand-900 print:hidden"
       >
         {adminStrings.skipToContent}
       </a>
 
-      <header className="border-b border-frame bg-paper">
+      <header className="border-b border-frame bg-paper print:hidden">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
           <Link
             to="/books"
@@ -91,7 +91,7 @@ export function AdminShell({ account, children }: AdminShellProps) {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6"
+        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 print:max-w-none print:p-0"
       >
         {children}
       </main>

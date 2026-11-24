@@ -377,6 +377,54 @@ export const ledgerStrings = {
   stateAt: (label: string, when: string) => `${label}: ${when}`,
 } as const;
 
+const STATE_WORDS: Record<string, string> = {
+  new: ledgerStrings.stateNew,
+  contacted: ledgerStrings.stateContacted,
+  prepared: ledgerStrings.statePrepared,
+  done: ledgerStrings.stateDone,
+  cancelled: ledgerStrings.stateCancelled,
+};
+
+/** The shop's state word for a machine value; unknown values stay visible. */
+export function orderStateLabel(state: string): string {
+  return STATE_WORDS[state] ?? state;
+}
+
+/**
+ * Story 5.7 — the printed packing slip (FR-24). One sheet a preparer can use
+ * at the shelf: lines and quantities, the customer's city and note, the
+ * computed total as guidance, and the shop's own contact details.
+ */
+export const slipStrings = {
+  printAction: "طباعة وصل الإرسال",
+  printAria: (title: string) => `طباعة وصل الإرسال — ${title}`,
+  title: "وصل إرسال",
+  shop: "دار الآفاق المغربية",
+  shopPhone: "05 22 83 33 99",
+  shopPhoneHref: "tel:+212522833399",
+  shopWhatsapp: "راسل الدار على واتساب",
+  shopWhatsappHref: "https://wa.me/212522833399",
+  orderNumber: (id: number) => `رقم الطلب: ${id}`,
+  createdAt: (when: string) => `تاريخ الطلب: ${when}`,
+  state: (label: string) => `الحالة: ${label}`,
+  customerTitle: "العميل",
+  customerName: "الاسم",
+  customerPhone: "الهاتف",
+  customerCity: "المدينة",
+  customerNote: "ملاحظة",
+  noNote: "لا ملاحظة",
+  itemsTitle: "الكتب المطلوبة",
+  columnBook: "الكتاب",
+  columnQuantity: "الكمية",
+  columnUnit: "سعر الوحدة",
+  columnLine: "المجموع",
+  total: "المجموع",
+  totalHint:
+    "المجموع للتوجيه عند التجهيز — لا يُدفع على الموقع، ونتصل بالعميل لتأكيد الطلب.",
+  print: "اطبع الوصل",
+  back: "العودة إلى السجل",
+} as const;
+
 const EVENT_LABELS: Record<string, string> = {
   // Product events (analytics_events), from later epics too.
   contact_tap: "نقرة تواصل",
