@@ -311,3 +311,32 @@ def test_ledger_rows_carry_the_stale_flag_for_staff(ledger_app) -> None:
     assert item["isStale"] is False
     assert "contactedAt" in item
     assert "cancelReason" in item
+
+
+def test_the_ledger_wire_carries_the_returning_customer_history(ledger_app) -> None:
+    """Story 5.6 — the card's history rides the day's list, not a second call."""
+    client, factory, _ = ledger_app
+    _sign_in(client, factory)
+
+    first = client.post("/api/admin/orders/quick-add", json=BODY)
+    assert first.status_code == 201
+    second = client.post(
+        "/api/admin/orders/quick-add",
+        json={**BODY, "confirm_duplicate": True},
+    )
+    assert second.status_code == 201
+
+    items = client.get("/api/admin/orders").json()["items"]
+    by_id = {item["id"]: item for item in items}
+    newest = by_id[max(by_id)]
+    oldest = by_id[min(by_id)]
+
+    assert newest["customerOrderCount"] == 2
+    assert [entry["id"] for entry in newest["customerHistory"]] == [oldest["id"]]
+    assert newest["customerHistory"][0]["state"] == "new"
+    assert newest["customerHistory"][0]["totalCentimes"] == 14000
+    assert oldest["customerOrderCount"] == 2
+    # The card's own identity is never duplicated into history.
+    assert all(
+        entry["id"] != newest["id"] for entry in newest["customerHistory"]
+    )

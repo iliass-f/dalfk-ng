@@ -1068,6 +1068,38 @@ the catalog.
   `apps/web/tests/e2e/checkout.spec.ts` (blur error, kept values, mocked POST,
   atomic confirmation, cleared tray, WhatsApp total, empty state).
 
+## Tap-to-Act & the Returning Customer (Story 5.6)
+
+Recognition is by phone number alone (FR-23): the Order Card carries two real
+links and the customer's other orders. There is no account, login prompt or
+profile anywhere in the product.
+
+- **Server** — `orders.ledger_payload` enriches the day's list with
+  `customerHistory` (the same normalized number's other orders, newest first,
+  capped at `CUSTOMER_HISTORY_LIMIT` = 5) and `customerOrderCount` (lifetime,
+  including the current order). Entries carry only `id`, `title`, `source`,
+  `state`, `totalCentimes`, `createdAt` — never phone/name/note. Two bounded
+  queries per request: a group-by count and a `row_number()` window
+  (`rank <= limit + 10`), so a loyal customer's decade of orders never rides a
+  request. `order_payload` (single-order responses) omits both fields; the SPA
+  types mark them optional.
+- **UI** — the card's phone is a `<a href="tel:…">` (digits, dials on any
+  device) and a WhatsApp `<a href="https://wa.me/…">` whose number is
+  internationalized by `apps/admin/src/lib/phone.ts` (`0612345678` →
+  `212612345678`, `00…` stripped, GCC digits pass through). Accessible names
+  state the action and the number: «اتصل بالعميل على الرقم …» / «راسل العميل
+  على واتساب على الرقم …»; targets are ≥44px and icons are decorative.
+- **Returning block** — `customerOrderCount > 1` renders «عميل عائد — N …»
+  plus «طلبات أخرى لهذا الرقم» listing each entry's title, total, state word
+  and timestamp. A first-time customer sees nothing extra.
+- **Evidence** — `docs/runbooks/r2-launch-checklist.md` row 9 records the
+  FR-22 tablet check (both intents) as an R2 gate.
+- **Tests** — `tests/test_customer_history.py` (order, cap, first-time,
+  normalized numbers, minimal payload, two-query bound, same-day pair,
+  checklist contract), the wire-shape case in `tests/test_admin_orders.py`,
+  `apps/admin/src/phone.test.ts`, and the tap/history/no-account assertions in
+  `apps/admin/src/orders.test.tsx`.
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
@@ -1155,6 +1187,11 @@ the catalog.
 - `/checkout` is a prerender-superset page, not a sitemap page: transactional
   pages get a static file and `robots: noindex` without entering the canonical
   list or the XML sitemap.
+- A per-phone history window (`row_number() … rank <= limit + 10`) keeps the
+  returning-customer block at two queries no matter how many cards the ledger
+  has; each card then excludes itself in Python.
+- `wa.me` needs the international number without a plus (`212…`), while the
+  dialer wants the local digits; `apps/admin/src/lib/phone.ts` owns both.
 
 ## Feature Development Quality Standards
 

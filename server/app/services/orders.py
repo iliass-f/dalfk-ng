@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import Settings, get_settings
@@ -31,6 +31,9 @@ MAX_QUANTITY = 999
 MAX_NOTE_LENGTH = 2000
 DEFAULT_DUPLICATE_WINDOW_MINUTES = 10
 STALE_AFTER_WORKING_MINUTES = 4 * 60
+# Story 5.6 — the Order Card shows a returning customer's last few orders, by
+# normalized phone alone (FR-23). More than five is a list, not a glance.
+CUSTOMER_HISTORY_LIMIT = 5
 _PHONE_RE = re.compile(r"^\d{6,20}$")
 _STATE_TIMESTAMP = {
     OrderState.CONTACTED: "contacted_at",
@@ -712,6 +715,117 @@ def order_payload_list(
         items.sort(key=lambda item: item["createdAt"] or "", reverse=True)
         items.sort(key=lambda item: item["isStale"], reverse=True)
     return {"items": items, "empty": not items}
+
+
+def _customer_history_entry(
+    *,
+    order_id: int,
+    line_items: list[dict[str, Any]] | None,
+    source: str,
+    state: str,
+    total_centimes: int,
+    created_at: datetime | None,
+) -> dict[str, Any]:
+    """One prior order, as much detail as the card needs and no more."""
+    first = (line_items or [{}])[0]
+    return {
+        "id": order_id,
+        "title": first.get("title") or "",
+        "source": OrderSource(source).value,
+        "state": OrderState(state).value,
+        "totalCentimes": total_centimes,
+        "createdAt": created_at.isoformat() if created_at else None,
+    }
+
+
+def _customer_history_maps(
+    session: Session,
+    phones: set[str],
+    *,
+    limit: int = CUSTOMER_HISTORY_LIMIT,
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, int]]:
+    """Per-number history and lifetime count, in two bounded queries.
+
+    Recognition is by the normalized phone alone (FR-23). The window function
+    returns only the newest rows per number, so a loyal customer's decade of
+    orders never rides a request.
+    """
+    known = {phone for phone in phones if phone}
+    if not known:
+        return {}, {}
+
+    counts = {
+        phone: int(count)
+        for phone, count in session.execute(
+            select(Order.phone, func.count(Order.id))
+            .where(Order.phone.in_(known))
+            .group_by(Order.phone)
+        ).all()
+    }
+
+    ranked = (
+        select(
+            Order.id.label("order_id"),
+            Order.phone.label("phone"),
+            Order.source.label("source"),
+            Order.state.label("state"),
+            Order.total_centimes.label("total_centimes"),
+            Order.created_at.label("created_at"),
+            Order.line_items.label("line_items"),
+            func.row_number()
+            .over(
+                partition_by=Order.phone,
+                order_by=(Order.created_at.desc(), Order.id.desc()),
+            )
+            .label("rank"),
+        )
+        .where(Order.phone.in_(known))
+        .subquery()
+    )
+    # One extra row plus a toast of headroom for same-day duplicates, so every
+    # card in today's ledger can exclude itself and still fill its history.
+    rows = session.execute(
+        select(ranked)
+        .where(ranked.c.rank <= limit + 10)
+        .order_by(ranked.c.phone, ranked.c.rank)
+    ).all()
+
+    histories: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        histories.setdefault(row.phone, []).append(
+            _customer_history_entry(
+                order_id=row.order_id,
+                line_items=row.line_items,
+                source=row.source,
+                state=row.state,
+                total_centimes=row.total_centimes,
+                created_at=row.created_at,
+            )
+        )
+    return histories, counts
+
+
+def ledger_payload(
+    session: Session,
+    orders_rows: list[Order],
+    *,
+    settings: Settings | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """The day's ledger with each card's returning-customer history attached."""
+    payload = order_payload_list(orders_rows, settings=settings, now=now)
+    histories, counts = _customer_history_maps(
+        session, {order.phone for order in orders_rows}
+    )
+    for item in payload["items"]:
+        phone = item["phone"]
+        item["customerHistory"] = [
+            entry
+            for entry in histories.get(phone, [])
+            if entry["id"] != item["id"]
+        ][:CUSTOMER_HISTORY_LIMIT]
+        item["customerOrderCount"] = counts.get(phone, 0)
+    return payload
 
 
 def _edition_for(book: Book) -> Edition | None:

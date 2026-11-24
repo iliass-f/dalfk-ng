@@ -261,6 +261,15 @@ export interface OrderLineItem {
   lineTotalCentimes: number;
 }
 
+export interface LedgerCustomerOrder {
+  id: number;
+  title: string;
+  source: OrderSourceKey;
+  state: OrderStateKey;
+  totalCentimes: number;
+  createdAt: string | null;
+}
+
 export interface LedgerOrder {
   id: number;
   title: string;
@@ -280,6 +289,13 @@ export interface LedgerOrder {
   cancelledAt: string | null;
   cancelReason: string | null;
   isStale: boolean;
+  /**
+   * Story 5.6 — the number's other orders (newest first) and its lifetime
+   * count. Optional because the quick-add/transition responses are single
+   * orders; the ledger list always carries them.
+   */
+  customerHistory?: LedgerCustomerOrder[];
+  customerOrderCount?: number;
 }
 
 export interface LedgerPayload {

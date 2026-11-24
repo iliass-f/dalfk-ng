@@ -292,7 +292,7 @@ def list_ledger_orders(
             session, since=orders_service.shop_day_start(settings)
         )
         return JSONResponse(
-            orders_service.order_payload_list(rows, settings=settings)
+            orders_service.ledger_payload(session, rows, settings=settings)
         )
 
 

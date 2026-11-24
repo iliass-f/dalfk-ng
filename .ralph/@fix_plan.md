@@ -47,18 +47,7 @@
 - [x] Story 5.3: The Parrot — Three Channels in 60 Seconds
 - [x] Story 5.4: The Cart Without an Account
 - [x] Story 5.5: One-Screen Checkout — Web Form or Prefilled WhatsApp
-  > As a **a customer ready to order**
-  > I want **one screen — name, phone, city, note — or a prefilled WhatsApp message**
-  > So that **placing the order takes less effort than a phone call, with a human confirming after**.
-  > AC: Given the checkout screen, When it renders, Then the cart summary and computed total sit above the four fields (React Aria fields per the UX form rules: visible labels, validate on blur, the phone's live format hint «06X XX XX XX», fields never cleared on error, submit never disabled, busy state «جارٍ الإرسال…»)
-  > AC: Given the honeypot field and rate limits, When a bot submits, Then it is silently discarded / throttled (10 orders/min/IP) — no CAPTCHA anywhere
-  > AC: Given a submitted web order, When `POST /api/orders` receives it, Then the server re-validates every book ID and computes the total from fixed prices — the client's displayed total is guidance, never trusted; the ledger entry is created automatically with `source=web` carrying the computed total (FR-18)
-  > AC: Given an invalid phone (non-Moroccan, non-GCC format), When validation runs, Then it fails with a specific Arabic message beneath the field — a wrong number means a lost order, so this is the one field watched live
-  > AC: Given a successful submission, When the confirmation renders, Then it states the DR-4 promise explicitly and atomically — «طلبك أُرسل. سنتصل بك اليوم على الرقم …» — never implying payment or instant fulfillment, and it is announced `aria-atomic` as one complete promise
-  > AC: Given the WhatsApp option, When chosen, Then `wa.me` opens with a prefilled message carrying the cart and its computed total — the order lands via the staff-entered path (source=WhatsApp)
-  > AC: Given the R2 launch checklist, When checkout ships to production, Then the CNDP prior declaration is confirmed complete on the checklist before the flip — the point personal-data collection begins (DR-3's formality as a hard gate, not an assumption)
-  > Spec: specs/planning-artifacts/epics.md#story-5-5
-- [ ] Story 5.6: Tap-to-Act & the Returning Customer
+- [x] Story 5.6: Tap-to-Act & the Returning Customer
   > As a **staff member calling the customer back**
   > I want **their number one tap away and their history one glance away**
   > So that **the human close is fast and personal — without any account machinery**.

@@ -11,6 +11,7 @@ import type {
   OrderSourceKey,
   OrderStateKey,
 } from "../lib/admin-types";
+import { telHref, whatsappHref } from "../lib/phone";
 import { ledgerStrings } from "../strings";
 
 /**
@@ -80,6 +81,43 @@ function formatWhen(value: string | null): string {
 
 function money(centimes: number): string {
   return `${(centimes / 100).toFixed(2)} د.م.`;
+}
+
+function PhoneIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="size-4 shrink-0"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M5 3.5h2l1 3-1.5 1a9 9 0 0 0 6 6L14 12l3 1v2a2 2 0 0 1-2 2A12 12 0 0 1 3 5.5a2 2 0 0 1 2-2Z" />
+    </svg>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="size-4 shrink-0"
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M10 3a7 7 0 0 0-6 10.5L3.5 17l3.6-.9A7 7 0 1 0 10 3Z" />
+      <path d="M7.5 7.5c.4 1.9 2.1 3.8 4.5 4.5" />
+    </svg>
+  );
 }
 
 export interface OrderQuickAddRowProps {
@@ -377,6 +415,8 @@ function OrderRow({
   ) => void;
 }) {
   const [cancelReason, setCancelReason] = useState("");
+  const history = order.customerHistory ?? [];
+  const totalOrders = order.customerOrderCount ?? 1;
 
   return (
     <article
@@ -408,17 +448,34 @@ function OrderRow({
         </p>
       ) : null}
 
-      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans-ar text-meta text-ink-muted">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 font-sans-ar text-meta text-ink-muted">
         <span className="inline-flex min-h-8 items-center border border-frame px-2 font-semibold text-ink">
           {SOURCE_LABELS[order.source]}
         </span>
-        <span dir="ltr" className="font-sans-latin">
-          {order.phone}
-        </span>
+        {/* Real links (FR-22): the dialer opens on any device, and WhatsApp
+            receives the international number without a lookup. */}
+        <a
+          href={telHref(order.phone)}
+          aria-label={ledgerStrings.callAria(order.phone)}
+          className="inline-flex min-h-11 items-center gap-1 border border-frame px-2 font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
+        >
+          <PhoneIcon />
+          <span dir="ltr" className="font-sans-latin">
+            {order.phone}
+          </span>
+        </a>
+        <a
+          href={whatsappHref(order.phone)}
+          aria-label={ledgerStrings.whatsappAria(order.phone)}
+          className="inline-flex min-h-11 items-center gap-1 border border-frame px-2 font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
+        >
+          <WhatsAppIcon />
+          {ledgerStrings.whatsappCustomer}
+        </a>
         <span>
           {ledgerStrings.createdLabel} {formatWhen(order.createdAt)}
         </span>
-      </p>
+      </div>
 
       <ul className="mt-2 font-sans-ar text-body text-ink">
         {order.lineItems.map((line, index) => (
@@ -478,6 +535,48 @@ function OrderRow({
           </span>
         ) : null}
       </p>
+
+      {/* Story 5.6: recognition by number alone — the customer's other orders,
+          never an account, a login prompt or a profile. */}
+      {totalOrders > 1 && (
+        <section
+          aria-labelledby={`order-${order.id}-history-title`}
+          className="mt-3 border border-frame bg-paper-tint p-3"
+        >
+          <h4
+            id={`order-${order.id}-history-title`}
+            className="font-sans-ar text-label font-semibold text-brand-900"
+          >
+            {ledgerStrings.returningCustomer(totalOrders)}
+          </h4>
+          {history.length > 0 && (
+            <>
+              <p className="mt-1 font-sans-ar text-micro text-ink-muted">
+                {ledgerStrings.historyTitle}
+              </p>
+              <ul className="mt-1 flex flex-col gap-1">
+                {history.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-frame pb-1 last:border-b-0 last:pb-0"
+                  >
+                    <span className="font-naskh text-label text-ink">
+                      {entry.title}
+                    </span>
+                    <span className="font-sans-ar text-micro text-ink-muted">
+                      {ledgerStrings.historyMeta(
+                        money(entry.totalCentimes),
+                        STATE_LABELS[entry.state],
+                        formatWhen(entry.createdAt),
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       <details className="mt-2 border border-frame">
         <summary className="inline-flex min-h-14 cursor-pointer items-center px-3 font-sans-ar text-label font-semibold text-stock-out">

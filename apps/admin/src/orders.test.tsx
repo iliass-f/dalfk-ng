@@ -139,3 +139,81 @@ describe("order quick-add row", () => {
     expect(LEDGER_POLL_MS).toBe(30_000);
   });
 });
+
+
+describe("tap-to-act and the returning customer", () => {
+  const returning: LedgerOrder = {
+    ...order,
+    phone: "0612345678",
+    customerOrderCount: 3,
+    customerHistory: [
+      {
+        id: 5,
+        title: "قانون الجنائي",
+        source: "web",
+        state: "done",
+        totalCentimes: 9500,
+        createdAt: "2026-11-10T10:00:00+00:00",
+      },
+      {
+        id: 4,
+        title: "الالتزامات والعقود",
+        source: "phone",
+        state: "cancelled",
+        totalCentimes: 7000,
+        createdAt: "2026-10-02T12:30:00+00:00",
+      },
+    ],
+  };
+
+  it("renders the phone as a real dial link and a WhatsApp link with labels", () => {
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [returning], empty: false }} />,
+    );
+
+    expect(html).toContain('href="tel:0612345678"');
+    expect(html).toContain('aria-label="اتصل بالعميل على الرقم 0612345678"');
+    expect(html).toContain('href="https://wa.me/212612345678"');
+    expect(html).toContain(
+      'aria-label="راسل العميل على واتساب على الرقم 0612345678"',
+    );
+    expect(html).toContain("اتصل بالعميل");
+    expect(html).toContain("راسل العميل على واتساب");
+  });
+
+  it("opens WhatsApp with an international GCC number already saved", () => {
+    const gulf: LedgerOrder = { ...order, phone: "966501234567" };
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [gulf], empty: false }} />,
+    );
+
+    expect(html).toContain('href="https://wa.me/966501234567"');
+    expect(html).toContain('href="tel:966501234567"');
+  });
+
+  it("shows the number's other orders for a returning customer", () => {
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [returning], empty: false }} />,
+    );
+
+    expect(html).toContain("عميل عائد — 3 طلبات");
+    expect(html).toContain("طلبات أخرى لهذا الرقم");
+    expect(html).toContain("قانون الجنائي");
+    expect(html).toContain("الالتزامات والعقود");
+    expect(html).toContain("95.00 د.م.");
+    expect(html).toContain("تم");
+    // Recognition by number alone: no account, no sign-up, no profile.
+    expect(html).not.toContain("إنشاء حساب");
+    expect(html).not.toContain("تسجيل الدخول");
+    expect(html).not.toContain("حساب جديد");
+  });
+
+  it("never shows history for a first-time customer", () => {
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [order], empty: false }} />,
+    );
+
+    expect(html).not.toContain("عميل عائد");
+    expect(html).not.toContain("طلبات أخرى لهذا الرقم");
+  });
+});

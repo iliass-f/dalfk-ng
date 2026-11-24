@@ -340,7 +340,15 @@ export const ledgerStrings = {
   cancel: "إلغاء",
   totalLabel: "المجموع",
   createdLabel: "وصل",
-  phoneAction: (phone: string) => `اتصل بالرقم ${phone}`,
+  callCustomer: "اتصل بالعميل",
+  callAria: (phone: string) => `اتصل بالعميل على الرقم ${phone}`,
+  whatsappCustomer: "راسل العميل على واتساب",
+  whatsappAria: (phone: string) => `راسل العميل على واتساب على الرقم ${phone}`,
+  returningCustomer: (count: number) =>
+    `عميل عائد — ${count === 1 ? "طلب واحد" : count === 2 ? "طلبان" : count <= 10 ? `${count} طلبات` : `${count} طلبًا`}`,
+  historyTitle: "طلبات أخرى لهذا الرقم",
+  historyMeta: (total: string, state: string, when: string) =>
+    `${total} · ${state} · ${when}`,
   sourceWeb: "ويب",
   stateNew: "جديد",
   stateContacted: "تم التواصل",

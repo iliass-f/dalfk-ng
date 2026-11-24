@@ -22,6 +22,7 @@ evidence bundle).
 | 6 | a11y gate: axe-core zero critical violations on `/checkout` and `/admin/orders`; the manual Arabic screen-reader pass recorded (NFR-14) | Dev / owner | Story 5.10 evidence bundle | ☐ |
 | 7 | Three reference devices on throttle-3G complete the checkout journey (2016-era Android, modern Android, recent iPhone) (NFR-15) | Owner | device notes + screenshots | ☐ |
 | 8 | Reflow / 200% zoom / forced-colors hold on the checkout form and the Ledger (UX-DR19) | Dev | Story 5.10 evidence | ☐ |
+| 9 | **Tap-to-act verified on the shop's Android tablet (FR-22):** the Order Card's phone link opens the dialer (`tel:`); the WhatsApp link opens `wa.me` with the customer number preloaded | Staff | tablet screenshots (both intents) | ☐ |
 
 ## Hard stops (توقّفات إلزامية)
 
