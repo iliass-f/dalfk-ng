@@ -19,6 +19,7 @@ from app.main import create_app
 from app.models.order import Order
 from app.routers import auth as auth_router
 from app.seed import seed_catalog
+from app.services import orders as orders_service
 from app.services import staff
 from fastapi.testclient import TestClient
 from pyotp.totp import TOTP
@@ -154,9 +155,14 @@ def test_quick_add_accepts_free_text_and_whatsapp_source(ledger_app) -> None:
 
 
 def test_ledger_shows_all_three_sources_with_timestamps(ledger_app) -> None:
-    client, factory, _ = ledger_app
+    client, factory, settings = ledger_app
     _sign_in(client, factory)
-    now = datetime.now(UTC)
+    # Anchor safely inside the shop's day: the ledger is today-only, and a run
+    # in the first minutes after local midnight must not age the older rows out.
+    now = max(
+        datetime.now(UTC),
+        orders_service.shop_day_start(settings) + timedelta(minutes=5),
+    )
     with factory() as session:
         for index, source in enumerate(("web", "whatsapp", "phone")):
             session.add(

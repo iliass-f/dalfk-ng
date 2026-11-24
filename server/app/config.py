@@ -14,6 +14,19 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def secret_value(value: SecretStr | str | None) -> str:
+    """Read a secret that may be a ``SecretStr`` or a test-supplied string.
+
+    ``Settings.model_copy(update=…)`` skips validation, so unit tests can hand
+    back a plain string. Production always receives a ``SecretStr``.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, SecretStr):
+        return value.get_secret_value()
+    return str(value)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="DALFK_",
@@ -98,6 +111,22 @@ class Settings(BaseSettings):
     email_worker_enabled: bool = True
     email_poll_seconds: int = 15
 
+    # Story 5.3 — the parrot. Every order queues a minimized push to the
+    # ACL-protected ntfy `orders` topic and an email through the SMTP queue
+    # above. Empty base URL disables the push leg (local development and
+    # tests); production publishes inside the compose network with the same
+    # credentials Ansible already provisions.
+    ntfy_base_url: str = ""
+    ntfy_orders_topic: str = "orders"
+    ntfy_orders_token: SecretStr | None = None
+    ntfy_orders_user: str | None = None
+    ntfy_orders_password: SecretStr | None = None
+    ntfy_publish_timeout_seconds: int = 10
+    push_worker_enabled: bool = True
+    push_poll_seconds: int = 10
+    # Where the order email goes. Defaults to the shop's own From mailbox.
+    order_alert_email: str = ""
+
     # Story 4.3 — backups. The host cron runs `python -m app.backup` inside the
     # app container against the mounted backup directory; the status file there
     # feeds both the owner's admin screen and the Grafana stale-backup alert.
@@ -128,6 +157,20 @@ class Settings(BaseSettings):
     @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_host and self.smtp_from)
+
+    @property
+    def ntfy_publish_configured(self) -> bool:
+        """A push is possible only with a base URL and a publish credential."""
+        if not self.ntfy_base_url:
+            return False
+        token = secret_value(self.ntfy_orders_token)
+        password = secret_value(self.ntfy_orders_password)
+        return bool(token or (self.ntfy_orders_user and password))
+
+    @property
+    def order_alert_recipient(self) -> str:
+        """The mailbox the parrot emails; falls back to the shop's From."""
+        return (self.order_alert_email or self.smtp_from).strip()
 
 
 @lru_cache

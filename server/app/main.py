@@ -26,7 +26,7 @@ from app.observability import (
     configure_observability,
 )
 from app.routers import admin, auth, health, internal, search, suggest
-from app.services import notify
+from app.services import notify, parrot
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
 from app.services.ratelimit import SlidingWindowLimiter, UnlimitedLimiter
@@ -62,6 +62,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     worker_task: asyncio.Task[None] | None = None
     email_task: asyncio.Task[None] | None = None
+    push_task: asyncio.Task[None] | None = None
     scheduler = None
 
     if settings.media_worker_enabled and settings.environment != "test":
@@ -82,11 +83,16 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         email_task = asyncio.create_task(notify.email_worker_loop(settings))
         logger.info("email worker started (poll %ss)", settings.email_poll_seconds)
 
+    if settings.push_worker_enabled and settings.environment != "test":
+        push_task = asyncio.create_task(parrot.push_worker_loop(settings))
+        logger.info("push worker started (poll %ss)", settings.push_poll_seconds)
+
     try:
         yield
     finally:
         await media_jobs.stop_worker_loop(worker_task)
         await notify.stop_worker_loop(email_task)
+        await parrot.stop_worker_loop(push_task)
         if scheduler is not None:
             scheduler.shutdown(wait=False)
         observability = getattr(app.state, "observability", None)

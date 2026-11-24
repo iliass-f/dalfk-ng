@@ -19,6 +19,8 @@
     - { src: "{{ playbook_dir }}/../redirects/", dest: /srv/dalfk/redirects/ }
     - { src: "{{ playbook_dir }}/../grafana/", dest: /srv/dalfk/grafana/ }
     - { src: "{{ playbook_dir }}/../scripts/ntfy-provision.sh", dest: /srv/dalfk/ntfy-provision.sh }
+    # Story 5.3 — staff devices enroll their own read-write token on orders.
+    - { src: "{{ playbook_dir }}/../scripts/ntfy-enroll-device.sh", dest: /srv/dalfk/ntfy-enroll-device.sh }
 
 - name: Remove stray Jinja templates from the copied provisioning tree
   # Grafana reads every file under provisioning/ and warns on non-.yaml
@@ -30,6 +32,11 @@
 - name: Make the ntfy provisioner executable
   ansible.builtin.file:
     path: /srv/dalfk/ntfy-provision.sh
+    mode: "0755"
+
+- name: Make the ntfy device-enrollment helper executable
+  ansible.builtin.file:
+    path: /srv/dalfk/ntfy-enroll-device.sh
     mode: "0755"
 
 - name: Generate the app signing key once

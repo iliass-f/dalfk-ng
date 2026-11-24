@@ -935,6 +935,53 @@ a separate disclosure that requires a reason.
   cancellation/working hours/stale), extra cases in `tests/test_admin_orders.py`,
   and the state-row/stale/cancel/poll assertions in `apps/admin/src/orders.test.tsx`.
 
+## The Parrot — Three Channels in 60 Seconds (Story 5.3)
+
+Every order announces itself server-side: the device's **sound** (ntfy priority
+5), the **push** to the ACL-protected `orders` topic, and an **email** through
+the Story-2.7 SMTP queue. Both legs are durable `jobs` rows queued in the
+transaction that creates the order — no open admin tab is involved.
+
+- **Service** — `app/services/parrot.py`. `orders.create_order` calls
+  `parrot.queue_order_alert` for **every** source, so the quick-add row and the
+  future public checkout share one hook. An unconfigured channel queues
+  nothing (local dev never invents an undeliverable job).
+- **Minimized push** — `build_push_payload` carries exactly `topic`, `title`,
+  `message` («طلب جديد»), `order_id`, `priority` (5), `tags`
+  (`rotating_light`). No name/phone/city/note/title/total; customer details are
+  read from the Ledger (DR-3).
+- **Publish** — `send_via_ntfy` POSTs JSON to `DALFK_NTFY_BASE_URL` with a
+  Bearer device token when set, else HTTP Basic for the `orders` service user.
+  Production uses `http://ntfy:80` inside the compose network; an empty base
+  URL disables the leg.
+- **Worker** — `run_pending_pushes` mirrors the email worker: `notify.claim_job`
+  (one atomic claim shared by both pollers), 3 attempts, Arabic retry/exhausted
+  copy, `jobs.error_code` `ntfy_retry`/`ntfy_send_failed`. `main.py` starts
+  `parrot.push_worker_loop` beside the email poller (`DALFK_PUSH_POLL_SECONDS`,
+  10 s) and stops it in the lifespan.
+- **Email leg** — `queue_email` → `DALFK_ORDER_ALERT_EMAIL` (else
+  `DALFK_SMTP_FROM`). Subject «طلب جديد #id»; body carries the order id,
+  source, book lines and computed total plus the Ledger link — never the
+  customer's name, phone, city or note.
+- **ACL** — ntfy runs `NTFY_AUTH_DEFAULT_ACCESS=deny-all`: anonymous
+  subscribe/publish is refused (403). `deploy/scripts/ntfy-provision.sh` opens
+  only `orders` read-write for the `orders` user (and `uptime` write-only for
+  the free prober). Staff devices get **per-device** tokens via
+  `deploy/scripts/ntfy-enroll-device.sh <label>` (0600 files under
+  `/etc/dalfk/ntfy-tokens/`, `--rotate` for a replaced phone).
+- **One subsystem** — Grafana's `dalfk-alerts` posts to the same `orders`
+  topic; the external uptime prober uses the write-only `uptime` topic. Both
+  ride ntfy, not a second vendor.
+- **NFR-11 measurement** — `docs/runbooks/order-notifications.md` holds the
+  ten-order/60-second protocol and the sign-off table for Story 5.10. The
+  automated half (`tests/test_parrot.py`) drives ten consecutive orders through
+  a real local HTTP endpoint and a captured mailbox, asserting all three
+  channels and the whole run under 60 s.
+- **Tests** — `tests/test_parrot.py` (payload minimization, every source queues
+  both legs, delivery measurement, token/basic auth, retry/exhaustion, the
+  quick-add route) and `tests/test_parrot_ops.py` (deny-all compose config,
+  read-write-only ACL, enrollment helper, in-network credentials, runbook).
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
@@ -1001,6 +1048,15 @@ a separate disclosure that requires a reason.
   a fake FK; `brand_photo` is the second non-watermarked kind (existence/decodability
   is the audit check). `/about`'s OG image is the pipeline's JPEG sibling, never
   the WebP — WhatsApp unfurls JPEG.
+- `Settings.model_copy(update=…)` skips validation, so a test can put a plain
+  string where a `SecretStr` is declared; `app.config.secret_value()` reads
+  either without weakening production typing.
+- The `jobs` table is kind-multiplexed (`email`, `push`), one poller per kind.
+  They share `notify.claim_job`, whose `UPDATE … WHERE status = 'pending'`
+  means two workers can never process one row.
+- ntfy is published to from inside the compose network (`http://ntfy:80`) as
+  the provisioned `orders` user; staff devices enroll their own revocable
+  tokens instead of sharing the service credential.
 
 ## Feature Development Quality Standards
 

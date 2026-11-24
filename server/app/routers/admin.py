@@ -334,6 +334,7 @@ def quick_add_order(
                 actor_id=account.id,
                 confirm_duplicate=body.confirm_duplicate,
                 duplicate_window_minutes=settings.order_duplicate_window_minutes,
+                settings=settings,
             )
         except orders_service.DuplicateOrderError as exc:
             session.rollback()

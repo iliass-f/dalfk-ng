@@ -44,7 +44,7 @@
 
 - [x] Story 5.1: Order Ledger Core & the 30-Second Quick-Add Row
 - [x] Story 5.2: The Order Card — Three Taps of Truth
-- [ ] Story 5.3: The Parrot — Three Channels in 60 Seconds
+- [x] Story 5.3: The Parrot — Three Channels in 60 Seconds
   > As a **staff member (my hands are full)**
   > I want **every new order to announce itself three ways — sound, push, and email**
   > So that **no order waits unseen, even if I missed the sound**.

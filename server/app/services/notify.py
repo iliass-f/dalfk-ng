@@ -107,7 +107,8 @@ def _message(job: Job, settings: Settings) -> EmailMessage:
     return message
 
 
-def _claim(session: Session, job: Job) -> bool:
+def claim_job(session: Session, job: Job) -> bool:
+    """Atomically take a pending job; two pollers can never process one row."""
     if job.id is None:
         return False
     result = session.execute(
@@ -137,7 +138,7 @@ def process_job(
 ) -> Job:
     """Attempt one email; a failure returns it to the queue until exhausted."""
     config = settings or get_settings()
-    if not _claim(session, job):
+    if not claim_job(session, job):
         return job
 
     try:

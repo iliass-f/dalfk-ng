@@ -19,12 +19,12 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.models.base import utc_now
 from app.models.catalog import Book, Edition
 from app.models.enums import OrderSource, OrderState
 from app.models.order import Order
-from app.services import change_log
+from app.services import change_log, parrot
 
 MAX_TITLE_LENGTH = 300
 MAX_QUANTITY = 999
@@ -335,6 +335,7 @@ def create_order(
     actor_id: int | None = None,
     confirm_duplicate: bool = False,
     duplicate_window_minutes: int = DEFAULT_DUPLICATE_WINDOW_MINUTES,
+    settings: Settings | None = None,
     now: datetime | None = None,
 ) -> Order:
     """Create one order, computing the total from the submitted line.
@@ -343,7 +344,12 @@ def create_order(
     the line item so a later story can link the order to the catalog. The
     caller has already been warned about a same-phone order unless
     ``confirm_duplicate`` is true.
+
+    The parrot fires here — in the same transaction — for every source, so the
+    quick-add row and the future public checkout can never forget it (Story
+    5.3). Notification state lives in ``jobs``; the ledger schema is untouched.
     """
+    config = settings or get_settings()
     values = _validated(
         title=title,
         quantity=quantity,
@@ -405,6 +411,7 @@ def create_order(
             "total_centimes": line_total,
         },
     )
+    parrot.queue_order_alert(session, order, config)
     return order
 
 

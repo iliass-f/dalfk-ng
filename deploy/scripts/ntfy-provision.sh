@@ -52,6 +52,11 @@ fi
 compose exec -T ntfy ntfy access "$NTFY_USER" "$NTFY_TOPIC" read-write
 echo "ntfy ACL: $NTFY_USER -> $NTFY_TOPIC read-write"
 
+# The service token below is for the app/shop surface (the Story-5.3 parrot
+# publishes with the app's own credentials). Staff devices enroll with
+# `ntfy-enroll-device.sh <label>` so each phone carries its own revocable
+# token instead of sharing this one.
+
 # Story 4.4 — the external uptime prober posts a plain webhook URL (free plans
 # do not offer custom headers), so this one topic is write-only for everyone.
 # It carries infrastructure alerts only: service name + up/down, never customer
