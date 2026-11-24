@@ -71,5 +71,10 @@ export default defineConfig({
       testMatch: /cart\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
+    {
+      name: "checkout",
+      testMatch: /checkout\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+    },
   ],
 });

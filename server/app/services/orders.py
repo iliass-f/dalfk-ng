@@ -17,12 +17,12 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import Settings, get_settings
 from app.models.base import utc_now
 from app.models.catalog import Book, Edition
-from app.models.enums import OrderSource, OrderState
+from app.models.enums import OrderSource, OrderState, StockState
 from app.models.order import Order
 from app.services import change_log, parrot
 
@@ -75,6 +75,70 @@ def normalize_phone(value: str | None) -> str:
     """Digits only: ``+212 612-345-678`` and ``212612345678`` are one phone."""
     digits = re.sub(r"\D", "", value or "")
     return digits
+
+
+# Story 5.5's public checkout is stricter than the staff quick-add row: a web
+# customer must leave a reachable Moroccan or GCC number (a wrong number is a
+# lost order). Local Moroccan numbers and full international forms are both
+# accepted; everything else is refused with a specific Arabic sentence.
+PHONE_FORMAT_MESSAGE = (
+    "أدخل رقمًا مغربيًا (06XXXXXXXX) أو خليجيًا مع رمز الدولة "
+    "(مثل ‎+966 50 123 4567)."
+)
+MAX_PUBLIC_LINE_ITEMS = 100
+_GCC_PHONE_BODIES = {
+    "966": r"5\d{8}",  # Saudi Arabia
+    "971": r"5\d{8}",  # United Arab Emirates
+    "974": r"[3567]\d{7}",  # Qatar
+    "965": r"[569]\d{7}",  # Kuwait
+    "973": r"[367]\d{7}",  # Bahrain
+    "968": r"[79]\d{7}",  # Oman
+}
+
+
+def normalize_public_phone(value: str | None) -> str | None:
+    """Return the canonical digit form, or ``None`` for a foreign/invalid one."""
+    digits = re.sub(r"\D", "", value or "")
+    if digits.startswith("00"):
+        digits = digits[2:]
+
+    local = re.fullmatch(r"0([5-7]\d{8})", digits)
+    if local:
+        return f"212{local.group(1)}"
+    international = re.fullmatch(r"212([5-7]\d{8})", digits)
+    if international:
+        return f"212{international.group(1)}"
+
+    for code, body in _GCC_PHONE_BODIES.items():
+        if digits.startswith(code) and re.fullmatch(body, digits[len(code) :]):
+            return digits
+    return None
+
+
+def display_public_phone(normalized: str) -> str:
+    """A readable Arabic-facing form: ``06 12 34 56 78`` / ``+966 50 123 4567``."""
+    if normalized.startswith("212") and len(normalized) == 12:
+        local = f"0{normalized[3:]}"
+        return " ".join(
+            (local[:2], local[2:4], local[4:6], local[6:8], local[8:10])
+        )
+    for code in _GCC_PHONE_BODIES:
+        if not normalized.startswith(code):
+            continue
+        rest = normalized[len(code) :]
+        if code in ("966", "971"):
+            return f"+{code} {rest[:2]} {rest[2:5]} {rest[5:]}"
+        return f"+{code} {rest[:4]} {rest[4:]}"
+    return normalized
+
+
+def checkout_promise(normalized: str) -> str:
+    """The DR-4 confirmation: one sentence, no payment and no instant promise."""
+    return (
+        "طلبك أُرسل. سنتصل بك اليوم على الرقم "
+        f"{display_public_phone(normalized)}."
+    )
+
 
 
 def shop_day_start(settings: Settings, *, now: datetime | None = None) -> datetime:
@@ -413,6 +477,174 @@ def create_order(
     )
     parrot.queue_order_alert(session, order, config)
     return order
+
+
+def _public_line_values(line: Any) -> tuple[str, int]:
+    """One submitted cart line → ``(slug, quantity)`` with Arabic field copy."""
+    if not isinstance(line, dict):
+        raise OrderError(
+            "كتاب غير معروف في سلّتك. أعد تحميل الصفحة.",
+            code="invalid_item",
+            field="items",
+        )
+    slug = str(line.get("slug") or "").strip()
+    if not slug:
+        raise OrderError(
+            "كتاب غير معروف في سلّتك. أعد تحميل الصفحة.",
+            code="invalid_item",
+            field="items",
+        )
+    raw_quantity = line.get("quantity", 1)
+    if isinstance(raw_quantity, bool):
+        raw_quantity = None
+    try:
+        quantity = int(raw_quantity)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        quantity = 0
+    if quantity < 1 or quantity > MAX_QUANTITY:
+        raise OrderError(
+            "أدخل كمية صحيحة بين 1 و999.",
+            code="invalid_quantity",
+            field="items",
+        )
+    return slug, quantity
+
+
+def create_web_order(
+    session: Session,
+    *,
+    name: str | None,
+    phone: str | None,
+    city: str | None,
+    note: str | None,
+    lines: list[dict[str, Any]],
+    actor_id: int | None = None,
+    settings: Settings | None = None,
+    now: datetime | None = None,
+) -> Order:
+    """Create a public web order; the catalog is the only price authority.
+
+    Every slug must resolve to a published, orderable edition, and each line's
+    unit price is read from that edition at request time — the client's cart
+    total is guidance, never trusted (FR-18). Customer fields keep the form's
+    values on error by refusing rather than truncating.
+    """
+    config = settings or get_settings()
+
+    raw_name = " ".join(str(name or "").split())
+    if not raw_name:
+        raise OrderError("أدخل الاسم الكامل.", code="name_required", field="name")
+    if len(raw_name) > 120:
+        raise OrderError("الاسم طويل جدًا.", code="name_too_long", field="name")
+
+    raw_city = " ".join(str(city or "").split())
+    if not raw_city:
+        raise OrderError("أدخل المدينة.", code="city_required", field="city")
+    if len(raw_city) > 120:
+        raise OrderError("اسم المدينة طويل جدًا.", code="city_too_long", field="city")
+
+    raw_note = str(note or "").strip()
+    if len(raw_note) > MAX_NOTE_LENGTH:
+        raise OrderError(
+            "الملاحظة طويلة جدًا. اختصرها قليلًا.",
+            code="note_too_long",
+            field="note",
+        )
+
+    normalized_phone = normalize_public_phone(phone)
+    if normalized_phone is None:
+        raise OrderError(
+            PHONE_FORMAT_MESSAGE, code="invalid_phone", field="phone"
+        )
+
+    if not lines:
+        raise OrderError(
+            "سلّتك فارغة. أضف كتابًا قبل إرسال الطلب.",
+            code="empty_cart",
+            field="items",
+        )
+    if len(lines) > MAX_PUBLIC_LINE_ITEMS:
+        raise OrderError(
+            "عدد الكتب في الطلب كبير جدًا. أتمم طلبك على دفعتين.",
+            code="too_many_items",
+            field="items",
+        )
+
+    merged: dict[str, int] = {}
+    for raw_line in lines:
+        slug, quantity = _public_line_values(raw_line)
+        merged[slug] = min(MAX_QUANTITY, merged.get(slug, 0) + quantity)
+
+    line_items: list[dict[str, Any]] = []
+    total_centimes = 0
+    total_quantity = 0
+    for slug, quantity in merged.items():
+        edition = session.scalar(
+            select(Edition)
+            .where(Edition.slug == slug, Edition.is_published.is_(True))
+            .options(joinedload(Edition.book))
+        )
+        if edition is None or StockState(edition.stock_state) not in (
+            StockState.AVAILABLE,
+            StockState.ON_ORDER,
+        ):
+            raise OrderError(
+                "بعض الكتب لم تعد متاحة. حدّث سلّتك ثم أعد المحاولة.",
+                code="book_unavailable",
+                field="items",
+            )
+        line_total = quantity * edition.price_centimes
+        total_centimes += line_total
+        total_quantity += quantity
+        line_items.append(
+            {
+                "title": edition.book.title_ar,
+                "book_id": edition.book_id,
+                "quantity": quantity,
+                "unit_price_centimes": edition.price_centimes,
+                "line_total_centimes": line_total,
+            }
+        )
+
+    moment = now or utc_now()
+    order = Order(
+        name=raw_name,
+        phone=normalized_phone,
+        city=raw_city,
+        note=_clean(raw_note, limit=MAX_NOTE_LENGTH),
+        line_items=line_items,
+        source=OrderSource.WEB,
+        state=OrderState.NEW,
+        total_centimes=total_centimes,
+        created_at=moment,
+        updated_at=moment,
+    )
+    session.add(order)
+    session.flush()
+    change_log.append(
+        session,
+        "order_created",
+        actor_id=actor_id,
+        payload={
+            "order_id": order.id,
+            "source": OrderSource.WEB.value,
+            "quantity": total_quantity,
+            "total_centimes": total_centimes,
+        },
+    )
+    parrot.queue_order_alert(session, order, config)
+    return order
+
+
+def web_order_response(order: Order) -> dict[str, Any]:
+    """The confirmation payload: the promise is one complete Arabic sentence."""
+    return {
+        "orderId": order.id,
+        "phone": order.phone,
+        "displayPhone": display_public_phone(order.phone),
+        "totalCentimes": order.total_centimes,
+        "message": checkout_promise(order.phone),
+    }
 
 
 def list_orders(

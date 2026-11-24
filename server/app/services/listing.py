@@ -674,7 +674,13 @@ def sitemap_paths(session: Session, *, with_views: bool = False) -> dict[str, An
         "paths": ["/", *paths, "/sitemap.xml", "/robots.txt"],
     }
     if with_views:
-        payload["prerender"] = [*payload["paths"], *_stock_view_paths(session)]
+        # /checkout is a real page the cart links to, but it is transactional:
+        # it must be prerendered and must never appear in the XML sitemap.
+        payload["prerender"] = [
+            *payload["paths"],
+            "/checkout",
+            *_stock_view_paths(session),
+        ]
     return payload
 
 

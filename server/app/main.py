@@ -25,7 +25,7 @@ from app.observability import (
     RequestLogMiddleware,
     configure_observability,
 )
-from app.routers import admin, auth, health, internal, search, suggest
+from app.routers import admin, auth, health, internal, orders, search, suggest
 from app.services import notify, parrot
 from app.services.media import jobs as media_jobs
 from app.services.media.scheduler import create_scheduler
@@ -129,6 +129,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     # Type-ahead needs a wider window than a committed search (Story 1.16).
     app.state.suggest_rate_limiter = SlidingWindowLimiter(limit=suggest.SUGGEST_RATE_LIMIT)
+    # Story 5.5's public checkout: ten orders a minute per IP. A bot cannot
+    # reach the ledger faster, and a customer double-tap is well inside it.
+    app.state.order_rate_limiter = SlidingWindowLimiter(
+        limit=orders.ORDER_RATE_LIMIT,
+        window_seconds=orders.ORDER_RATE_WINDOW_SECONDS,
+    )
     app.state.limiter = auth.limiter
     app.add_exception_handler(RateLimitExceeded, auth.rate_limit_handler)
 
@@ -140,6 +146,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search.router, prefix="/api")
     # Public type-ahead suggestions (same normalization, wider rate window).
     app.include_router(suggest.router, prefix="/api")
+    # Public one-screen checkout (Story 5.5): the site's only open write.
+    app.include_router(orders.router, prefix="/api")
     # Session-gated admin reads (Story 2.2); the SPA is the only client.
     app.include_router(admin.router, prefix="/api")
     # Read-only window for the builder. Caddy blocks the prefix publicly; the

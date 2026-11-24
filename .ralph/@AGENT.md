@@ -1022,6 +1022,52 @@ derived from the fixed per-book price on every read.
   sheet → stepper → reload persistence → remove; desktop side sheet; the book
   page's primary action).
 
+## One-Screen Checkout (Story 5.5)
+
+`POST /api/orders` is the site's only open write; `/checkout` is the one screen
+that calls it. The cart's total is guidance — the server prices the order from
+the catalog.
+
+- **Endpoint** — `server/app/routers/orders.py`, public (no session), in the
+  `/api` prefix. A honeypot field (`website`) returns `201 {"status":"discarded"}`
+  and writes nothing; the 10-orders/min/IP window (`app.state.order_rate_limiter`,
+  `SlidingWindowLimiter`) answers a graceful Arabic 429 with `Retry-After`.
+  No CAPTCHA exists anywhere.
+- **Service** — `orders.create_web_order`: trims and bounds name/city/note,
+  validates the phone, resolves every slug to a published edition in
+  `available`/`on_order` stock, merges duplicate slugs, reads each unit price
+  from the edition and computes the total. Line items carry the book id and
+  title; `order_created` logs source/quantity/total (never customer PII); the
+  Story-5.3 parrot queues from the same transaction. Unknown/unavailable books
+  answer Arabic `fields.items` errors and write nothing.
+- **Phone** — `orders.normalize_public_phone` accepts Moroccan local (05/06/07),
+  `+212`/`00212` and GCC codes (966/971/974/965/973/968) with their valid
+  prefixes; anything else is refused with one specific Arabic sentence.
+  `display_public_phone` renders `06 12 34 56 78` / `+966 50 123 4567`; the
+  promise is `طلبك أُرسل. سنتصل بك اليوم على الرقم …` (DR-4, no payment).
+- **Page** — `apps/web/app/routes/checkout.tsx` prerenders a shell (hydrates
+  after first paint, like the header badge), carries `robots: noindex`, and is
+  in the builder's `prerender` superset but never in `sitemap.xml`. The
+  stateful body lives in `components/checkout/checkout-view.tsx`.
+- **Form** — React Aria `TextField`/`Label`/`Input`/`TextArea`/`FieldError`
+  (checkout route chunk only; `react-aria-components` is not in other pages'
+  bundles). Visible labels, blur validation, the live phone echo plus the
+  `06X XX XX XX` shape, values kept on every error, submit never disabled, busy
+  label `جارٍ الإرسال…`. The summary and computed total sit above the fields;
+  the WhatsApp link carries every line and the total; an empty tray is
+  `سلّتك فارغة` + `تصفّح الإصدارات`.
+- **Confirmation** — one `role="status"` `aria-atomic` sentence from the server
+  (client fallback formats the phone locally); a placed order clears the tray.
+- **R2 gate** — `docs/runbooks/r2-launch-checklist.md` makes the CNDP prior
+  declaration a hard gate before the flip, with the parrot 10/60 and a11y/device
+  evidence rows (Story 5.10 compiles the bundle).
+- **Tests** — `server/tests/test_public_orders.py` (totals from the catalog,
+  client prices ignored, multi-line/merge, phone matrix, field copy, honeypot,
+  throttle, parrot legs, prerender-vs-sitemap, checklist contract),
+  `apps/web/tests/phone.test.ts`, `apps/web/tests/checkout.test.tsx`, and
+  `apps/web/tests/e2e/checkout.spec.ts` (blur error, kept values, mocked POST,
+  atomic confirmation, cleared tray, WhatsApp total, empty state).
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
@@ -1102,6 +1148,13 @@ derived from the fixed per-book price on every read.
   below `sm` and the nav `gap-x-2 sm:gap-x-5` — the fold suite is the guard.
 - `BookCard` grew an `action` slot instead of importing app state, so the kit
   stays store-free (same pattern as `ThumbBar`'s click hooks).
+- React 19's SSR output keeps camelCase `autoComplete` (not `autocomplete`);
+  markup tests must assert the rendered spelling.
+- The seed's first published edition can be out-of-print; checkout tests pick an
+  `available` edition or the API rightly refuses the order.
+- `/checkout` is a prerender-superset page, not a sitemap page: transactional
+  pages get a static file and `robots: noindex` without entering the canonical
+  list or the XML sitemap.
 
 ## Feature Development Quality Standards
 

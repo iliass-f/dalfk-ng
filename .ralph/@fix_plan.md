@@ -46,17 +46,7 @@
 - [x] Story 5.2: The Order Card — Three Taps of Truth
 - [x] Story 5.3: The Parrot — Three Channels in 60 Seconds
 - [x] Story 5.4: The Cart Without an Account
-  > As a **a visitor (Haj Larbi building a restock list)**
-  > I want **a light cart tray that survives reloads and never asks me to sign up**
-  > So that **I can gather the code and its commentary before checking out**.
-  > AC: Given any BookCard or the book page's ThumbBar, When «اطلبه الآن» / add is tapped, Then the book joins the cart (Zustand persist → localStorage, versioned schema with migrations, capped ~100 line items) and the count badge updates via `aria-live` — no sign-up step exists anywhere in the flow
-  > AC: Given the CartSheet, When opened from the header badge, Then it docks as a bottom drawer (~85% height): line items with cover thumb, quantity stepper, line total, remove («احذف [عنوان الكتاب]»), running total announced politely, «إتمام الطلب» primary + «متابعة التصفّح» secondary
-  > AC: Given a page reload, When the visitor returns, Then the cart and its count survive (FR-17); the store hydrates after first paint — the prerendered page is complete without it (NFR-16 preserved)
-  > AC: Given a 2016-era Android reference device, When the cart is used, Then add, adjust, and remove all work smoothly, and every change recomputes the total from fixed per-book prices
-  > AC: Given an empty cart, When opened, Then «سلّتك فارغة» + «تصفّح الإصدارات» — never a disabled checkout button
-  > AC: Given desktop, When the sheet opens, Then it docks as a side sheet (inline-end) per the UX breakpoints, with the dialog pattern intact
-  > Spec: specs/planning-artifacts/epics.md#story-5-4
-- [ ] Story 5.5: One-Screen Checkout — Web Form or Prefilled WhatsApp
+- [x] Story 5.5: One-Screen Checkout — Web Form or Prefilled WhatsApp
   > As a **a customer ready to order**
   > I want **one screen — name, phone, city, note — or a prefilled WhatsApp message**
   > So that **placing the order takes less effort than a phone call, with a human confirming after**.
