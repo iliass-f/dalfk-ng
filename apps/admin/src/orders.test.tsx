@@ -230,3 +230,45 @@ describe("the packing slip entry point", () => {
     expect(html).toContain("طباعة وصل الإرسال — قانون الشغل");
   });
 });
+
+
+describe("customer data lifecycle", () => {
+  it("offers copy, correction and the one-action deletion on a live card", () => {
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [order], empty: false }} />,
+    );
+
+    expect(html).toContain("بيانات العميل");
+    expect(html).toContain("انسخ بيانات العميل");
+    expect(html).toContain("صحّح بيانات العميل");
+    expect(html).toContain("احذف بيانات العميل");
+    expect(html).toContain("احذف البيانات نهائيًا");
+    expect(html).toContain("الاسم والهاتف والمدينة والملاحظة");
+    // The access path is the visible, selectable card itself.
+    expect(html).toContain('href="tel:0612345678"');
+  });
+
+  it("renders an anonymized order with no identity and no contact links", () => {
+    const anonymized: LedgerOrder = {
+      ...order,
+      name: null,
+      phone: null,
+      city: null,
+      note: null,
+      anonymizedAt: "2026-11-24T10:00:00+00:00",
+      customerOrderCount: 1,
+      customerHistory: [],
+    };
+    const html = renderToStaticMarkup(
+      <LedgerView payload={{ items: [anonymized], empty: false }} />,
+    );
+
+    expect(html).toContain("بيانات العميل محذوفة");
+    expect(html).toContain("لا رقم هاتف");
+    expect(html).not.toContain("tel:");
+    expect(html).not.toContain("wa.me");
+    expect(html).not.toContain("انسخ بيانات العميل");
+    expect(html).not.toContain("احذف بيانات العميل");
+    expect(html).not.toContain("0612345678");
+  });
+});

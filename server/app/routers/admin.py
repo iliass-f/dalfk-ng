@@ -26,7 +26,7 @@ from app.models.enums import MediaKind
 from app.models.order import Order
 from app.models.staff import StaffAccount
 from app.routers.auth import current_staff
-from app.services import admin_catalog, catalog, staff
+from app.services import admin_catalog, catalog, customer_data, staff
 from app.services import backup as backup_service
 from app.services import freeze as freeze_service
 from app.services import orders as orders_service
@@ -109,6 +109,15 @@ class OrderQuickAddBody(BaseModel):
 class OrderTransitionBody(BaseModel):
     state: str
     reason: str | None = None
+
+
+class OrderCustomerBody(BaseModel):
+    """Rectification of the four customer fields; no ordering data changes."""
+
+    name: str | None = None
+    phone: str | None = None
+    city: str | None = None
+    note: str | None = None
 
 
 class BookUpdateBody(BaseModel):
@@ -323,6 +332,74 @@ def get_ledger_order(
             raise HTTPException(
                 status_code=404,
                 detail="الطلب غير موجود. أعد تحميل السجل.",
+            )
+        return JSONResponse(
+            orders_service.order_payload(order, settings=settings)
+        )
+
+
+@router.post("/orders/{order_id}/redact")
+def redact_order_customer(
+    request: Request,
+    order_id: int,
+    account: CurrentStaff,
+    gate: FrozenGate,
+) -> JSONResponse:
+    """One-action deletion of the customer's identifiers (Story 5.9, NFR-17)."""
+    del gate
+    settings = request.app.state.settings
+    with session_scope_for(settings) as session:
+        order = session.get(Order, order_id)
+        if order is None:
+            raise HTTPException(
+                status_code=404,
+                detail="الطلب غير موجود. أعد تحميل السجل.",
+            )
+        customer_data.delete_customer_data(
+            session, order, actor_id=account.id
+        )
+        return JSONResponse(
+            orders_service.order_payload(order, settings=settings)
+        )
+
+
+@router.patch("/orders/{order_id}/customer")
+def correct_order_customer(
+    request: Request,
+    order_id: int,
+    body: OrderCustomerBody,
+    account: CurrentStaff,
+    gate: FrozenGate,
+) -> JSONResponse:
+    """Rectification (and the copy path's source) on the same Order Card."""
+    del gate
+    settings = request.app.state.settings
+    with session_scope_for(settings) as session:
+        order = session.get(Order, order_id)
+        if order is None:
+            raise HTTPException(
+                status_code=404,
+                detail="الطلب غير موجود. أعد تحميل السجل.",
+            )
+        try:
+            customer_data.correct_customer_data(
+                session,
+                order,
+                name=body.name,
+                phone=body.phone,
+                city=body.city,
+                note=body.note,
+                actor_id=account.id,
+            )
+        except orders_service.OrderError as exc:
+            session.rollback()
+            return JSONResponse(
+                {
+                    "detail": exc.message_ar,
+                    "code": exc.code,
+                    "fields": {exc.field: exc.message_ar} if exc.field else {},
+                },
+                status_code=400,
             )
         return JSONResponse(
             orders_service.order_payload(order, settings=settings)

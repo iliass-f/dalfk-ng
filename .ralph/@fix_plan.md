@@ -50,14 +50,7 @@
 - [x] Story 5.6: Tap-to-Act & the Returning Customer
 - [x] Story 5.7: The Packing Slip
 - [x] Story 5.8: The Gulf Welcome Mat
-  > As a **a Gulf buyer (GCC states)**
-  > I want **the site to finally tell me how to order from abroad**
-  > So that **I can start the conversation I'm already used to having by phone**.
-  > AC: Given the Gulf page (`pages` route), When visited, Then it explains ordering from the GCC: WhatsApp/email contact, per-order shipping quote, bank transfer — with the DR-4 request framing and its OG card rendering cleanly in chat
-  > AC: Given a contact tap on the page (WhatsApp or email), When it occurs, Then a `contact_tap` event lands in `analytics_events` and the count is visible in the admin stats surface (FR-25; SC-12's measurement begins — non-zero within 3 months of shipping is the PRD's target)
-  > AC: Given the page, When loaded on weak 3G, Then it holds the same performance and a11y gates as every public route
-  > Spec: specs/planning-artifacts/epics.md#story-5-8
-- [ ] Story 5.9: Customer Data Lifecycle — Minimal, Deletable, Anonymized
+- [x] Story 5.9: Customer Data Lifecycle — Minimal, Deletable, Anonymized
   > As a **the owner (a customer asked to be forgotten / the law requires the schedule)**
   > I want **customer data kept to the minimum, deletable in one action, and reduced to anonymous statistics on schedule**
   > So that **the shop honors Law 09-08 without ceremony — and the sales history survives the identity**.

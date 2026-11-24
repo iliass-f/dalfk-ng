@@ -641,12 +641,13 @@ def create_web_order(
 
 def web_order_response(order: Order) -> dict[str, Any]:
     """The confirmation payload: the promise is one complete Arabic sentence."""
+    phone = order.phone or ""
     return {
         "orderId": order.id,
-        "phone": order.phone,
-        "displayPhone": display_public_phone(order.phone),
+        "phone": phone,
+        "displayPhone": display_public_phone(phone),
         "totalCentimes": order.total_centimes,
-        "message": checkout_promise(order.phone),
+        "message": checkout_promise(phone),
     }
 
 
@@ -696,6 +697,9 @@ def order_payload(
         "doneAt": order.done_at.isoformat() if order.done_at else None,
         "cancelledAt": order.cancelled_at.isoformat() if order.cancelled_at else None,
         "cancelReason": order.cancel_reason,
+        "anonymizedAt": (
+            order.anonymized_at.isoformat() if order.anonymized_at else None
+        ),
         "isStale": bool(settings and is_stale(order, settings, now=now)),
     }
 
@@ -755,12 +759,13 @@ def _customer_history_maps(
         return {}, {}
 
     counts = {
-        phone: int(count)
+        str(phone): int(count)
         for phone, count in session.execute(
             select(Order.phone, func.count(Order.id))
             .where(Order.phone.in_(known))
             .group_by(Order.phone)
         ).all()
+        if phone is not None
     }
 
     ranked = (
@@ -792,7 +797,9 @@ def _customer_history_maps(
 
     histories: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
-        histories.setdefault(row.phone, []).append(
+        if not row.phone:
+            continue
+        histories.setdefault(str(row.phone), []).append(
             _customer_history_entry(
                 order_id=row.order_id,
                 line_items=row.line_items,
@@ -815,7 +822,7 @@ def ledger_payload(
     """The day's ledger with each card's returning-customer history attached."""
     payload = order_payload_list(orders_rows, settings=settings, now=now)
     histories, counts = _customer_history_maps(
-        session, {order.phone for order in orders_rows}
+        session, {order.phone for order in orders_rows if order.phone}
     )
     for item in payload["items"]:
         phone = item["phone"]

@@ -1169,6 +1169,45 @@ here, and a conversation start that is counted without a third-party tracker.
   `apps/web/tests/e2e/gulf.spec.ts` (content, the counted WhatsApp tap, footer
   reachability).
 
+## Customer Data Lifecycle (Story 5.9)
+
+Stored minimal, deleted in one action, anonymized on schedule. `orders` now
+carries `anonymized_at`; `phone` is nullable so a deleted row truly holds no
+identity. The sale (lines, totals, states, timestamps) stays as anonymous
+history.
+
+- **Service** — `app/services/customer_data.py`:
+  `delete_customer_data` clears name/phone/city/note and stamps
+  `anonymized_at`, logging `customer_data_deleted` (`reason: request`) with the
+  acting account and no PII. `anonymize_expired_orders` (daily job) reduces
+  **terminal** orders (done/cancelled) whose last update is older than a
+  calendar **24 months** (`months_before`, not 730 days), logging
+  `order_anonymized` (`reason: retention`); re-runs are no-ops.
+  `correct_customer_data` validates a Moroccan/GCC phone, updates only the four
+  fields, logs `customer_data_corrected`, and clears `anonymized_at` when the
+  customer supplies their identity again.
+- **API** — `POST /api/admin/orders/{id}/redact` (one-action deletion) and
+  `PATCH /api/admin/orders/{id}/customer` (rectification); both session- and
+  freeze-gated, Arabic 404/400 field copy, payload back.
+- **Card** — `CustomerDataTools` in the Order Card: «انسخ بيانات العميل»
+  (access), «صحّح بيانات العميل» (rectification form with per-field errors),
+  «احذف بيانات العميل» (warning + «احذف البيانات نهائيًا»). An anonymized card
+  shows «بيانات العميل محذوفة» with no call/WhatsApp links; the packing slip
+  prints the same honest phrase.
+- **Schedule** — the app scheduler (shared with the monthly media audit) runs
+  the retention job daily at `DALFK_ORDER_ANONYMIZATION_HOUR:MINUTE` (default
+  03:15 Africa/Casablanca), after the 02:30 backup.
+- **Backups** — never queried as customer records; deletions propagate by
+  rotation: local archives 7 days, OneDrive 30 days (`rclone delete
+  --min-age 30d`). The bilingual runbook is
+  `docs/runbooks/customer-data-lifecycle.md`; R2 checklist row 11 attaches it.
+- **Schema** — Alembic `b8c9d0e1f2a3` (nullable phone + `anonymized_at`);
+  `test_orders.py`'s inventory test asserts the new column and nullability.
+- **Tests** — `tests/test_customer_data.py` (live-row inspection, 24-month
+  boundary, idempotence, idempotent job, rectification + Arabic errors,
+  scheduler wiring, runbook contract, API session/404/freeze/validation),
+  plus the admin lifecycle render cases and the slip's deleted-customer case.
+
 ## Key Learnings
 
 - `pnpm -r` includes the workspace root; the root scripts pass
@@ -1271,6 +1310,11 @@ here, and a conversation start that is counted without a third-party tracker.
   `keepalive` inside `onClick` and let the anchor navigate (no
   `preventDefault`). The server derives the canonical path from an allow-list,
   so only a page key and a channel travel.
+- The media-boundary guard treats any `.replace(` call as a possible file
+  rename; build a new `datetime(...)` instead of `datetime.replace(...)` in
+  non-media services (or the guard fails).
+- Retention arithmetic is calendar months (`months_before`), never 730 days;
+  a legal schedule must survive leap years.
 
 ## Feature Development Quality Standards
 

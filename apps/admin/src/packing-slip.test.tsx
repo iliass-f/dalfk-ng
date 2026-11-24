@@ -133,3 +133,26 @@ describe("packing slip", () => {
     expect(shellSource).toContain("print:p-0");
   });
 });
+
+
+describe("packing slip for a deleted customer", () => {
+  it("prints without inventing contact details", () => {
+    const html = renderToStaticMarkup(
+      <PackingSlip
+        order={{
+          ...order,
+          name: null,
+          phone: null,
+          city: null,
+          note: null,
+          anonymizedAt: "2026-11-24T10:00:00+00:00",
+        }}
+      />,
+    );
+
+    expect(html).toContain("بيانات العميل محذوفة");
+    expect(html).toContain("425.00 د.م.");
+    expect(html).not.toContain("tel:0612345678");
+    expect(html).not.toContain("wa.me/212612345678");
+  });
+});

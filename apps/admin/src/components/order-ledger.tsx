@@ -391,17 +391,241 @@ export function OrderQuickAddRow({
   );
 }
 
-function OrderRow({
-  order,
-  onTransition,
-}: {
+export interface CustomerCorrectionValues {
+  name: string;
+  phone: string;
+  city: string;
+  note: string;
+}
+
+export interface CustomerMutationResult {
+  ok: boolean;
+  error?: string;
+  fields?: Record<string, string>;
+}
+
+export interface OrderRowProps {
   order: LedgerOrder;
   onTransition?: (
     order: LedgerOrder,
     state: OrderStateKey,
     reason?: string,
   ) => void;
+  /** Story 5.9 — rectification on the same card (access is the card itself). */
+  onCorrect?: (
+    order: LedgerOrder,
+    values: CustomerCorrectionValues,
+  ) => Promise<CustomerMutationResult>;
+  onRedact?: (order: LedgerOrder) => Promise<CustomerMutationResult>;
+}
+
+function CustomerDataTools({
+  order,
+  onCorrect,
+  onRedact,
+}: {
+  order: LedgerOrder;
+  onCorrect?: OrderRowProps["onCorrect"];
+  onRedact?: OrderRowProps["onRedact"];
 }) {
+  const [correction, setCorrection] = useState<CustomerCorrectionValues>({
+    name: order.name ?? "",
+    phone: order.phone ?? "",
+    city: order.city ?? "",
+    note: order.note ?? "",
+  });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<"done" | "failed" | null>(null);
+
+  const anonymized = Boolean(order.anonymizedAt);
+
+  async function copyData() {
+    const text = [order.name, order.phone, order.city, order.note]
+      .filter(Boolean)
+      .join("\n");
+    if (!text) {
+      setCopied("failed");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("done");
+    } catch {
+      setCopied("failed");
+    }
+  }
+
+  async function saveCorrection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !onCorrect) return;
+    setBusy(true);
+    setError(null);
+    setFieldErrors({});
+    const result = await onCorrect(order, correction);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error ?? ledgerStrings.genericError);
+      setFieldErrors(result.fields ?? {});
+    }
+  }
+
+  async function removeData() {
+    if (busy || !onRedact) return;
+    setBusy(true);
+    setError(null);
+    const result = await onRedact(order);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error ?? ledgerStrings.genericError);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby={`order-${order.id}-customer-title`}
+      className="mt-3 border border-frame p-3"
+    >
+      <h4
+        id={`order-${order.id}-customer-title`}
+        className="font-sans-ar text-label font-semibold text-brand-900"
+      >
+        {anonymized
+          ? ledgerStrings.anonymizedBadge
+          : ledgerStrings.customerToolsTitle}
+      </h4>
+
+      {anonymized ? (
+        <p className="mt-1 font-sans-ar text-meta text-ink-muted">
+          {ledgerStrings.anonymizedHint}
+        </p>
+      ) : (
+        <>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={copyData}
+              className="inline-flex min-h-11 items-center border border-frame px-3 font-sans-ar text-label font-semibold text-ink hover:border-brand-500 hover:bg-brand-50"
+            >
+              {ledgerStrings.copyCustomer}
+            </button>
+            <p
+              role="status"
+              aria-live="polite"
+              className="min-h-5 font-sans-ar text-meta text-ink-muted"
+            >
+              {copied === "done"
+                ? ledgerStrings.copied
+                : copied === "failed"
+                  ? ledgerStrings.copyFailed
+                  : ""}
+            </p>
+          </div>
+
+          <details className="mt-2 border border-frame">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center px-3 font-sans-ar text-label font-semibold text-brand-700">
+              {ledgerStrings.correctCustomer}
+            </summary>
+            <form
+              onSubmit={saveCorrection}
+              noValidate
+              className="border-t border-frame p-3"
+            >
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {(
+                  [
+                    ["name", ledgerStrings.customerNameLabel],
+                    ["phone", ledgerStrings.phoneLabel],
+                    ["city", ledgerStrings.cityLabel],
+                    ["note", ledgerStrings.noteLabel],
+                  ] as const
+                ).map(([field, label]) => (
+                  <div key={field} className="flex flex-col gap-1">
+                    <label
+                      htmlFor={`order-${order.id}-${field}`}
+                      className="font-sans-ar text-label font-semibold text-ink"
+                    >
+                      {label}
+                    </label>
+                    <input
+                      id={`order-${order.id}-${field}`}
+                      name={field}
+                      type={field === "phone" ? "tel" : "text"}
+                      dir={field === "phone" ? "ltr" : undefined}
+                      value={correction[field]}
+                      onChange={(event) =>
+                        setCorrection((current) => ({
+                          ...current,
+                          [field]: event.target.value,
+                        }))
+                      }
+                      aria-invalid={Boolean(fieldErrors[field])}
+                      aria-describedby={
+                        fieldErrors[field]
+                          ? `order-${order.id}-${field}-error`
+                          : undefined
+                      }
+                      className="min-h-11 w-full border border-frame bg-paper px-3 font-sans-ar text-body text-ink"
+                    />
+                    {fieldErrors[field] ? (
+                      <p
+                        id={`order-${order.id}-${field}-error`}
+                        role="alert"
+                        className="font-sans-ar text-meta text-stock-out"
+                      >
+                        {fieldErrors[field]}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+              <button
+                type="submit"
+                className="mt-3 inline-flex min-h-11 items-center border border-brand-700 bg-brand-700 px-4 font-sans-ar text-label font-semibold text-paper hover:bg-brand-900"
+              >
+                {busy
+                  ? ledgerStrings.savingCorrection
+                  : ledgerStrings.saveCorrection}
+              </button>
+            </form>
+          </details>
+
+          <details className="mt-2 border border-stock-out">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center px-3 font-sans-ar text-label font-semibold text-stock-out">
+              {ledgerStrings.deleteCustomer}
+            </summary>
+            <div className="border-t border-frame p-3">
+              <p className="font-sans-ar text-meta text-ink-muted">
+                {ledgerStrings.deleteCustomerWarning}
+              </p>
+              <button
+                type="button"
+                onClick={removeData}
+                className="mt-2 inline-flex min-h-11 items-center border border-stock-out px-4 font-sans-ar text-label font-semibold text-stock-out"
+              >
+                {ledgerStrings.deleteCustomerConfirm}
+              </button>
+            </div>
+          </details>
+        </>
+      )}
+
+      {error ? (
+        <p role="alert" className="mt-2 font-sans-ar text-meta text-stock-out">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function OrderRow({
+  order,
+  onTransition,
+  onCorrect,
+  onRedact,
+}: OrderRowProps) {
   const [cancelReason, setCancelReason] = useState("");
   const history = order.customerHistory ?? [];
   const totalOrders = order.customerOrderCount ?? 1;
@@ -441,25 +665,34 @@ function OrderRow({
           {SOURCE_LABELS[order.source]}
         </span>
         {/* Real links (FR-22): the dialer opens on any device, and WhatsApp
-            receives the international number without a lookup. */}
-        <a
-          href={telHref(order.phone)}
-          aria-label={ledgerStrings.callAria(order.phone)}
-          className="inline-flex min-h-11 items-center gap-1 border border-frame px-2 font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
-        >
-          <PhoneIcon />
-          <span dir="ltr" className="font-sans-latin">
-            {order.phone}
+            receives the international number without a lookup. A deleted
+            customer has no number left to act on (Story 5.9). */}
+        {order.phone ? (
+          <>
+            <a
+              href={telHref(order.phone)}
+              aria-label={ledgerStrings.callAria(order.phone)}
+              className="inline-flex min-h-11 items-center gap-1 border border-frame px-2 font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
+            >
+              <PhoneIcon />
+              <span dir="ltr" className="font-sans-latin">
+                {order.phone}
+              </span>
+            </a>
+            <a
+              href={whatsappHref(order.phone)}
+              aria-label={ledgerStrings.whatsappAria(order.phone)}
+              className="inline-flex min-h-11 items-center gap-1 border border-frame px-2 font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
+            >
+              <WhatsAppIcon />
+              {ledgerStrings.whatsappCustomer}
+            </a>
+          </>
+        ) : (
+          <span className="inline-flex min-h-8 items-center border border-frame px-2 text-ink-faint">
+            {ledgerStrings.phoneMissing}
           </span>
-        </a>
-        <a
-          href={whatsappHref(order.phone)}
-          aria-label={ledgerStrings.whatsappAria(order.phone)}
-          className="inline-flex min-h-11 items-center gap-1 border border-frame px-2 font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
-        >
-          <WhatsAppIcon />
-          {ledgerStrings.whatsappCustomer}
-        </a>
+        )}
         <span>
           {ledgerStrings.createdLabel} {formatWhen(order.createdAt)}
         </span>
@@ -574,6 +807,12 @@ function OrderRow({
         </section>
       )}
 
+      <CustomerDataTools
+        order={order}
+        onCorrect={onCorrect}
+        onRedact={onRedact}
+      />
+
       <details className="mt-2 border border-frame">
         <summary className="inline-flex min-h-14 cursor-pointer items-center px-3 font-sans-ar text-label font-semibold text-stock-out">
           {ledgerStrings.cancelTitle}
@@ -618,6 +857,8 @@ export interface LedgerViewProps extends OrderQuickAddRowProps {
     state: OrderStateKey,
     reason?: string,
   ) => void;
+  onCorrect?: OrderRowProps["onCorrect"];
+  onRedact?: OrderRowProps["onRedact"];
 }
 
 export function LedgerView({
@@ -633,6 +874,8 @@ export function LedgerView({
   onSubmit,
   onCancelDuplicate,
   onTransition,
+  onCorrect,
+  onRedact,
 }: LedgerViewProps) {
   return (
     <section className="mx-auto max-w-5xl" aria-labelledby="ledger-title">
@@ -696,6 +939,8 @@ export function LedgerView({
                 key={order.id}
                 order={order}
                 onTransition={onTransition}
+                onCorrect={onCorrect}
+                onRedact={onRedact}
               />
             ))}
           </div>

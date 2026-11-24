@@ -11,7 +11,11 @@ import type {
   OrderQuickAddValues,
   OrderStateKey,
 } from "../lib/admin-types";
-import { LedgerView } from "../components/order-ledger";
+import {
+  LedgerView,
+  type CustomerCorrectionValues,
+  type CustomerMutationResult,
+} from "../components/order-ledger";
 import { ledgerStrings } from "../strings";
 import { ErrorPanel } from "./root";
 
@@ -113,8 +117,7 @@ export default function OrdersRoute() {
     order: LedgerOrder,
     state: OrderStateKey,
     reason?: string,
-  ) {
-    if (state === "cancelled" && !(reason ?? "").trim()) {
+  ) {    if (state === "cancelled" && !(reason ?? "").trim()) {
       setError(ledgerStrings.cancelReasonRequired);
       return;
     }
@@ -158,8 +161,7 @@ export default function OrdersRoute() {
   async function submit(
     values: OrderQuickAddValues,
     options: { confirmDuplicate?: boolean } = {},
-  ) {
-    setBusy(true);
+  ) {    setBusy(true);
     setError(null);
     setErrors({});
     try {
@@ -211,6 +213,77 @@ export default function OrdersRoute() {
     }
   }
 
+  async function correctCustomer(
+    order: LedgerOrder,
+    values: CustomerCorrectionValues,
+  ): Promise<CustomerMutationResult> {
+    try {
+      const response = await fetch(
+        `/api/admin/orders/${order.id}/customer`,
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(values),
+        },
+      );
+      const body = (await response.json().catch(() => null)) as
+        | Record<string, unknown>
+        | null;
+      if (!response.ok) {
+        return {
+          ok: false,
+          error:
+            typeof body?.detail === "string"
+              ? body.detail
+              : ledgerStrings.genericError,
+          fields:
+            body?.fields && typeof body.fields === "object"
+              ? (body.fields as Record<string, string>)
+              : {},
+        };
+      }
+      revalidator.revalidate();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: ledgerStrings.genericError };
+    }
+  }
+
+  async function redactCustomer(
+    order: LedgerOrder,
+  ): Promise<CustomerMutationResult> {
+    try {
+      const response = await fetch(
+        `/api/admin/orders/${order.id}/redact`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        },
+      );
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as
+          | Record<string, unknown>
+          | null;
+        return {
+          ok: false,
+          error:
+            typeof body?.detail === "string"
+              ? body.detail
+              : ledgerStrings.genericError,
+        };
+      }
+      revalidator.revalidate();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: ledgerStrings.genericError };
+    }
+  }
+
   return (
     <LedgerView
       payload={payload}
@@ -225,6 +298,8 @@ export default function OrdersRoute() {
       onSubmit={submit}
       onCancelDuplicate={() => setDuplicatePhone(null)}
       onTransition={transition}
+      onCorrect={correctCustomer}
+      onRedact={redactCustomer}
     />
   );
 }

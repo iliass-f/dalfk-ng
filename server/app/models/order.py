@@ -37,7 +37,9 @@ class Order(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     name: Mapped[str | None] = mapped_column(String(120))
-    phone: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    # Story 5.9 — nullable: a deleted customer leaves the order as anonymous
+    # sales history, and its place in the ledger no longer names anyone.
+    phone: Mapped[str | None] = mapped_column(String(32), index=True)
     city: Mapped[str | None] = mapped_column(String(120))
     note: Mapped[str | None] = mapped_column(Text)
 
@@ -85,3 +87,8 @@ class Order(TimestampMixin, Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_reason: Mapped[str | None] = mapped_column(Text)
+
+    # Story 5.9 — when the personal identifiers were removed, either on the
+    # customer's request or by the 24-month retention job. A non-null value
+    # means name/phone/city/note are gone and the row is anonymous statistics.
+    anonymized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

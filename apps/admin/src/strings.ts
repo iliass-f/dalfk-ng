@@ -375,6 +375,22 @@ export const ledgerStrings = {
   cancelReasonRequired: "اذكر سبب الإلغاء أولًا.",
   refreshing: "جارٍ تحديث الطلبات…",
   stateAt: (label: string, when: string) => `${label}: ${when}`,
+  customerToolsTitle: "بيانات العميل",
+  customerNameLabel: "الاسم",
+  copyCustomer: "انسخ بيانات العميل",
+  copied: "نُسخت بيانات العميل.",
+  copyFailed: "تعذّر النسخ. حدّد البيانات يدويًا.",
+  correctCustomer: "صحّح بيانات العميل",
+  saveCorrection: "احفظ التصحيح",
+  savingCorrection: "جارٍ الحفظ…",
+  deleteCustomer: "احذف بيانات العميل",
+  deleteCustomerWarning:
+    "سيُحذف الاسم والهاتف والمدينة والملاحظة نهائيًا من هذا الطلب في قاعدة البيانات. لا يمكن التراجع، وتبقى إحصاءات البيع فقط.",
+  deleteCustomerConfirm: "احذف البيانات نهائيًا",
+  anonymizedBadge: "بيانات العميل محذوفة",
+  anonymizedHint:
+    "لا يمكن الاتصال أو المراسلة من هذا الطلب بعد الحذف؛ يبقى سجل البيع مجهولًا.",
+  phoneMissing: "لا رقم هاتف",
 } as const;
 
 const STATE_WORDS: Record<string, string> = {
@@ -423,6 +439,7 @@ export const slipStrings = {
     "المجموع للتوجيه عند التجهيز — لا يُدفع على الموقع، ونتصل بالعميل لتأكيد الطلب.",
   print: "اطبع الوصل",
   back: "العودة إلى السجل",
+  customerDeleted: "بيانات العميل محذوفة",
 } as const;
 
 const EVENT_LABELS: Record<string, string> = {

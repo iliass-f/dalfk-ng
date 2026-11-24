@@ -94,9 +94,15 @@ def test_orders_table_has_only_the_ledger_inventory(tmp_path: Path) -> None:
             "done_at",
             "cancelled_at",
             "cancel_reason",
+            "anonymized_at",
             "created_at",
             "updated_at",
         }
+        # Story 5.9: a deleted customer leaves no phone behind.
+        assert next(
+            column for column in inspector.get_columns("orders")
+            if column["name"] == "phone"
+        )["nullable"] is True
         assert isinstance(columns["total_centimes"], Integer)
         for name in columns:
             assert not any(word in name.lower() for word in PAYMENT_WORDS), name

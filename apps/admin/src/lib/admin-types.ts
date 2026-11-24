@@ -274,7 +274,8 @@ export interface LedgerOrder {
   id: number;
   title: string;
   name: string | null;
-  phone: string;
+  /** Null after a deletion request: the order survives, the identity does not. */
+  phone: string | null;
   city: string | null;
   note: string | null;
   source: OrderSourceKey;
@@ -289,6 +290,8 @@ export interface LedgerOrder {
   cancelledAt: string | null;
   cancelReason: string | null;
   isStale: boolean;
+  /** Story 5.9 — stamped when the personal identifiers were removed. */
+  anonymizedAt?: string | null;
   /**
    * Story 5.6 — the number's other orders (newest first) and its lifetime
    * count. Optional because the quick-add/transition responses are single

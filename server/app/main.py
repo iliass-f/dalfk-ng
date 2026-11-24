@@ -84,7 +84,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         worker_task = asyncio.create_task(media_jobs.media_worker_loop(settings))
         logger.info("media ingest worker started (poll %ss)", settings.media_jobs_poll_seconds)
 
-    if settings.media_audit_enabled and settings.environment != "test":
+    if (
+        settings.media_audit_enabled or settings.order_anonymization_enabled
+    ) and settings.environment != "test":
         scheduler = create_scheduler(settings)
         scheduler.start()
 

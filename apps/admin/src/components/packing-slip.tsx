@@ -57,8 +57,11 @@ export function PackingSlip({ order }: { order: LedgerOrder }) {
           <dt className="font-semibold text-ink">
             {slipStrings.customerPhone}:
           </dt>
-          <dd dir="ltr" className="font-sans-latin">
-            {order.phone}
+          <dd
+            dir={order.phone ? "ltr" : undefined}
+            className={order.phone ? "font-sans-latin" : undefined}
+          >
+            {order.phone ?? slipStrings.customerDeleted}
           </dd>
         </dl>
         <dl className="flex gap-2">

@@ -24,6 +24,7 @@ evidence bundle).
 | 8 | Reflow / 200% zoom / forced-colors hold on the checkout form and the Ledger (UX-DR19) | Dev | Story 5.10 evidence | ☐ |
 | 9 | **Tap-to-act verified on the shop's Android tablet (FR-22):** the Order Card's phone link opens the dialer (`tel:`); the WhatsApp link opens `wa.me` with the customer number preloaded | Staff | tablet screenshots (both intents) | ☐ |
 | 10 | **Packing slip on the shop's actual printer (FR-24):** a mixed-quantity order prints legibly — lines, quantities, city/note, computed total and shop contact, with page chrome dropped | Staff | printed sheet + photo | ☐ |
+| 11 | **Customer data lifecycle (NFR-17):** on-request deletion clears the live row's identifiers; the 24-month anonymization job is scheduled; the lifecycle runbook (retention + backup propagation) is attached | Dev / owner | `tests/test_customer_data.py` + `docs/runbooks/customer-data-lifecycle.md` | ☐ |
 
 ## Hard stops (توقّفات إلزامية)
 

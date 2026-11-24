@@ -93,6 +93,13 @@ class Settings(BaseSettings):
     shop_open_hour: int = 9
     shop_close_hour: int = 18
     shop_workdays: str = "0,1,2,3,4,5"
+    # Story 5.9 — the customer-data lifecycle. Completed orders older than a
+    # calendar 24 months are reduced to anonymous sales statistics by a daily
+    # job; on-request deletions propagate to backups through rotation.
+    order_anonymization_enabled: bool = True
+    order_anonymization_after_months: int = 24
+    order_anonymization_hour: int = 3
+    order_anonymization_minute: int = 15
 
     # Story 4.4 — the weekly production Lighthouse capture calls PageSpeed
     # Insights (Google's hosted Lighthouse, mobile strategy). No key is
